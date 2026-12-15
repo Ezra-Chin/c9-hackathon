@@ -34,16 +34,20 @@ export function Overview({ team }: { team: TeamFile }) {
       <section className="two-col">
         <div className="card list-card">
           <h2>Roster</h2>
-          <div className="sub">Players on this team in the data, current five first · most-played agents</div>
+          <div className="sub">Main agent (player), current five first · maps played on each agent</div>
           {team.roster.map((p) => (
             <div key={p.id} className={p.current ? 'roster-row' : 'roster-row past'}>
-              <div>
-                <div className="name">
-                  {p.name}
-                  {!p.current && <span className="tag">not in last map</span>}
-                </div>
-                <div className="dim small">
-                  {p.maps} maps · last seen {shortDate(p.last_seen)}
+              <div className="roster-who">
+                {p.agents[0] && <AgentIcon agent={p.agents[0].agent} size={30} />}
+                <div>
+                  <div className="name">
+                    {p.agents[0] ? agentName(p.agents[0].agent) : p.name}
+                    {p.agents[0] && <span className="who-player"> ({p.name})</span>}
+                    {!p.current && <span className="tag">not in last map</span>}
+                  </div>
+                  <div className="dim small">
+                    {p.maps} maps · last seen {shortDate(p.last_seen)}
+                  </div>
                 </div>
               </div>
               <div className="agent-row">

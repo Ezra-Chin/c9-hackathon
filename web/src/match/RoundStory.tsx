@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { agentColor, THEM, US } from './agents'
+import { Who } from './Who'
 import { sameSel, type Selection } from './selection'
 import { clock, titleCase, type GameFile, type Round } from './types'
 
@@ -27,14 +28,7 @@ const weaponName = (w: string | null) => (w ? titleCase(w) : 'unknown weapon')
 /** The round, as a list of things that happened, in order. */
 function roundItems(game: GameFile, r: Round, us: string, hidden: Set<string>): Item[] {
   const pl = (id: string) => game.players[id]
-  const who = (id: string) => {
-    const p = pl(id)
-    return p ? (
-      <b style={{ color: p.team === us ? US : THEM }}>{p.name}</b>
-    ) : (
-      <b>?</b>
-    )
-  }
+  const who = (id: string) => <Who game={game} id={id} us={us} />
   const items: Item[] = []
   const fcUtil = new Set(r.firstContact?.utility ?? [])
 
@@ -49,7 +43,7 @@ function roundItems(game: GameFile, r: Round, us: string, hidden: Set<string>): 
       shape: p?.team === us ? 'circle' : 'diamond',
       text: (
         <>
-          {who(c.p)} <span className="mv-dim">({p?.agentName})</span> used {game.abilityNames[c.ab] ?? titleCase(c.ab)}
+          {who(c.p)} used {game.abilityNames[c.ab] ?? titleCase(c.ab)}
         </>
       ),
       sub: c.at ? `from ${c.at}` : undefined,
@@ -205,8 +199,7 @@ export function FirstContactList({
               <span className="mv-txt">
                 {k ? (
                   <>
-                    <b style={{ color: game.players[k.k]?.team === us ? US : THEM }}>{game.players[k.k]?.name}</b> killed{' '}
-                    <b style={{ color: game.players[k.v]?.team === us ? US : THEM }}>{game.players[k.v]?.name}</b>{' '}
+                    <Who game={game} id={k.k} us={us} /> killed <Who game={game} id={k.v} us={us} />{' '}
                     <span className="mv-dim">({weaponName(k.w)})</span>
                   </>
                 ) : (
@@ -239,18 +232,21 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
   const r = game.rounds.find((x) => x.n === sel.round)
   if (!r) return null
   const pl = (id: string) => game.players[id]
-  const name = (id: string) => (
-    <b style={{ color: pl(id)?.team === us ? US : THEM }}>
-      {pl(id)?.name} <span className="mv-dim">({pl(id)?.agentName})</span>
-    </b>
-  )
+  const name = (id: string) => <Who game={game} id={id} us={us} />
   const rows: [string, ReactNode][] = []
-  let title = ''
+  let title: ReactNode = ''
+  let sub: ReactNode = null
   if (sel.kind === 'cast') {
     const c = r.casts[sel.id]
     if (!c) return null
-    title = game.abilityNames[c.ab] ?? titleCase(c.ab)
-    rows.push(['Player', name(c.p)])
+    const p = pl(c.p)
+    title = (
+      <>
+        <span style={{ color: agentColor(p?.agent ?? '') }}>{p?.agentName ?? '?'}</span> · {game.abilityNames[c.ab] ?? titleCase(c.ab)}
+      </>
+    )
+    sub = p ? `${p.name} · ${game.teams.find((t) => t.id === p.team)?.name ?? ''}` : null
+    rows.push(['Agent', name(c.p)])
     rows.push(['When', `Round ${r.n}, ${clock(c.t)}${c.t < 0 ? ' (buy phase)' : ''}`])
     rows.push(['Standing at', c.at || '-'])
     if (c.aim)
@@ -261,6 +257,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     const k = r.kills[sel.idx]
     if (!k) return null
     title = sel.idx === 0 ? 'First blood' : 'Kill'
+    sub = `${pl(k.k)?.agentName} (${pl(k.k)?.name}) killed ${pl(k.v)?.agentName} (${pl(k.v)?.name})`
     rows.push(['Killer', name(k.k)])
     rows.push(['Victim', name(k.v)])
     rows.push(['Weapon', weaponName(k.w)])
@@ -270,7 +267,14 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
       const fc = r.firstContact
       rows.push([
         `Also involved (${game.settings.involvedWindowS}s before)`,
-        fc.involved.length ? fc.involved.map((i) => `${pl(i.p)?.name} (${i.what})`).join(', ') : 'nobody else',
+        fc.involved.length
+          ? fc.involved.map((i, j) => (
+              <span key={i.p}>
+                {j > 0 && ', '}
+                {name(i.p)} <span className="who-player">· {i.what}</span>
+              </span>
+            ))
+          : 'nobody else',
       ])
       rows.push([`Utility in the ${game.settings.utilityWindowS}s before`, `${fc.utility.length} casts (dashed rings on the map)`])
     }
@@ -278,12 +282,14 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     const s = r.spike[sel.idx]
     if (!s) return null
     title = s.type === 'plant' ? 'Spike planted' : s.type === 'defuse' ? 'Spike defused' : 'Spike exploded'
-    rows.push(['Player', name(s.p)])
+    if (pl(s.p)) sub = `${pl(s.p).agentName} (${pl(s.p).name})`
+    rows.push(['Agent', name(s.p)])
     rows.push(['When', `Round ${r.n}, ${clock(s.t)}`])
     rows.push(['Where', s.at || '-'])
   } else if (sel.kind === 'damage' && r.firstDamage) {
     const d = r.firstDamage
     title = 'First damage of the round'
+    sub = `${pl(d.a)?.agentName} (${pl(d.a)?.name}) hit ${pl(d.v)?.agentName} (${pl(d.v)?.name})`
     rows.push(['Shooter', name(d.a)])
     rows.push(['Hit', name(d.v)])
     rows.push(['Damage', `${d.amt} (${weaponName(d.src)})`])
@@ -293,6 +299,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
   return (
     <div className="mv-details">
       <div className="mv-details-title">{title}</div>
+      {sub && <div className="mv-details-sub">{sub}</div>}
       <dl>
         {rows.map(([k, v]) => (
           <div key={k}>

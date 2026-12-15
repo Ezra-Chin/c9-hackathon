@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { agentColor, THEM, US } from './agents'
+import { agentColor, THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
-import type { Cast, GameFile, Round, XY } from './types'
+import { clock, type Cast, type GameFile, type Round, type XY } from './types'
 
 const S = 1000 // SVG units across the minimap
 
@@ -54,6 +54,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
       const isSel = selected?.kind === 'cast' && selected.round === r.n && selected.id === c.id
       return (
         <g key={`c${r.n}-${c.id}`} className="mv-hit" onClick={() => onSelect({ kind: 'cast', round: r.n, id: c.id })} opacity={small ? 0.8 : 1}>
+          <title>{`${whoText(game, c.p)} · ${game.abilityNames[c.ab] ?? c.ab} · R${r.n} ${clock(c.t)}${c.at ? ` · ${c.at}` : ''}`}</title>
           {emphasise && <circle cx={x} cy={y} r={rad + 7} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="4 3" />}
           {c.aim && !small && (
             <g stroke={color} strokeWidth={2.4} strokeLinecap="round">
@@ -90,6 +91,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         const col = teamColor(kp?.team)
         nodes.push(
           <g key={`k${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: i })}>
+            <title>{`${whoText(game, k.k)} killed ${whoText(game, k.v)} · R${r.n} ${clock(k.t)}`}</title>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={1.6} strokeOpacity={0.55} />
             <circle cx={x1} cy={y1} r={allRounds ? 4 : 5.5} fill={col} stroke="#04070b" strokeWidth={1.5} />
             <Cross xy={k.vxy} color={teamColor(player(k.v)?.team)} size={allRounds ? 4.5 : 6} width={2.2} />
@@ -111,13 +113,18 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
           top.push(
             <g key={`inv${r.n}-${inv.p}`} className="mv-nohit">
               <circle cx={x} cy={y} r={11} fill="none" stroke={teamColor(pl.team)} strokeWidth={2.5} strokeDasharray="3 3" />
-              <text x={x + 14} y={y + 4} className="mv-label">{pl.name}</text>
+              <text x={x + 14} y={y + 4} className="mv-label">
+                {pl.agentName}
+                <tspan className="mv-label-sm"> {pl.name}</tspan>
+              </text>
+              <title>{`${whoText(game, inv.p)} · ${inv.what}`}</title>
             </g>,
           )
         }
       }
       top.push(
         <g key={`fc${r.n}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: fc.kill })}>
+          <title>{`First contact R${r.n}: ${whoText(game, fcKill.k)} killed ${whoText(game, fcKill.v)}`}</title>
           <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#04070b" strokeWidth={allRounds ? 4.5 : 6} strokeOpacity={0.7} />
           <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={allRounds ? 2.5 : 3.5} />
           <circle cx={x1} cy={y1} r={allRounds ? 6.5 : 10} fill={col} stroke="#04070b" strokeWidth={2} />
@@ -126,7 +133,10 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
             <text x={x1} y={y1 - 10} className="mv-label mv-label-sm" textAnchor="middle">{r.n}</text>
           ) : (
             <>
-              <text x={x1 + 14} y={y1 - 8} className="mv-label mv-label-strong">{player(fcKill.k)?.name}</text>
+              <text x={x1 + 14} y={y1 - 8} className="mv-label mv-label-strong">
+                {player(fcKill.k)?.agentName}
+                <tspan className="mv-label-sm"> {player(fcKill.k)?.name}</tspan>
+              </text>
               <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 8} className="mv-label mv-label-sm" textAnchor="middle">{fcKill.w ?? ''}</text>
             </>
           )}
@@ -143,6 +153,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         const letter = s.type === 'plant' ? 'P' : s.type === 'defuse' ? 'D' : '✸'
         top.push(
           <g key={`s${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'spike', round: r.n, idx: i })}>
+            <title>{s.type === 'explode' ? 'Spike exploded' : `${whoText(game, s.p)} ${s.type === 'plant' ? 'planted' : 'defused'} the spike`}</title>
             <rect x={x - 10} y={y - 10} width={20} height={20} rx={4} transform={`rotate(45 ${x} ${y})`} fill={fill} stroke="#04070b" strokeWidth={2} />
             <text x={x} y={y + 4.5} textAnchor="middle" className="mv-spike-letter">{letter}</text>
           </g>,

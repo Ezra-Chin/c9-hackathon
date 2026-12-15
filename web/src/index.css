@@ -236,3 +236,9 @@ button.primary { background: var(--accent); color: var(--accent-ink); border: no
 .util-body { margin-top: 4px; }
 .low-sample { margin-top: 14px; padding: 10px 14px; border-radius: 9px; border: 1px solid #5a3a1a; background: #1c1208; color: var(--warm); font-size: 13.5px; }
 .low-sample.mild { border-color: var(--border); background: var(--panel); color: var(--muted); }
+
+/* agent first, player second: the player name rides along small and muted */
+
+.who { white-space: nowrap; }
+.who-player { color: var(--muted); font-size: .86em; font-weight: 400; }
+.roster-who { display: flex; align-items: center; gap: 10px; min-width: 0; }

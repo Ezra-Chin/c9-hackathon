@@ -340,7 +340,7 @@ function AgentToggles({ game, us, hidden, setHidden }: { game: GameFile; us: str
                   <label key={id} className={hidden.has(id) ? 'off' : ''}>
                     <input type="checkbox" checked={!hidden.has(id)} onChange={() => toggle(id)} />
                     <i className={`mv-shape ${t.id === us ? 'circle' : 'diamond'}`} style={{ background: agentColor(p.agent) }} />
-                    <b>{p.agentName}</b> <span className="mv-dim">{p.name}</span>
+                    <b style={{ color: agentColor(p.agent) }}>{p.agentName}</b> <span className="who-player">{p.name}</span>
                   </label>
                 ))}
             </div>

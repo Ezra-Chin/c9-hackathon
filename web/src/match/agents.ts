@@ -1,3 +1,5 @@
+import type { GameFile } from './types'
+
 // One fixed colour per agent, so "the purple dots are Omen" holds across every
 // game and every page. Picked to stay readable on the dark minimap.
 export const AGENT_COLORS: Record<string, string> = {
@@ -43,3 +45,10 @@ export function agentColor(agent: string): string {
 // Team colours on the map: the team you're scouting from = Cloud9 sky blue, the other team = red.
 export const US = '#00aeef'
 export const THEM = '#ff5a3c'
+
+
+/** "Cypher (sarie)": agent first, player second (tooltips and plain-text labels). */
+export function whoText(game: GameFile, id: string): string {
+  const p = game.players[id]
+  return p ? `${p.agentName} (${p.name})` : '?'
+}

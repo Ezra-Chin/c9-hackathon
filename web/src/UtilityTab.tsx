@@ -129,7 +129,28 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const mapRef = MAPS[data.map.name.toLowerCase()]
   const s = current ? data.abilities[current]?.[side] : undefined
   const points = local?.points[current]?.[side] ?? []
-  const player = data.players[0]?.name ?? agentName(data.agent)
+  // agent first, player second: "Cypher (sarie)"
+  const playerName = data.players[0]?.name
+  const agentLabel = agentName(data.agent)
+  const player = playerName ? `${agentLabel} (${playerName})` : agentLabel
+  const who = (
+    <>
+      {agentLabel}
+      {playerName && <span className="who-player"> ({playerName})</span>}
+    </>
+  )
+  // the pipeline writes the read as "On defense, sarie uses…"; lead with the agent instead
+  const read = (text: string) => {
+    if (!playerName) return text
+    const i = text.indexOf(playerName)
+    return i < 0 ? text : (
+      <>
+        {text.slice(0, i)}
+        {who}
+        {text.slice(i + playerName.length)}
+      </>
+    )
+  }
   const aName = abilityName(data.agent, current ?? '')
   const sideWord = side === 'defender' ? 'defense' : 'attack'
   const sideRounds = data.sample.rounds[side] ?? 0
@@ -137,8 +158,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const headline = !s || !topRegion
     ? ''
     : topRegion.pct >= 60
-      ? `${player} lives in the ${regionName(topRegion.region)}`
-      : `${player} splits between ${s.regions.slice(0, 2).map((r) => regionName(r.region)).join(' and ')}`
+      ? <>{who} lives in the {regionName(topRegion.region)}</>
+      : <>{who} splits between {s.regions.slice(0, 2).map((r) => regionName(r.region)).join(' and ')}</>
 
   return (
     <>
@@ -204,7 +225,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
               <div className="card map-card">
                 <div className="map-head">
                   <h2>
-                    <AgentIcon agent={data.agent} size={26} /> {data.map.name}, {sideWord}, {aName}
+                    <AgentIcon agent={data.agent} size={26} /> {who} · {data.map.name}, {sideWord}, {aName}
                   </h2>
                   <span>
                     {view === 'dots' ? `${points.length} casts shown` : `${s.casts} casts, binned`}
@@ -253,7 +274,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="card read">
                   <div className="eyebrow">The read</div>
                   <h3>{headline}</h3>
-                  <p>{s.read}</p>
+                  <p>{read(s.read)}</p>
                   <div className="mini">
                     <div>
                       <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
@@ -297,7 +318,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           <div className="card empty">
             <h3>No {aName} casts on {sideWord}</h3>
             <p>
-              {player} didn't use {aName} on {sideWord} in these {data.sample.maps} maps ({sideRounds} rounds).
+              {who} didn't use {aName} on {sideWord} in these {data.sample.maps} maps ({sideRounds} rounds).
               {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
             </p>
           </div>
