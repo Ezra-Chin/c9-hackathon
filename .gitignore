@@ -8,3 +8,6 @@ node_modules/
 web/dist/
 __pycache__/
 .DS_Store
+
+# Raw per-cast points for the dots view (generated locally from GRID data, never commit)
+web/local-data/

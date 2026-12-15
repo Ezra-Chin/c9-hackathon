@@ -1,0 +1,306 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { agentColor, THEM, US } from './agents'
+import { sameSel, type Selection } from './selection'
+import { clock, titleCase, type GameFile, type Round } from './types'
+
+interface Item {
+  key: string
+  t: number
+  sel: Selection | null
+  dot: string // colour of the bullet
+  shape: 'circle' | 'diamond' | 'square'
+  text: ReactNode
+  sub?: string
+  badge?: string
+}
+
+const WIN_TYPE: Record<string, string> = {
+  opponentEliminated: 'eliminated the other team',
+  bombExploded: 'spike exploded',
+  bombDefused: 'spike defused',
+  timeExpired: 'time ran out',
+  teamEliminated: 'eliminated the other team',
+}
+
+const weaponName = (w: string | null) => (w ? titleCase(w) : 'unknown weapon')
+
+/** The round, as a list of things that happened, in order. */
+function roundItems(game: GameFile, r: Round, us: string, hidden: Set<string>): Item[] {
+  const pl = (id: string) => game.players[id]
+  const who = (id: string) => {
+    const p = pl(id)
+    return p ? (
+      <b style={{ color: p.team === us ? US : THEM }}>{p.name}</b>
+    ) : (
+      <b>?</b>
+    )
+  }
+  const items: Item[] = []
+  const fcUtil = new Set(r.firstContact?.utility ?? [])
+
+  for (const c of r.casts) {
+    if (hidden.has(c.p)) continue
+    const p = pl(c.p)
+    items.push({
+      key: `c${c.id}`,
+      t: c.t,
+      sel: { kind: 'cast', round: r.n, id: c.id },
+      dot: agentColor(p?.agent ?? ''),
+      shape: p?.team === us ? 'circle' : 'diamond',
+      text: (
+        <>
+          {who(c.p)} <span className="mv-dim">({p?.agentName})</span> used {game.abilityNames[c.ab] ?? titleCase(c.ab)}
+        </>
+      ),
+      sub: c.at ? `from ${c.at}` : undefined,
+      badge: fcUtil.has(c.id) ? 'before 1st kill' : undefined,
+    })
+  }
+  if (r.firstDamage) {
+    const d = r.firstDamage
+    items.push({
+      key: 'dmg',
+      t: d.t,
+      sel: { kind: 'damage', round: r.n },
+      dot: '#ffd23c',
+      shape: 'square',
+      text: (
+        <>
+          First damage: {who(d.a)} hit {who(d.v)} for {d.amt} <span className="mv-dim">({weaponName(d.src)})</span>
+        </>
+      ),
+      sub: d.at ? `at ${d.at}` : undefined,
+      badge: 'first contact',
+    })
+  }
+  r.kills.forEach((k, i) => {
+    items.push({
+      key: `k${i}`,
+      t: k.t,
+      sel: { kind: 'kill', round: r.n, idx: i },
+      dot: pl(k.k)?.team === us ? US : THEM,
+      shape: 'square',
+      text: (
+        <>
+          {who(k.k)} killed {who(k.v)} <span className="mv-dim">({weaponName(k.w)})</span>
+        </>
+      ),
+      sub: k.at ? `at ${k.at}` : undefined,
+      badge: i === 0 ? 'first blood' : undefined,
+    })
+  })
+  r.spike.forEach((s, i) => {
+    const verb = s.type === 'plant' ? 'planted the spike' : s.type === 'defuse' ? 'defused the spike' : 'Spike exploded'
+    items.push({
+      key: `s${i}`,
+      t: s.t,
+      sel: { kind: 'spike', round: r.n, idx: i },
+      dot: s.type === 'plant' ? '#ff9a3c' : s.type === 'defuse' ? '#52e6b6' : '#ff3c2a',
+      shape: 'diamond',
+      text: s.type === 'explode' ? <>{verb}</> : <>{who(s.p)} {verb}</>,
+      sub: s.at ? `at ${s.at}` : undefined,
+    })
+  })
+  const winner = game.teams.find((t) => t.id === r.winner)
+  items.push({
+    key: 'end',
+    t: r.length,
+    sel: null,
+    dot: r.winner === us ? US : THEM,
+    shape: 'square',
+    text: winner ? (
+      <>
+        <b style={{ color: r.winner === us ? US : THEM }}>{winner.name}</b> win the round
+      </>
+    ) : (
+      <>Round result missing in the data</>
+    ),
+    sub: r.winType ? WIN_TYPE[r.winType] ?? titleCase(r.winType) : undefined,
+  })
+  // stable chronological order; the result always last
+  return items.sort((a, b) => (a.key === 'end' ? 1 : b.key === 'end' ? -1 : a.t - b.t))
+}
+
+export function RoundStory({
+  game,
+  round,
+  us,
+  hidden,
+  time,
+  selected,
+  onSelect,
+}: {
+  game: GameFile
+  round: Round
+  us: string
+  hidden: Set<string>
+  time: number
+  selected: Selection | null
+  onSelect: (s: Selection) => void
+}) {
+  const items = roundItems(game, round, us, hidden)
+  const list = useRef<HTMLOListElement>(null)
+  // keep the selected line in view when it was picked on the map
+  useEffect(() => {
+    list.current?.querySelector('li.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selected])
+  return (
+    <ol className="mv-story" ref={list}>
+      {items.map((it) => {
+        const on = it.sel && sameSel(selected, it.sel)
+        return (
+          <li
+            key={it.key}
+            className={`${it.t > time ? 'later' : ''} ${on ? 'on' : ''} ${it.sel ? 'click' : ''} ${it.key === 'end' ? 'end' : ''}`}
+            onClick={() => it.sel && onSelect(it.sel)}
+          >
+            <span className="mv-t">{clock(it.t)}</span>
+            <span className={`mv-bullet ${it.shape}`} style={{ background: it.dot }} />
+            <span className="mv-txt">
+              {it.text}
+              {it.badge && <em className="mv-badge">{it.badge}</em>}
+              {it.sub && <small>{it.sub}</small>}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** "All rounds" mode: one line per round with its first contact. */
+export function FirstContactList({
+  game,
+  us,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  game: GameFile
+  us: string
+  selected: Selection | null
+  onSelect: (s: Selection) => void
+  onOpen: (n: number) => void
+}) {
+  const won = game.rounds.filter((r) => r.firstContact?.winner === us).length
+  const withFc = game.rounds.filter((r) => r.firstContact).length
+  const usName = game.teams.find((t) => t.id === us)?.name
+  const fkWins = game.rounds.filter((r) => r.firstContact && r.firstContact.winner === r.winner).length
+  return (
+    <>
+      <p className="mv-fc-sum">
+        <b style={{ color: US }}>{usName}</b> got the first kill in <b>{won}</b> of {withFc} rounds. The team with the first kill won
+        the round {fkWins} times ({withFc ? Math.round((100 * fkWins) / withFc) : 0}%).
+      </p>
+      <ol className="mv-story">
+        {game.rounds.map((r) => {
+          const fc = r.firstContact
+          const k = fc ? r.kills[fc.kill] : null
+          const sel: Selection = { kind: 'kill', round: r.n, idx: fc?.kill ?? 0 }
+          const side = r.sides[us] === 'attacker' ? 'ATK' : 'DEF'
+          return (
+            <li key={r.n} className={`click ${sameSel(selected, sel) ? 'on' : ''}`} onClick={() => k && onSelect(sel)}>
+              <span className="mv-t">R{r.n}</span>
+              <span className="mv-bullet square" style={{ background: fc ? (fc.winner === us ? US : THEM) : '#3a4656' }} />
+              <span className="mv-txt">
+                {k ? (
+                  <>
+                    <b style={{ color: game.players[k.k]?.team === us ? US : THEM }}>{game.players[k.k]?.name}</b> killed{' '}
+                    <b style={{ color: game.players[k.v]?.team === us ? US : THEM }}>{game.players[k.v]?.name}</b>{' '}
+                    <span className="mv-dim">({weaponName(k.w)})</span>
+                  </>
+                ) : (
+                  <span className="mv-dim">no kills this round</span>
+                )}
+                <small>
+                  {side} · {k ? `${clock(k.t)} · ${k.at}` : ''} · round {r.winner === us ? 'won' : 'lost'}
+                </small>
+              </span>
+              <button
+                className="mv-open"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpen(r.n)
+                }}
+              >
+                open →
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </>
+  )
+}
+
+/** The little card that explains whatever is selected on the map. */
+export function Details({ game, sel, us }: { game: GameFile; sel: Selection | null; us: string }) {
+  if (!sel) return <div className="mv-details mv-dim">Click a dot on the map or a line in the story to see the details.</div>
+  const r = game.rounds.find((x) => x.n === sel.round)
+  if (!r) return null
+  const pl = (id: string) => game.players[id]
+  const name = (id: string) => (
+    <b style={{ color: pl(id)?.team === us ? US : THEM }}>
+      {pl(id)?.name} <span className="mv-dim">({pl(id)?.agentName})</span>
+    </b>
+  )
+  const rows: [string, ReactNode][] = []
+  let title = ''
+  if (sel.kind === 'cast') {
+    const c = r.casts[sel.id]
+    if (!c) return null
+    title = game.abilityNames[c.ab] ?? titleCase(c.ab)
+    rows.push(['Player', name(c.p)])
+    rows.push(['When', `Round ${r.n}, ${clock(c.t)}${c.t < 0 ? ' (buy phase)' : ''}`])
+    rows.push(['Standing at', c.at || '-'])
+    if (c.aim)
+      rows.push(['Aim', `looking toward ${c.aim.to}${Math.abs(c.aim.pitch) >= 15 ? `, ${Math.abs(c.aim.pitch)}° ${c.aim.pitch > 0 ? 'up' : 'down'}` : ''}`])
+    rows.push(['Position from', c.src === 'sup' ? 'ability supplement (precise)' : 'GRID event (rough, 2D)'])
+    if (c.notInGrid) rows.push(['Note', 'not in the main GRID feed, placed by its timestamp'])
+  } else if (sel.kind === 'kill') {
+    const k = r.kills[sel.idx]
+    if (!k) return null
+    title = sel.idx === 0 ? 'First blood' : 'Kill'
+    rows.push(['Killer', name(k.k)])
+    rows.push(['Victim', name(k.v)])
+    rows.push(['Weapon', weaponName(k.w)])
+    rows.push(['When', `Round ${r.n}, ${clock(k.t)}`])
+    rows.push(['Where', k.at || '-'])
+    if (sel.idx === 0 && r.firstContact) {
+      const fc = r.firstContact
+      rows.push([
+        `Also involved (${game.settings.involvedWindowS}s before)`,
+        fc.involved.length ? fc.involved.map((i) => `${pl(i.p)?.name} (${i.what})`).join(', ') : 'nobody else',
+      ])
+      rows.push([`Utility in the ${game.settings.utilityWindowS}s before`, `${fc.utility.length} casts (dashed rings on the map)`])
+    }
+  } else if (sel.kind === 'spike') {
+    const s = r.spike[sel.idx]
+    if (!s) return null
+    title = s.type === 'plant' ? 'Spike planted' : s.type === 'defuse' ? 'Spike defused' : 'Spike exploded'
+    rows.push(['Player', name(s.p)])
+    rows.push(['When', `Round ${r.n}, ${clock(s.t)}`])
+    rows.push(['Where', s.at || '-'])
+  } else if (sel.kind === 'damage' && r.firstDamage) {
+    const d = r.firstDamage
+    title = 'First damage of the round'
+    rows.push(['Shooter', name(d.a)])
+    rows.push(['Hit', name(d.v)])
+    rows.push(['Damage', `${d.amt} (${weaponName(d.src)})`])
+    rows.push(['When', `Round ${r.n}, ${clock(d.t)}`])
+    rows.push(['Where', d.at || '-'])
+  }
+  return (
+    <div className="mv-details">
+      <div className="mv-details-title">{title}</div>
+      <dl>
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
