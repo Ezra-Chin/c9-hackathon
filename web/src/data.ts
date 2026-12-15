@@ -1,0 +1,227 @@
+// Types + loading for the files written by the Python pipeline (see README).
+//
+// Small files (team list, map + agent reference) are bundled into the site.
+// Per-team files (overview, utility index, utility) are emitted as separate static JSON assets and fetched
+// only when a coach opens that team, so the site stays fast with 160 teams.
+
+export type Side = 'defender' | 'attacker'
+
+// ---------------------------------------------------------------- teams (pipeline/build_teams.py)
+
+export interface TeamSummary {
+  id: string
+  name: string
+  other_names: string[]
+  league: string
+  region: string
+  maps: number
+  series: number
+  first: string
+  last: string
+  record: { won: number; lost: number; win_pct: number | null }
+}
+
+export interface SideStat {
+  played: number
+  won: number
+  pct: number | null
+}
+
+export interface MapPoolEntry {
+  map: string
+  played: number
+  won: number
+  lost: number
+  win_pct: number | null
+  attack: SideStat
+  defense: SideStat
+  rounds_played: number
+  comps: { agents: string[]; count: number; won: number }[]
+  last_played: string
+}
+
+export interface RecentSeries {
+  series_id: string
+  date: string
+  event: string
+  opponent: { id: string; name: string }
+  maps_won: number
+  maps_lost: number
+  maps: { map: string; score: number; opp_score: number; won: boolean }[]
+}
+
+export interface TeamFile {
+  team: { id: string; name: string; other_names: string[]; league: string; region: string }
+  sample: { maps: number; series: number; rounds: number; first: string; last: string; events: string[] }
+  record: { won: number; lost: number; win_pct: number | null }
+  rounds: { attack: SideStat; defense: SideStat; pistols: SideStat }
+  map_pool: MapPoolEntry[]
+  agents: { agent: string; picks: number }[]
+  roster: {
+    id: string
+    name: string
+    maps: number
+    current: boolean
+    last_seen: string
+    agents: { agent: string; maps: number }[]
+  }[]
+  recent: RecentSeries[]
+  note: string
+}
+
+// ---------------------------------------------------------------- utility (pipeline/build_utility.py)
+
+export interface Spot {
+  label: string // nearest callout, e.g. "C Site"
+  toward: string // second-nearest callout, tells same-named spots apart
+  region: string
+  count: number
+  pct: number
+  rounds: number
+  x: number // 0-1 across the minimap image
+  y: number // 0-1 down the minimap image
+  metres_from_callout: number
+}
+
+export interface SideSummary {
+  casts: number
+  rounds: number
+  rounds_with_cast: number
+  per_round: number
+  buy_phase_pct: number
+  setup_pct: number
+  regions: { region: string; count: number; pct: number }[]
+  spots: Spot[]
+  heatmap: { bins: number; cells: [number, number, number][] } // [col, row, count]
+  read: string
+}
+
+export interface UtilityFile {
+  team: { id: string; name: string }
+  map: { name: string }
+  agent: string
+  players: { name: string; casts: number }[]
+  sample: {
+    maps: number
+    series: number
+    events: string[]
+    first: string
+    last: string
+    rounds: Partial<Record<Side, number>>
+    casts_used: number
+  }
+  settings: { setup_window_s: number; cluster_radius_m: number }
+  abilities: Record<string, Partial<Record<Side, SideSummary>>>
+  note: string
+}
+
+/** One row of public-data/utility/{team}/index.json: a map + agent we have utility data for. */
+export interface UtilityEntry {
+  map: string
+  agent: string
+  file: string
+  maps: number
+  rounds: Partial<Record<Side, number>>
+  casts: number
+  players: string[]
+  abilities: Record<string, Partial<Record<Side, number>>>
+}
+
+/** Raw cast points ([x, y, inBuyPhase]); only exists on a machine that ran the pipeline. */
+export interface LocalPoints {
+  points: Record<string, Partial<Record<Side, [number, number, number][]>>>
+}
+
+// ---------------------------------------------------------------- reference data (valorant-api.com)
+
+export interface MapRef {
+  name: string
+  minimap: string
+  thumb: string
+  splash: string
+  callouts: { name: string; x: number; y: number }[]
+}
+export interface AgentRef {
+  name: string
+  role: 'Duelist' | 'Initiator' | 'Controller' | 'Sentinel'
+  icon: string
+  abilities: Record<string, string>
+}
+
+export const TEAMS = one<TeamSummary[]>(import.meta.glob('@data/teams/index.json', { eager: true, import: 'default' }))
+export const MAPS = one<Record<string, MapRef>>(import.meta.glob('@data/maps.json', { eager: true, import: 'default' }))
+export const AGENTS = one<Record<string, AgentRef>>(import.meta.glob('@data/agents.json', { eager: true, import: 'default' }))
+export const teamById = (id: string) => TEAMS.find((t) => t.id === id)
+
+/** import.meta.glob of a single file -> its content (glob keeps the '@data' alias type-free). */
+function one<T>(mods: Record<string, unknown>): T {
+  return Object.values(mods)[0] as T
+}
+
+// ---------------------------------------------------------------- loading
+
+// Per-team overview files: URL of each emitted asset, fetched on demand.
+const teamUrls = import.meta.glob<string>(['@data/teams/*.json', '!@data/teams/index.json'], {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+const utilityIndexUrls = import.meta.glob<string>('@data/utility/*/index.json', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+const utilityUrls = import.meta.glob<string>(['@data/utility/*/*.json', '!@data/utility/*/index.json'], {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+const byPathSuffix = <T,>(mods: Record<string, T>, suffix: string) =>
+  Object.entries(mods).find(([path]) => path.endsWith(suffix))?.[1]
+
+const cache = new Map<string, Promise<unknown>>()
+function fetchJson<T>(url: string | undefined): Promise<T | null> {
+  if (!url) return Promise.resolve(null)
+  if (!cache.has(url)) {
+    cache.set(
+      url,
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    )
+  }
+  return cache.get(url) as Promise<T | null>
+}
+
+export const loadTeam = (id: string) => fetchJson<TeamFile>(byPathSuffix(teamUrls, `/teams/${id}.json`))
+
+/** What utility data exists for a team (map x agent). Teams without any have no index file: []. */
+export const loadUtilityIndex = async (teamId: string): Promise<UtilityEntry[]> =>
+  (await fetchJson<{ entries: UtilityEntry[] }>(byPathSuffix(utilityIndexUrls, `/utility/${teamId}/index.json`)))
+    ?.entries ?? []
+
+export const loadUtility = (teamId: string, file: string) =>
+  fetchJson<UtilityFile>(byPathSuffix(utilityUrls, `/utility/${teamId}/${file}`))
+
+/** Load the git-ignored per-cast points. Returns null if they aren't there (e.g. on the public site). */
+export async function loadLocalPoints(teamId: string, file: string): Promise<LocalPoints | null> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}local/utility/${teamId}/${file}`)
+    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
+    return (await res.json()) as LocalPoints
+  } catch {
+    return null
+  }
+}
+
+// ---------------------------------------------------------------- formatting helpers
+
+export const titleCase = (s: string) => s.replace(/(^|[-\s])(\w)/g, (_, sep, c) => (sep ? ' ' : '') + c.toUpperCase())
+export const agentName = (a: string) => AGENTS[a]?.name ?? titleCase(a)
+export const mapName = (m: string) => MAPS[m]?.name ?? titleCase(m)
+export const abilityName = (agent: string, ability: string) => AGENTS[agent]?.abilities[ability] ?? titleCase(ability)
+export const pctText = (p: number | null | undefined) => (p == null ? '–' : `${Math.round(p)}%`)
+export const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+export const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
