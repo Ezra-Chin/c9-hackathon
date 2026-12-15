@@ -1,0 +1,10 @@
+# GRID data is licensed for the hackathon only - NEVER commit it or raw extracts
+grid-data/
+*.jsonl
+*.jsonl.zst
+pipeline/out/
+.venv/
+node_modules/
+web/dist/
+__pycache__/
+.DS_Store
