@@ -91,3 +91,17 @@ from `web/local-data/`. If that file is missing the page falls back to the heatm
 - Fewer than 3 maps on a map card, or fewer than 5 rounds on a side in the Utility tab, gets a small-sample warning.
 - Game position to minimap: `img_x = game_y * xMultiplier + xScalarToAdd`, `img_y = game_x * yMultiplier + yScalarToAdd`
   (x and y are swapped; checked by drawing callouts and casts on the real Haven minimap).
+
+## Match Viewer (one game, round by round)
+Open a team, then the **Match Viewer** tab. Pick a match and a map, then step through the rounds on the real minimap:
+- **Round strip**: every round, coloured won/lost for the team you're scouting from, with the side (ATK/DEF). "All rounds" puts the whole game on one map.
+- **Layers**: Utility (every ability cast, colour = agent, circle = your team, diamond = opponent, arrow = aim), First contact (first kill + who was involved in the 5 s before + utility in the 10 s before), All kills, Spike (plant/defuse/explosion).
+- **Agent toggles**, a **round story** timeline (click a line to highlight it on the map), a **time slider** with play button, and a details card for whatever you click.
+- Honest limits: positions are only known when something happens (no continuous tracking), and a utility dot is where the caster stood, not where it landed.
+
+**Licence:** this is per-event data, so it never goes in git or in the public site. The pipeline writes it to `web/local-data/match/` (git-ignored) and only `npm run dev` serves it. The public build shows a "Match Viewer runs locally with the GRID data" message instead.
+
+    # all Cloud9 (79) + Cloud9 GC (3429) matches (~3 min), or pass series ids
+    .venv/bin/python pipeline/build_match.py
+    .venv/bin/python pipeline/build_match.py 2972883 2972913
+    .venv/bin/python pipeline/build_match.py --team 1234     # any other team

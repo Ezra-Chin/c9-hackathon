@@ -29,10 +29,11 @@ export function useMyTeams() {
 
 // ---------------------------------------------------------------- route: #/team/{id}/{tab}
 
-export type Tab = 'overview' | 'utility' | 'operator'
+export type Tab = 'overview' | 'utility' | 'matches' | 'operator'
 export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'utility', label: 'Utility' },
+  { id: 'matches', label: 'Match Viewer' },
   { id: 'operator', label: 'Operator', soon: true },
 ]
 

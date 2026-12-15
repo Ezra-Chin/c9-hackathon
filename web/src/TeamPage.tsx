@@ -5,6 +5,7 @@ import { loadTeam, mapName, monthYear, pctText, teamById, type TeamFile } from '
 import { Overview } from './Overview'
 import { TABS, type Tab } from './state'
 import { UtilityTab } from './UtilityTab'
+import { MatchViewer } from './match/MatchViewer'
 import { Stat } from './ui'
 
 export function TeamPage({ teamId, tab, onTab }: { teamId: string; tab: Tab; onTab: (t: Tab) => void }) {
@@ -81,6 +82,7 @@ export function TeamPage({ teamId, tab, onTab }: { teamId: string; tab: Tab; onT
 
       {tab === 'overview' && <Overview team={team} />}
       {tab === 'utility' && <UtilityTab key={teamId} teamId={teamId} teamName={team.team.name} />}
+      {tab === 'matches' && <MatchViewer key={teamId} teamId={teamId} />}
       {tab === 'operator' && (
         <div className="card empty">
           <h3>Operator profiler is coming soon</h3>
