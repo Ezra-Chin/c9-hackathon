@@ -36,14 +36,13 @@ from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from build_match import MapInfo, kill_weapon, load_maps, pos_of, read_zst_jsonl, to_seconds
+from common import DEFAULT_GRID, LOCAL, OUT as INGEST_OUT, PUBLIC, read_zst_lines, to_seconds
+from geometry import MapInfo, load_maps
+from grid_events import kill_weapon, pos_of
 
-REPO = Path(__file__).resolve().parent.parent
-DEFAULT_GRID = REPO.parent / "grid-data"
-INGEST_OUT = REPO / "pipeline" / "out"
-CACHE = INGEST_OUT / "stats"                 # git-ignored per-series cache
-PUBLIC_OUT = REPO / "public-data" / "stats"  # committed aggregates
-LOCAL_OP_OUT = REPO / "web" / "local-data" / "operator"  # git-ignored per-kill Op positions (dev server only)
+CACHE = INGEST_OUT / "stats"           # git-ignored per-series cache
+PUBLIC_OUT = PUBLIC / "stats"          # committed aggregates
+LOCAL_OP_OUT = LOCAL / "operator"      # git-ignored per-kill Op positions (dev server only)
 
 CACHE_VERSION = 2
 HEATMAP_BINS = 40
@@ -64,64 +63,61 @@ def scan_series(grid: Path, series_id: str, valid_maps: list[dict], maps_ref: di
     rounds: dict[str, dict[int, dict]] = defaultdict(dict)
     current: dict[str, int] = {}
     path = grid / "val" / f"events_{series_id}_grid.jsonl.zst"
-    import io
-    import zstandard
-    with open(path, "rb") as fh:
-        for line in io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh), encoding="utf-8"):
-            if not any(k in line for k in WANTED_QUOTED):
+    for line in read_zst_lines(path):
+        if not any(k in line for k in WANTED_QUOTED):
+            continue
+        env = json.loads(line)
+        t = to_seconds(env["occurredAt"])
+        for ev in env["events"]:
+            kind = ev["type"]
+            games = (ev.get("seriesState") or {}).get("games") or []
+            gid = games[-1]["id"] if games else None
+            if gid not in game_ids:
                 continue
-            env = json.loads(line)
-            t = to_seconds(env["occurredAt"])
-            for ev in env["events"]:
-                kind = ev["type"]
-                games = (ev.get("seriesState") or {}).get("games") or []
-                gid = games[-1]["id"] if games else None
-                if gid not in game_ids:
-                    continue
-                if kind == "game-started-round":
-                    n = ev["target"]["state"]["sequenceNumber"]
-                    current[gid] = n
-                    rounds[gid][n] = {"start": t, "buy_end": None, "kills": [], "dmg": Counter(), "ops": [],
-                                      "dlog": []}
-                    continue
-                if kind == "game-!started-round":
-                    n = ((ev.get("target") or {}).get("state") or {}).get("sequenceNumber") or current.get(gid)
-                    rounds[gid].pop(n, None)
-                    if rounds[gid]:
-                        current[gid] = max(rounds[gid])
-                    else:
-                        current.pop(gid, None)
-                    continue
-                if gid not in current or current[gid] not in rounds[gid]:
-                    continue
-                R = rounds[gid][current[gid]]
-                a = ev.get("actor") or {}
-                if kind == "round-ended-freezetime":
-                    R["buy_end"] = t
-                    if ev.get("includesFullState"):
-                        g = next((x for x in games if x.get("id") == gid), games[-1])
-                        R["ops"] = [p["id"] for tm in g.get("teams") or [] for p in tm.get("players") or []
-                                    if any(i.get("id") == "operator" for i in ((p.get("inventory") or {}).get("items") or []))]
-                elif kind == "player-killed-player":
-                    d = (a.get("stateDelta") or {}).get("round") or {}
-                    assists = [x.get("playerId") for x in d.get("killAssistsReceivedFromPlayer") or [] if x.get("playerId")]
-                    R["kills"].append({"t": t, "k": a["id"], "v": ev["target"]["id"], "w": kill_weapon(ev),
-                                       "kpos": pos_of(a), "vpos": pos_of(ev["target"]), "as": assists})
-                elif kind == "player-!killed-player":
-                    for i in range(len(R["kills"]) - 1, -1, -1):
-                        if R["kills"][i]["k"] == a.get("id"):
-                            del R["kills"][i]
-                            break
-                elif kind == "player-damaged-player":
-                    g = (a.get("stateDelta") or {}).get("game") or {}
-                    amt = int(g.get("damageDealt") or 0)
-                    srcs = g.get("damageDealtSources") or []
-                    R["dlog"].append((t, a["id"], ev["target"]["id"], amt, srcs[0]["source"]["name"] if srcs else None))
-                elif kind == "player-!damaged-player":
-                    for i in range(len(R["dlog"]) - 1, -1, -1):
-                        if R["dlog"][i][1] == a.get("id"):
-                            del R["dlog"][i]
-                            break
+            if kind == "game-started-round":
+                n = ev["target"]["state"]["sequenceNumber"]
+                current[gid] = n
+                rounds[gid][n] = {"start": t, "buy_end": None, "kills": [], "dmg": Counter(), "ops": [],
+                                  "dlog": []}
+                continue
+            if kind == "game-!started-round":
+                n = ((ev.get("target") or {}).get("state") or {}).get("sequenceNumber") or current.get(gid)
+                rounds[gid].pop(n, None)
+                if rounds[gid]:
+                    current[gid] = max(rounds[gid])
+                else:
+                    current.pop(gid, None)
+                continue
+            if gid not in current or current[gid] not in rounds[gid]:
+                continue
+            R = rounds[gid][current[gid]]
+            a = ev.get("actor") or {}
+            if kind == "round-ended-freezetime":
+                R["buy_end"] = t
+                if ev.get("includesFullState"):
+                    g = next((x for x in games if x.get("id") == gid), games[-1])
+                    R["ops"] = [p["id"] for tm in g.get("teams") or [] for p in tm.get("players") or []
+                                if any(i.get("id") == "operator" for i in ((p.get("inventory") or {}).get("items") or []))]
+            elif kind == "player-killed-player":
+                d = (a.get("stateDelta") or {}).get("round") or {}
+                assists = [x.get("playerId") for x in d.get("killAssistsReceivedFromPlayer") or [] if x.get("playerId")]
+                R["kills"].append({"t": t, "k": a["id"], "v": ev["target"]["id"], "w": kill_weapon(ev),
+                                   "kpos": pos_of(a), "vpos": pos_of(ev["target"]), "as": assists})
+            elif kind == "player-!killed-player":
+                for i in range(len(R["kills"]) - 1, -1, -1):
+                    if R["kills"][i]["k"] == a.get("id"):
+                        del R["kills"][i]
+                        break
+            elif kind == "player-damaged-player":
+                g = (a.get("stateDelta") or {}).get("game") or {}
+                amt = int(g.get("damageDealt") or 0)
+                srcs = g.get("damageDealtSources") or []
+                R["dlog"].append((t, a["id"], ev["target"]["id"], amt, srcs[0]["source"]["name"] if srcs else None))
+            elif kind == "player-!damaged-player":
+                for i in range(len(R["dlog"]) - 1, -1, -1):
+                    if R["dlog"][i][1] == a.get("id"):
+                        del R["dlog"][i]
+                        break
 
     out_maps = []
     for m in valid_maps:

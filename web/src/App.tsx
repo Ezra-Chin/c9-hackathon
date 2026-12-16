@@ -1,10 +1,10 @@
 // Recon: the coach's teams on the left, the chosen team's full page on the right.
 
 import { useEffect } from 'react'
-import { teamById } from './data'
-import { Sidebar } from './Sidebar'
-import { useMyTeams, useRoute } from './state'
-import { TeamPage } from './TeamPage'
+import { teamById } from './lib/data'
+import { Sidebar } from './components/Sidebar'
+import { useMyTeams, useRoute } from './lib/state'
+import { TeamPage } from './features/team/TeamPage'
 
 export default function App() {
   const { ids, add, remove } = useMyTeams()

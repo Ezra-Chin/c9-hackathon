@@ -40,22 +40,16 @@ Run (about 2-3 minutes for all 857 matches on a laptop, it uses every CPU core):
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import os
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-import zstandard
-
+from common import DEFAULT_GRID, OUT, read_zst_lines, to_seconds
 from economy import team_buys
-
-REPO = Path(__file__).resolve().parent.parent
-DEFAULT_GRID = REPO.parent / "grid-data"   # sibling folder, never committed
-OUT = REPO / "pipeline" / "out"             # git-ignored local cache
 
 # Bump this when the cache format changes so old cache files get rebuilt.
 CACHE_VERSION = 5
@@ -75,16 +69,6 @@ MIN_BUY_SNAPSHOT_SHARE = 0.8
 
 
 # ---------------------------------------------------------------- small helpers
-
-def read_zst_lines(path: Path):
-    """Yield each raw text line of a .jsonl.zst file (no JSON parsing yet)."""
-    with open(path, "rb") as fh:
-        yield from io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh), encoding="utf-8")
-
-
-def to_seconds(iso: str) -> float:
-    return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
-
 
 def league_of(event: str) -> str:
     """'Game Changers NA - Split 2 2026' -> 'Game Changers NA'."""

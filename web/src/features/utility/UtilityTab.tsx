@@ -1,0 +1,468 @@
+// Utility tab: where a team's sentinel / controller stands when they use each ability, on the minimap.
+// Filters (map, agent, side, ability) are driven by public-data/utility/{team}/index.json.
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  AGENTS,
+  MAPS,
+  abilityName,
+  agentName,
+  loadLocalPoints,
+  loadUtility,
+  mapName,
+  monthYear,
+  loadUtilityIndex,
+  type LocalPoints,
+  type Side,
+  type SideSummary,
+  type UtilityEntry,
+  type UtilityFile,
+} from '../../lib/data'
+import { CalloutLabels } from '../../components/CalloutLabels'
+import { ROUND_TYPE_LABEL, roundTypeNote, type RoundTypeFilter } from '../../lib/economy'
+import { RoundTypeSeg } from '../../components/RoundTypeSeg'
+import { scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
+import { Heatmap } from '../../components/Heatmap'
+import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
+
+const SIDES: { id: Side; label: string }[] = [
+  { id: 'defender', label: 'Defense' },
+  { id: 'attacker', label: 'Attack' },
+]
+const MIN_ABILITY_CASTS = 5 // hide abilities with almost no casts (usually ultimates) unless that's all there is
+const LOW_SAMPLE_ROUNDS = 5 // fewer rounds than this on a side = warn the coach
+
+const roleRank = (agent: string) => (AGENTS[agent]?.role === 'Sentinel' ? 0 : 1)
+const regionName = (r: string) => (['A', 'B', 'C'].includes(r) ? `${r} site area` : r)
+
+export function UtilityTab({ teamId, teamName, initialMap, initialAgent }: { teamId: string; teamName: string; initialMap?: string; initialAgent?: string }) {
+  const [entries, setEntries] = useState<UtilityEntry[] | undefined>(undefined)
+  useEffect(() => {
+    loadUtilityIndex(teamId).then(setEntries)
+  }, [teamId])
+  return entries ? <UtilityPicker teamId={teamId} teamName={teamName} entries={entries} initialMap={initialMap} initialAgent={initialAgent} /> : null
+}
+
+/** Map + agent dropdowns (options = what the utility index says exists), then the view. */
+function UtilityPicker({ teamId, teamName, entries, initialMap, initialAgent }: { teamId: string; teamName: string; entries: UtilityEntry[]; initialMap?: string; initialAgent?: string }) {
+  const maps = useMemo(() => {
+    // one option per map, most-played first
+    const best = new Map<string, number>()
+    for (const e of entries) best.set(e.map, Math.max(best.get(e.map) ?? 0, e.maps))
+    return [...best.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m)
+  }, [entries])
+
+  // a link from another page (match utility, map page) can preselect map and/or agent
+  const [map, setMap] = useState(() => {
+    if (initialMap && maps.includes(initialMap)) return initialMap
+    if (initialAgent) return [...entries].filter((e) => e.agent === initialAgent).sort((a, b) => b.maps - a.maps)[0]?.map ?? maps[0] ?? ''
+    return maps[0] ?? ''
+  })
+  // sentinels first (their setups are where they stand), then controllers; most-played first
+  const agentsOnMap = entries
+    .filter((e) => e.map === map)
+    .sort((a, b) => roleRank(a.agent) - roleRank(b.agent) || b.maps - a.maps || b.casts - a.casts)
+  const [agent, setAgent] = useState(initialAgent && agentsOnMap.some((e) => e.agent === initialAgent) ? initialAgent : (agentsOnMap[0]?.agent ?? ''))
+  // if the chosen agent wasn't played on this map, fall back to the most-played one
+  const entry = agentsOnMap.find((e) => e.agent === agent) ?? agentsOnMap[0]
+  const [missed] = useState(() =>
+    (initialMap && !maps.includes(initialMap)) || (initialAgent && !entries.some((e) => e.agent === initialAgent && (!initialMap || e.map === initialMap)))
+      ? `No utility file for ${initialAgent ? agentName(initialAgent) : ''}${initialAgent && initialMap ? ' on ' : ''}${initialMap ? mapName(initialMap) : ''}. The Utility tab covers sentinels and controllers in games with ability data, so this shows the closest match.`
+      : null,
+  )
+
+  if (entries.length === 0) {
+    return (
+      <div className="card empty">
+        <h3>No utility data yet for {teamName}</h3>
+        <p>
+          Utility maps need ability positions from GRID's ability supplement, and a sentinel or controller in the
+          lineup. Run <code>pipeline/build_utility.py --batch --teams {teamId}</code> to build them.
+        </p>
+      </div>
+    )
+  }
+
+  const selectors = (
+    <>
+      <div>
+          <div className="filter-label">MAP</div>
+          <select value={map} onChange={(e) => setMap(e.target.value)}>
+            {maps.map((m) => (
+              <option key={m} value={m}>
+                {mapName(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="filter-label">AGENT</div>
+          <select value={entry?.agent ?? ''} onChange={(e) => setAgent(e.target.value)}>
+            {agentsOnMap.map((e) => (
+              <option key={e.agent} value={e.agent}>
+                {agentName(e.agent)} · {e.maps} {e.maps === 1 ? 'map' : 'maps'} ({e.players.join(', ')})
+              </option>
+            ))}
+          </select>
+        </div>
+    </>
+  )
+  return entry ? (
+    <>
+      {missed && <div className="low-sample mild">{missed}</div>}
+      <UtilityView key={`${teamId}/${entry.file}`} teamId={teamId} file={entry.file} selectors={selectors} />
+    </>
+  ) : null
+}
+
+/** Everything below the map + agent dropdowns, for one utility file. */
+function UtilityView({ teamId, file, selectors }: { teamId: string; file: string; selectors: ReactNode }) {
+  const [data, setData] = useState<UtilityFile | null | undefined>(undefined)
+  // Raw points only exist locally (they come from licensed data and are git-ignored).
+  const [local, setLocal] = useState<LocalPoints | null | undefined>(undefined)
+  const [view, setView] = useState<'dots' | 'heatmap'>('dots')
+  const [side, setSide] = useState<Side>('defender')
+  const [ability, setAbility] = useState('')
+  const [roundType, setRoundType] = useState<RoundTypeFilter>('all')
+  const [hoverSpot, setHoverSpot] = useState<number | null>(null)
+  // match scope: all games (default) | the last game on this map | a custom pick; kept in the URL
+  const [{ scope, picked }, setScopeState] = useState(scopeFromUrl)
+  const setScope = (next: Scope, nextPicked = picked) => setScopeState({ scope: next, picked: nextPicked })
+
+  useEffect(() => {
+    if (data) scopeToUrl(data.map.name.toLowerCase(), data.agent, scope, picked)
+  }, [data, scope, picked])
+
+  useEffect(() => {
+    loadUtility(teamId, file).then(setData)
+    loadLocalPoints(teamId, file).then((p) => {
+      setLocal(p)
+      if (!p) setView('heatmap')
+    })
+  }, [teamId, file])
+
+  const abilities = useMemo(() => {
+    if (!data) return []
+    const total = (a: string) => Object.values(data.abilities[a]).reduce((n, s) => n + (s?.casts ?? 0), 0)
+    const all = Object.keys(data.abilities).sort((a, b) => total(b) - total(a))
+    const shown = all.filter((a) => total(a) >= MIN_ABILITY_CASTS)
+    return shown.length ? shown : all
+  }, [data])
+  const current = abilities.includes(ability) ? ability : abilities[0]
+
+  if (data === undefined) return <section className="card filters util-filters">{selectors}</section>
+  if (data === null) return <p className="lede">Couldn't load this utility file.</p>
+
+  const mapRef = MAPS[data.map.name.toLowerCase()]
+  const games = data.games ?? []
+  // null = all matches (exact pipeline summaries); otherwise the selected games' per-game cells, summed here
+  const keys = scopeKeys(data, scope, picked)
+  // round-type filter: "all" = the original summaries, otherwise the per-round-type split
+  const source = (rt: RoundTypeFilter) => (rt === 'all' ? data.abilities : (data.by_round_type?.[rt] ?? {}))
+  const summaryOf = (rt: RoundTypeFilter) =>
+    !current ? undefined : keys ? scopedSummary(data, keys, current, side, rt, mapRef) : source(rt)[current]?.[side]
+  const s = summaryOf(roundType)
+  const allPoints = local?.points[current]?.[side] ?? []
+  const points = allPoints.filter((p) => (roundType === 'all' || p[3] === roundType) && (!keys || keys.has(p[4] ?? '')))
+  const roundsOf = (rt: RoundTypeFilter) =>
+    keys ? scopedRounds(games, keys, side, rt) : rt === 'all' ? (data.sample.rounds[side] ?? 0) : (data.sample.rounds_by_type?.[rt]?.[side] ?? 0)
+  const castsOf = (rt: RoundTypeFilter) => summaryOf(rt)?.casts ?? 0
+  const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
+  const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)}`
+  const scopeLabel =
+    scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${games.length} matches` : 'All matches'
+  const togglePick = (k: string) => {
+    const next = new Set(scope === 'custom' ? picked : scopeGames.map((g) => g.key))
+    if (next.has(k)) next.delete(k)
+    else next.add(k)
+    setScope('custom', next)
+  }
+  const rtWord = roundType === 'all' ? '' : ` ${ROUND_TYPE_LABEL[roundType].toLowerCase()}`
+  const rtNote = roundTypeNote(data.settings.round_types?.eco_max, data.settings.round_types?.full_min)
+  // agent first, player second: "Cypher (sarie)"
+  const playerName = data.players[0]?.name
+  const agentLabel = agentName(data.agent)
+  const player = playerName ? `${agentLabel} (${playerName})` : agentLabel
+  const who = (
+    <>
+      {agentLabel}
+      {playerName && <span className="who-player"> ({playerName})</span>}
+    </>
+  )
+  // the pipeline writes the read as "On defense, sarie uses…"; lead with the agent instead
+  const read = (text: string) => {
+    if (!playerName) return text
+    const i = text.indexOf(playerName)
+    return i < 0 ? text : (
+      <>
+        {text.slice(0, i)}
+        {who}
+        {text.slice(i + playerName.length)}
+      </>
+    )
+  }
+  const aName = abilityName(data.agent, current ?? '')
+  const sideWord = side === 'defender' ? 'defense' : 'attack'
+  const sideRounds = roundsOf(roundType)
+  const topRegion = s?.regions[0]
+  const headline = !s || !topRegion
+    ? ''
+    : topRegion.pct >= 60
+      ? <>{who} lives in the {regionName(topRegion.region)}</>
+      : <>{who} splits between {s.regions.slice(0, 2).map((r) => regionName(r.region)).join(' and ')}</>
+
+  return (
+    <>
+      <section className="card filters util-filters">
+      {selectors}
+      <div>
+        <div className="filter-label">SIDE</div>
+        <div className="seg">
+          {SIDES.map((o) => (
+            <button key={o.id} className={side === o.id ? 'on' : ''} onClick={() => setSide(o.id)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="span-all util-row">
+      <div>
+        <div className="filter-label">MATCHES</div>
+        {games.length ? (
+          <div className="seg">
+            <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>
+              All matches<span className="seg-n">{games.length}</span>
+            </button>
+            <button className={scope === 'last' ? 'on' : ''} onClick={() => setScope('last')} title={games[0] && gameLine(games[0])}>
+              Last match on this map
+            </button>
+            <button className={scope === 'custom' ? 'on' : ''} onClick={() => setScope('custom', picked.size ? picked : new Set(games.map((g) => g.key)))}>
+              Custom{scope === 'custom' && <span className="seg-n">{scopeGames.length}</span>}
+            </button>
+          </div>
+        ) : (
+          <div className="dim small">rebuild with pipeline/build_utility.py</div>
+        )}
+      </div>
+      <div>
+        <div className="filter-label">ROUND TYPE</div>
+        {data.by_round_type ? (
+          <RoundTypeSeg value={roundType} onChange={setRoundType} count={castsOf} />
+        ) : (
+          <div className="dim small">rebuild with pipeline/build_utility.py</div>
+        )}
+      </div>
+      </div>
+      <div>
+        <div className="filter-label">VIEW</div>
+        <div className="seg">
+          <button className={view === 'dots' ? 'on' : ''} disabled={!local} onClick={() => setView('dots')}>
+            Dots
+          </button>
+          <button className={view === 'heatmap' ? 'on' : ''} onClick={() => setView('heatmap')}>
+            Heatmap
+          </button>
+        </div>
+      </div>
+      {scope === 'custom' && (
+        <div className="span-all">
+          <div className="filter-label">
+            GAMES ON {data.map.name.toUpperCase()} WITH {agentLabel.toUpperCase()}
+            <button className="mv-mini" onClick={() => setScope('custom', new Set(games.map((g) => g.key)))}>select all</button>
+            <button className="mv-mini" onClick={() => setScope('custom', new Set())}>none</button>
+          </div>
+          <div className="scope-games">
+            {games.map((g) => (
+              <label key={g.key} className={keys?.has(g.key) ? 'on' : ''}>
+                <input type="checkbox" checked={!!keys?.has(g.key)} onChange={() => togglePick(g.key)} />
+                <span className="sg-date">{shortDate(g.date)}</span>
+                <span className="sg-opp">vs {g.opponent}</span>
+                <span className="sg-score">{g.score[0]}–{g.score[1]}</span>
+                <b className={g.won ? 'sg-w' : 'sg-l'}>{g.won ? 'W' : 'L'}</b>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="span-all">
+        <div className="filter-label">ABILITY</div>
+        <div className="seg">
+          {abilities.map((a) => (
+            <button key={a} className={current === a ? 'on' : ''} onClick={() => setAbility(a)}>
+              {abilityName(data.agent, a)}
+            </button>
+          ))}
+        </div>
+      </div>
+      </section>
+
+      <div className="util-body">
+        <div className="rt-sample">
+          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{castsOf(roundType)}</b> {aName} casts over{' '}
+          <b>{sideRounds}</b> {sideWord} rounds
+          {roundType !== 'all' && <span className="dim"> (of {castsOf('all')} casts over {roundsOf('all')} rounds, all round types)</span>}
+        </div>
+        {keys && keys.size === 0 && <div className="low-sample mild">No games selected. Tick at least one game above.</div>}
+        {(sideRounds < LOW_SAMPLE_ROUNDS || (s && s.casts < LOW_SAMPLE_ROUNDS)) && (
+          <div className="low-sample">
+            Low sample: only {sideRounds}{rtWord} {sideWord} rounds{s ? ` and ${s.casts} casts` : ''} on this map. Treat it as
+            a hint, not a habit.
+          </div>
+        )}
+        {scopeGames.length > 0 && scopeGames.length < 3 && sideRounds >= LOW_SAMPLE_ROUNDS && (
+          <div className="low-sample mild">
+            Based on {scopeGames.length} {scopeGames.length === 1 ? 'map' : 'maps'} only.
+          </div>
+        )}
+
+        {s ? (
+          <>
+            <section className="stats">
+              {keys ? (
+                <Stat k="Maps" v={scopeGames.length} sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map`} />
+              ) : (
+                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
+              )}
+              <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
+              <Stat k={`${aName} casts`} v={s.casts} sub="casts with a position" />
+              <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`casts per ${sideWord} round`} />
+              <Stat k="Setup" v={`${Math.round(s.setup_pct)}%`} sub={`${Math.round(s.buy_phase_pct)}% in buy phase`} />
+            </section>
+
+            <section className="body">
+              <div className="card map-card">
+                <div className="map-head">
+                  <h2>
+                    <AgentIcon agent={data.agent} size={26} /> {who} · {data.map.name}, {sideWord}, {aName}
+                  </h2>
+                  <span>
+                    {view === 'dots' ? `${points.length} casts shown` : `${s.casts} casts, binned`}
+                    {roundType !== 'all' && ` · ${ROUND_TYPE_LABEL[roundType]} rounds`}
+                  </span>
+                </div>
+                <div className="minimap">
+                  {mapRef && <img className="base" src={mapRef.minimap} alt={`${data.map.name} minimap`} />}
+                  {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
+                  {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
+                  {view === 'dots' &&
+                    points.map(([x, y, buy], i) => (
+                      <div
+                        key={i}
+                        className={buy ? 'dot' : 'dot mid'}
+                        style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+                      />
+                    ))}
+                  {s.spots.slice(0, 5).map((sp, i) => (
+                    <SpotMarker key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} />
+                  ))}
+                </div>
+                <div className="map-legend">
+                  {view === 'dots' ? (
+                    <>
+                      <span><i style={{ background: 'var(--accent)' }} />Used in buy phase</span>
+                      <span><i style={{ background: 'var(--warm)' }} />After the round started</span>
+                    </>
+                  ) : (
+                    <span>Fewer<span className="ramp" />More casts</span>
+                  )}
+                  <span>① – ⑤ top spots (ring size = share)</span>
+                </div>
+                {local === null && (
+                  <div className="notice">
+                    Dots view needs the local cast file (run the pipeline on a machine with the GRID data). Showing the
+                    heatmap, which is built from aggregated counts.
+                  </div>
+                )}
+              </div>
+
+              <div className="side-col">
+                <div className="card read">
+                  <div className="eyebrow">The read</div>
+                  <h3>{headline}</h3>
+                  <p>{read(s.read ?? writeRead(s, playerName ?? agentLabel, sideWord, aName))}</p>
+                  <div className="mini">
+                    <div>
+                      <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
+                      <div className="big">{Math.round(topRegion?.pct ?? 0)}%</div>
+                    </div>
+                    <div>
+                      <div className="filter-label">ROUNDS</div>
+                      <div className="big">{s.rounds}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="card spots">
+                  <h3>Top spots</h3>
+                  <div className="sub">
+                    {keys
+                      ? 'Casts grouped by nearest callout (ring = the callout, for a game selection)'
+                      : `Casts grouped within ~${data.settings.cluster_radius_m} m, named after the nearest callout`}
+                  </div>
+                  {s.spots.map((sp, i) => (
+                    <div
+                      key={i}
+                      className="spot-row"
+                      onMouseEnter={() => setHoverSpot(i)}
+                      onMouseLeave={() => setHoverSpot(null)}
+                    >
+                      <div className="rank">{String(i + 1).padStart(2, '0')}</div>
+                      <div>
+                        <div className="name">{sp.label}</div>
+                        <div className="toward">{sp.toward ? `toward ${sp.toward} · ` : ''}{sp.rounds} {sp.rounds === 1 ? 'round' : 'rounds'}</div>
+                        <div className="bar"><span style={{ width: `${(sp.pct / s.spots[0].pct) * 100}%` }} /></div>
+                      </div>
+                      <div className="pct">
+                        {Math.round(sp.pct)}%<span className="cnt">{sp.count} casts</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </>
+        ) : (
+          <div className="card empty">
+            <h3>No {aName} casts on {sideWord}{roundType !== 'all' && ` in ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds`}</h3>
+            <p>
+              {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {data.sample.maps} maps ({sideRounds}{rtWord} rounds).
+              {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
+            </p>
+          </div>
+        )}
+
+        <p className="footnote">
+          <b>How to read this:</b> each position is where {player} was <b>standing</b> when the ability was used, not
+          where the utility ended up (the data doesn't record that; for trapwires and other placed utility the two are
+          usually a few metres apart, for thrown or long-range utility they can be far apart). "Setup" = used in the
+          buy phase or the first {data.settings.setup_window_s} s of the round. Sample: {data.sample.maps} maps,{' '}
+          {data.sample.rounds.defender ?? 0} defense and {data.sample.rounds.attacker ?? 0} attack rounds (
+          {data.sample.events.join(', ')}). {keys && `Match scope "${scopeLabel}": numbers are added up from per-game counts; top spots are grouped by nearest callout. `}{rtNote} Data: GRID; minimap and callouts: valorant-api.com.
+        </p>
+      </div>
+    </>
+  )
+}
+
+/** Same sentence the pipeline writes for "all rounds" (the per-round-type summaries leave it out to stay small). */
+function writeRead(s: SideSummary, player: string, sideWord: string, ability: string) {
+  const top = s.regions[0]
+  return (
+    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability.toLowerCase()} a round, ${Math.round(s.setup_pct)}% before the round really starts. ` +
+    (top ? `${Math.round(top.pct)}% are used from the ${top.region} side of the map` : '') +
+    (s.spots[0] ? `, most often near ${s.spots[0].label} (${Math.round(s.spots[0].pct)}%).` : '.')
+  )
+}
+
+function SpotMarker({ n, x, y, pct, hl }: { n: number; x: number; y: number; pct: number; hl: boolean }) {
+  const size = 26 + pct * 1.6 // bigger ring = bigger share of casts
+  const pos = { left: `${x * 100}%`, top: `${y * 100}%` }
+  return (
+    <>
+      <div className={hl ? 'spot-ring hl' : 'spot-ring'} style={{ ...pos, width: size, height: size }} />
+      <div className="spot-num" style={{ left: `calc(${x * 100}% + ${size / 2}px)`, top: `calc(${y * 100}% - ${size / 2}px)` }}>
+        {n}
+      </div>
+    </>
+  )
+}

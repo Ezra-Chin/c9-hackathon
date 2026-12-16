@@ -40,7 +40,6 @@ show any selection of games ("last match", a custom pick) by adding counts up.
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import math
 import os
@@ -50,16 +49,12 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-import zstandard
-
+from common import DEFAULT_GRID, LOCAL, OUT as INGEST_OUT, PUBLIC, read_zst_jsonl
 from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES, classify_map
+from geometry import MapInfo, load_map
 
-REPO = Path(__file__).resolve().parent.parent
-DEFAULT_GRID = REPO.parent / "grid-data"           # sibling folder, never committed
-MAPS_JSON = REPO / "pipeline" / "ref" / "valorant-api-maps.json"  # public valorant-api.com data
-INGEST_OUT = REPO / "pipeline" / "out"             # local cache written by ingest.py
-PUBLIC_OUT = REPO / "public-data" / "utility"      # committed: aggregates only
-LOCAL_OUT = REPO / "web" / "local-data" / "utility"   # git-ignored, dev-server only: raw cast points
+PUBLIC_OUT = PUBLIC / "utility"      # committed: aggregates only
+LOCAL_OUT = LOCAL / "utility"        # git-ignored, dev-server only: raw cast points
 
 SETUP_WINDOW_S = 15     # a cast within 15 s of the buy phase ending still counts as "setup"
 CLUSTER_RADIUS_CM = 350  # casts within ~3.5 m of a spot's centre belong to that spot
@@ -73,60 +68,7 @@ CONTROLLERS = ["omen", "viper", "brimstone", "astra", "harbor", "clove", "miks"]
 BATCH_AGENTS = SENTINELS + CONTROLLERS
 
 
-# ---------------------------------------------------------------- reading files
-
-def read_zst_jsonl(path: Path):
-    """Yield one JSON object per line from a .jsonl.zst file."""
-    with open(path, "rb") as fh:
-        reader = io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh), encoding="utf-8")
-        for line in reader:
-            if line.strip():
-                yield json.loads(line)
-
-
-# ---------------------------------------------------------------- map geometry
-
-@dataclass
-class MapInfo:
-    name: str
-    image_url: str
-    x_mult: float
-    y_mult: float
-    x_add: float
-    y_add: float
-    callouts: list[dict]  # {"name", "region", "x", "y"} in game units
-
-    def to_minimap(self, gx: float, gy: float) -> tuple[float, float]:
-        """Game position (cm) -> minimap position as 0-1 fractions of the image.
-
-        valorant-api.com's formula swaps the axes: the image's horizontal axis
-        comes from the game's y, and the vertical axis from the game's x.
-        (Verified by drawing callouts on the real minimap image.)
-        """
-        return gy * self.x_mult + self.x_add, gx * self.y_mult + self.y_add
-
-    def callouts_by_distance(self, gx: float, gy: float) -> list[dict]:
-        return sorted(self.callouts, key=lambda c: (c["x"] - gx) ** 2 + (c["y"] - gy) ** 2)
-
-    def nearest_callout(self, gx: float, gy: float) -> tuple[dict, float]:
-        best = self.callouts_by_distance(gx, gy)[0]
-        return best, math.dist((best["x"], best["y"]), (gx, gy))
-
-
-def load_map(map_name: str) -> MapInfo | None:
-    """Minimap conversion + callouts for a map, or None if valorant-api.com has no callouts for it."""
-    data = json.loads(MAPS_JSON.read_text())["data"]
-    m = next((x for x in data if x["displayName"].lower() == map_name.lower() and x.get("callouts")), None)
-    if m is None:
-        return None
-    callouts = [
-        {"name": f'{c["superRegionName"]} {c["regionName"]}', "region": c["superRegionName"],
-         "x": c["location"]["x"], "y": c["location"]["y"]}
-        for c in m["callouts"]
-    ]
-    return MapInfo(m["displayName"], m["displayIcon"], m["xMultiplier"], m["yMultiplier"],
-                   m["xScalarToAdd"], m["yScalarToAdd"], callouts)
-
+# ---------------------------------------------------------------- supplement positions
 
 def standing_position(cast: dict) -> dict | None:
     """Best estimate of where the caster stood, following the supplement README."""

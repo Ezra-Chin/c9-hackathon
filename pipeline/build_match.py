@@ -23,25 +23,19 @@ only served by `npm run dev`. It must never be committed or put in public-data/.
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import json
 import math
 import os
-import re
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime
 from pathlib import Path
 
-import zstandard
-
+from common import DEFAULT_GRID, LOCAL, read_csv, read_zst_jsonl, to_seconds
 from economy import classify_rounds, team_buys
+from geometry import MapInfo, load_agent_names, load_maps
+from grid_events import damage_source, kill_weapon, pos_of, standing
 
-REPO = Path(__file__).resolve().parent.parent
-DEFAULT_GRID = REPO.parent / "grid-data"                       # sibling folder, never committed
-REF = REPO / "pipeline" / "ref"                                # public valorant-api.com data
-LOCAL_OUT = REPO / "web" / "local-data" / "match"              # git-ignored, dev-server only
+LOCAL_OUT = LOCAL / "match"              # git-ignored, dev-server only
 
 DEFAULT_TEAMS = ["3429", "79"]   # Cloud9 GC, Cloud9
 INVOLVED_WINDOW_S = 5            # "who was involved" = did something in the 5 s before first blood
@@ -51,111 +45,11 @@ AIM_PROBE_CM = 1200              # "looking toward" = nearest callout ~12 m alon
 
 # ---------------------------------------------------------------- small helpers
 
-def read_zst_jsonl(path: Path):
-    with open(path, "rb") as fh:
-        reader = io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh), encoding="utf-8")
-        for line in reader:
-            if line.strip():
-                yield json.loads(line)
-
-
-def read_csv(path: Path) -> list[dict]:
-    with open(path, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
-
-
-def to_seconds(iso: str) -> float:
-    return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
-
-
-def slug(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", s.lower().replace("'", "")).strip("-")
-
-
-# GRID ability ids that don't match a valorant-api.com ability name
-EXTRA_ABILITY_NAMES = {
-    "hunter's-fury": "Hunter's Fury", "viper's-pit": "Viper's Pit", "nebula-dissipate": "Nebula / Dissipate",
-    "stars": "Astral Form (Stars)", "light-speed": "Light Speed", "cascade": "Cascade",
-}
-
-
 def r4(v: float) -> float:
     return round(v, 4)
 
 
-# ---------------------------------------------------------------- map + agent reference data
-
-class MapInfo:
-    def __init__(self, m: dict):
-        self.name = m["displayName"]
-        self.image = m["displayIcon"]
-        self.xm, self.ym = m["xMultiplier"], m["yMultiplier"]
-        self.xa, self.ya = m["xScalarToAdd"], m["yScalarToAdd"]
-        self.callouts = [{"name": f'{c["superRegionName"]} {c["regionName"]}', "region": c["superRegionName"],
-                          "x": c["location"]["x"], "y": c["location"]["y"]} for c in (m.get("callouts") or [])]
-
-    def uv(self, gx: float, gy: float) -> tuple[float, float]:
-        """Game position (cm) -> 0-1 minimap fractions. valorant-api swaps the axes."""
-        return gy * self.xm + self.xa, gx * self.ym + self.ya
-
-    def callout(self, gx: float, gy: float) -> str:
-        if not self.callouts:
-            return ""
-        return min(self.callouts, key=lambda c: (c["x"] - gx) ** 2 + (c["y"] - gy) ** 2)["name"]
-
-
-def load_maps() -> dict[str, MapInfo]:
-    data = json.loads((REF / "valorant-api-maps.json").read_text())["data"]
-    return {m["displayName"].lower(): MapInfo(m) for m in data if m.get("xMultiplier")}
-
-
-def load_agent_names() -> tuple[dict[str, str], dict[str, str]]:
-    """(agent id -> display name, ability id -> display name) from valorant-api.com."""
-    data = json.loads((REF / "valorant-api-agents.json").read_text())["data"]
-    agents, abilities = {}, {}
-    for a in data:
-        if not a.get("isPlayableCharacter"):
-            continue
-        agents[a["displayName"].lower()] = a["displayName"]
-        for ab in a.get("abilities") or []:
-            name = ab["displayName"]
-            abilities[slug(name)] = name.title() if name.isupper() else name
-    abilities.update(EXTRA_ABILITY_NAMES)
-    return agents, abilities
-
-
-# ---------------------------------------------------------------- supplement positions
-
-def standing(cast: dict) -> tuple[dict | None, dict | None]:
-    """(position, view) of the caster, following the supplement README's quality rules."""
-    q = cast.get("quality")
-    if q == "missing_both":
-        return None, None
-    if q == "gap_exceeded":
-        frames = [f for f in (cast.get("frame_before"), cast.get("frame_after")) if f]
-        f = min(frames, key=lambda f: abs(f["offset_ms"]))
-        return f.get("position"), f.get("view")
-    ip = cast.get("interpolated") or {}
-    return ip.get("position"), ip.get("view")
-
-
 # ---------------------------------------------------------------- one series
-
-def pos_of(side: dict | None) -> dict | None:
-    return (((side or {}).get("state") or {}).get("game") or {}).get("position")
-
-
-def kill_weapon(ev: dict) -> str | None:
-    wk = (((ev["actor"].get("stateDelta") or {}).get("game") or {}).get("weaponKills")) or {}
-    return next(iter(wk), None) if isinstance(wk, dict) else None
-
-
-def damage_source(ev: dict) -> tuple[str | None, int]:
-    g = ((ev["actor"].get("stateDelta") or {}).get("game") or {})
-    srcs = g.get("damageDealtSources") or []
-    name = srcs[0]["source"]["name"] if srcs else None
-    return name, int(g.get("damageDealt") or 0)
-
 
 UNDO_LISTS = {"player-!used-ability": "casts", "player-!damaged-player": "damage",
               "player-!killed-player": "kills", "player-!completed-plantBomb": "spike",

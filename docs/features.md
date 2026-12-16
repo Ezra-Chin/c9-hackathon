@@ -1,0 +1,66 @@
+# Recon features, tab by tab
+
+![Players tab: agent first, then player](screenshots/players.png)
+
+A coach keeps a list of teams in the left sidebar ("My teams", saved in the browser; starts with Cloud9 and
+Cloud9 GC) and can add any of the 160 teams in the data with "+ Add team". Clicking a team opens its page, with a
+top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 1: Abyss › Round 7`):
+- **Overview**: record, attack/defense round win %, 4 automatic **top habits** (best/worst map, side lean + pistols,
+  first contact, the most predictable utility setup; each with its sample and a link), map pool, roster, recent results.
+- **Matches**: the full match history (date, event/stage, opponent, series score, every map's score from this team's
+  side). Click a match for its page: map tabs, the round-by-round **Match Viewer**, and a **Utility** view with every
+  ability cast in that game (team / opponent toggle, agent, ability, side, timing and round-range filters, dots or
+  heatmap, top spots) plus a "see across all games" link into the Utility tab. Viewer + match utility run locally only.
+- **Maps**: one page per map: record, attack/defense %, pistols, comps, every result on that map, and **first contact**
+  (where this team's first kills and first deaths happen, % won, round win % after winning/losing it).
+- **Players**: per player, agent first: maps, agents, K/D/A, KPR, ADR, ACS (estimate), first kills/deaths, Op kills and
+  Op buy rate; click a player for a per-map table.
+- **Utility**: where the team's sentinel or controller stands when using each ability, across all games
+  (Map / Agent / Side / Ability filters; `?map=haven&agent=cypher` in the URL preselects). Two more filters:
+  **Matches** = All matches | Last match on this map | Custom (tick games: date, opponent, score, W/L), and
+  **Round type** = All | Pistol | Eco | Force | Full buy (see [Round types](methodology.md#round-types-pistol--eco--force--full-buy)). Every number, the heatmap and the
+  top spots follow both, with the sample shown ("Full buy: 58 Trapwire casts over 24 defense rounds"). The match
+  scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`) and works on the public site too.
+- **Operator**: Op kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), Op buy rate per
+  side and map, and a kill map per map. Filters: player, side, map, plus **"First kills only"** (only Op kills that
+  opened the round; the sample is always shown, e.g. "16 first kills of 55 Op kills"). The map toggles between
+  **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the Op player shot from, a
+  thin line, where the victim was; hover for agent, victim, round, time, side, first kill; click opens the round).
+  Pinpoints run locally only; the public site shows the heatmap.
+- **Counter-Strat**: coming soon.
+
+Every view has its own URL, so back/forward, reload and sharing a link all work:
+
+    #/team/3429/matches                          match history
+    #/team/3429/matches/2972936/2?r=7            match page, map 2, round 7
+    #/team/3429/matches/2972936/2/utility        all utility in that map
+    #/team/3429/maps/haven                       one map (add ?side=attacker / defender)
+    #/team/3429/players/174466                   one player
+    #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
+    #/team/3429/utility?map=haven&agent=cypher&scope=last            only the last game on Haven
+    #/team/3429/utility?map=haven&agent=cypher&games=2972924_2,2972883_1   a custom pick of games
+    #/team/3429/operator?map=lotus               Operator tab on one map
+    #/team/3429/operator?fb=1&view=heat&pos=victim   first kills only, heatmap of where the victims were
+
+## Match Viewer and match utility (one game)
+Open a team → **Matches** → a match. Map tabs switch games (scores always from the scouted team's side).
+- **Round by round**: round strip (won/lost for the point-of-view team, ATK/DEF), layers (Utility, First contact,
+  All kills, Spike), agent toggles, a round story timeline, a time slider with play button and a details card. The
+  round is in the URL (`?r=7`).
+- **Utility**: every ability cast in that game for one team (toggle to the opponent), filtered by agent, ability, side,
+  timing (setup = buy phase or first 15 s), round type (All / Pistol / Eco / Force / Full buy, with round counts) and
+  round range, as dots (colour = agent) or a heatmap, with the top spots.
+  "See … across all games →" opens the Utility tab for the same map and agent.
+- Honest limits: positions are only known when something happens (no continuous tracking), and a utility dot is where
+  the caster stood, not where it landed.
+
+**Licence:** this is per-event data, so it never goes in git or in the public site. `build_match.py` writes it to
+`web/local-data/match/` (git-ignored) and only `npm run dev` serves it. The match history list works everywhere (it's
+results); on the public build the match page shows a "runs locally with the GRID data" message instead of the viewer.
+
+    .venv/bin/python pipeline/build_match.py --all              # every match (857 series, ~7 min on 14 cores, ~300 MB)
+    .venv/bin/python pipeline/build_match.py                    # just Cloud9 (79) + Cloud9 GC (3429)
+    .venv/bin/python pipeline/build_match.py --team 1234        # one team
+    .venv/bin/python pipeline/build_match.py 2972883 2972913    # specific series
+
+See [data.md](data.md) for what is committed vs. local only, and [methodology.md](methodology.md) for how each number is made.

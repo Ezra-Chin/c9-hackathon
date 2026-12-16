@@ -15,13 +15,11 @@ from __future__ import annotations
 
 import json
 from collections import Counter, defaultdict
-from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-MAPS_IN = REPO / "pipeline" / "out" / "maps.json"
-MAPS_REF = REPO / "pipeline" / "ref" / "valorant-api-maps.json"
-AGENTS_REF = REPO / "pipeline" / "ref" / "valorant-api-agents.json"
-PUBLIC = REPO / "public-data"
+from common import OUT, PUBLIC
+from geometry import AGENTS_REF, MAPS_REF
+
+MAPS_IN = OUT / "maps.json"
 TEAMS_OUT = PUBLIC / "teams"
 
 RECENT_SERIES = 10   # how many recent matches to list on the team page

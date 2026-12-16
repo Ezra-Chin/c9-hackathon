@@ -1,32 +1,28 @@
-# React + TypeScript + Vite
+# Recon web app
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The Recon website: React + TypeScript, built with Vite. It reads the summary JSON in `../public-data/`
+(through the `@data` alias in `vite.config.ts`). See the [root README](../README.md) for what Recon is and
+how the data is made.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev         # http://localhost:5173, also serves ../web/local-data at /local (dev only)
+npm run check       # type-check (tsc -b) + lint (oxlint)
+npm run build       # production build in dist/ (aggregates only, never local-data)
+npm run preview     # serve the production build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Where things are (`src/`)
+
+| Folder | What's in it |
+|---|---|
+| `main.tsx`, `App.tsx` | entry point, sidebar + team page shell |
+| `lib/` | data loading (`data.ts`), URL routing and saved teams (`state.ts`), round types (`economy.ts`), callout label layout |
+| `components/` | shared UI: sidebar, minimap, heatmap, map card, callout labels, round-type filter |
+| `features/team/` | team page with tab bar, Overview tab, "top habits" cards |
+| `features/matches/` | Matches tab, match page, round-by-round Match Viewer and per-game utility |
+| `features/maps/` | Maps tab (one page per map, first contact) |
+| `features/players/` | Players tab |
+| `features/utility/` | Utility tab and its match-scope maths (`utilityScope.ts`) |
+| `features/operator/` | Operator tab (heatmap and pinpoint views) |
+| `styles/` | global styles (`features/matches/match.css` holds the Match Viewer styles) |

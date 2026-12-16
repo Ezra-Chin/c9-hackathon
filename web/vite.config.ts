@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
 // The summary JSON made by the Python pipeline lives in ../public-data (outside
-// this folder). src/data.ts imports it with import.meta.glob, so it gets bundled
+// this folder). src/lib/data.ts imports it with import.meta.glob, so it gets bundled
 // into the site at build time. The '@data' alias keeps those imports short and
 // fs.allow lets the dev server read one folder up.
 const publicData = fileURLToPath(new URL('../public-data', import.meta.url))

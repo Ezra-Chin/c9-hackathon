@@ -1,0 +1,78 @@
+# How the numbers are made
+
+Everything below is computed by the Python scripts in [`pipeline/`](../pipeline) from GRID's official VALORANT match data. Where a number is an estimate or a judgement call, it says so.
+
+## What counts as one match
+One match = one GRID series = its events file `events_{seriesId}_grid.jsonl.zst` (required) plus its ability
+supplement `{seriesId}.jsonl.zst` (optional; without it there's no utility map). Inside a match:
+Series -> Map -> Round -> Events.
+
+A **map** is only used if it has: both team IDs, the map name, a winner and both teams' sides for every round,
+all players with their agents, kill events, and the buy-phase snapshot; and its final score has to be a real
+finished VALORANT score. Restarted maps that GRID rolled back are skipped. (One round that GRID started but never
+finished is dropped with a warning instead of losing the whole map.) Every skipped map and the reason is in
+`pipeline/out/validation_report.md`.
+
+`ingest.py` is built around `ingest_series(events_path, supplement_path=None)`, which only needs the match files
+themselves. The pre-loaded data is that function run over a folder of 857 files, so a later "upload a match"
+feature can call the same function.
+
+## Notes on the numbers
+- Positions are where the player was **standing** when they used the ability, not where the utility ended up
+  (the data doesn't record that). For controllers' smokes that can be far apart.
+- "Setup" = cast during the buy phase or in the first 15 seconds of the round.
+- Spots = casts within about 3.5 m of each other, named after the nearest valorant-api.com callout.
+- Round win % = rounds won on that side / rounds played on that side. Pistols = rounds 1 and 13.
+- Fewer than 3 maps on a map card, or fewer than 5 rounds on a side in the Utility tab, gets a small-sample warning.
+- First contact = the round's first kill. Its position is this team's player (the killer if they won it, the victim if
+  they lost it), grouped by nearest callout ("zones").
+- K / D / A, damage and first kills come from every kill and damage event. Checked against GRID's own end-of-map
+  scoreboard on 40 random matches: 896 of 911 player-maps match exactly; the others have 1-2 fewer deaths (deaths to
+  the spike or a fall aren't kill events).
+- ACS is an estimate (Riot's formula isn't public): damage + 150/130/110/90/70 per kill depending on how many enemies
+  were alive + 50 per extra kill in a round + 25 per assist, divided by rounds.
+- Operator filters use small count tables in `public-data/stats/{team}.json` (`operator.cube`: kills per map x player
+  x side x first-kill x timing bucket, per callout, 40x40 heatmap cells for shooter and victim spots, rounds held).
+  "First kills only" doesn't change Op buy rates (holding an Op isn't a kill).
+- Op buy rate = rounds where the player held an Operator when the buy phase ended (there are no "bought" events).
+  Cloud9: 55 Op kills (49 by OXY, 16 first bloods); Cloud9 GC: 75 (58 by marceline, 25 first bloods).
+- Overview "top habits" only make a claim when the numbers allow it: best/worst map needs 3+ games, a side lean needs a
+  5-point gap and 48+ rounds per side, the utility habit needs 15+ defense casts that are mostly set up early.
+- Utility match scope: each utility file also holds per-game cells (`games`, `zones`, `per_game`: per game x ability
+  x side x round type: casts, buy-phase / setup casts, rounds with a cast, 40x40 heatmap cell counts and counts per
+  nearest callout). The browser adds them up for the chosen games, so summing every game gives exactly the "All
+  matches" numbers (checked on all 3,158 files). For a game selection, top spots are grouped by nearest callout and
+  drawn at the callout's public position, so no single cast position is published. "All matches" spots still use
+  the ~3.5 m clusters; a cluster centre from fewer than 3 casts is snapped to a coarse 5% grid.
+- Minimap callout labels are placed without overlaps: sites / mains / mid / spawns first, then shorter names; a label
+  that would cover another is nudged up, down or sideways, or hidden (Pearl's "Defender Side Records" vs "B Tower").
+- Game position to minimap: `img_x = game_y * xMultiplier + xScalarToAdd`, `img_y = game_x * yMultiplier + yScalarToAdd`
+  (x and y are swapped; checked by drawing callouts and casts on the real Haven minimap).
+
+## Round types (pistol / eco / force / full buy)
+`pipeline/economy.py` labels every round for each team from GRID's full snapshot at the end of the buy phase
+(`round-ended-freezetime`): each player's `loadoutValue` = what the gear they hold is worth (guns + shields +
+abilities, including a gun a teammate dropped). Missing values fall back to an inventory price list (never needed so
+far: 0 of 83,738 team-rounds).
+
+| Round type | Rule (average loadout per player) | Share of all team-rounds |
+|---|---|---|
+| Pistol | rounds 1 and 13 (overtime rounds are never pistols) | 9.8% |
+| Eco | under 1,000 (pistols / Shorty, maybe light shields) | 4.8% |
+| Force | 1,000 – 3,899 (SMGs, Sheriffs + shields, Bulldogs, rifles without full shields, mixed buys) | 18.8% |
+| Full buy | 3,900+ (rifle or Op + heavy shields for most of the team) | 66.6% |
+
+The cut-offs follow the usual stats-site bands (vlr.gg: eco under 5k, full buy 20k+ team loadout) and sit where the
+real distribution is quiet: there is a clear dip at 1,000-1,200 between saves and half buys, and full buys pile up from
+~3,900 to 6,000. Real full saves are rare in pro play (teams half-buy instead), so eco is ~5%, not 10-20%.
+"Bonus" is a sub-label, not a filter: round 2 / 14 after winning that half's pistol, on an eco or force buy (2,526
+team-rounds). Every cast gets the **caster's team's** round type; casts from a remade round that GRID never finished
+(dropped by ingest) are now left out (71 casts in 30 of 3,158 utility files; all other "All" numbers are unchanged).
+The Match Viewer round strip shows each round's tag (PISTOL / ECO / FORCE / FULL) for the point-of-view team, and the
+round header shows both teams' tags (hover for the average loadout).
+
+## Honest limits
+- Positions are only known when something happens (an ability cast, a kill, damage, the spike); there is no
+  continuous movement tracking.
+- A utility dot is where the caster **stood**, not where the smoke / trap landed.
+- ACS is an estimate and deaths can be 1-2 low (spike and fall deaths are not kill events), see above.
