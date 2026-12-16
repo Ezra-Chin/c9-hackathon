@@ -26,15 +26,20 @@ team name (`Patches: All ▾`, grouped by 10.x / 11.x / 12.x / 13.x) narrows eve
   and a heatmap or pinpoint map of every kill with it.
 
 Every view has its own URL, so a coach can share a link to exactly what they're looking at.
+**⬆ Upload match** (sidebar) adds a new GRID match file: Recon checks it with the same rules as the starter data, loads
+it into the local database and every page updates straight away, including brand-new teams and patches.
 Full tour: [docs/features.md](docs/features.md).
+
+**Everything runs on your own computer, nothing is online:** the website asks a small local Python API, which works
+every number out live from one DuckDB database file ([docs/architecture.md](docs/architecture.md)).
 
 ## Built with JetBrains
 - **PyCharm** is the one IDE for the whole project: the Python data pipeline (`pipeline/`) and the TypeScript / React
   web app (`web/`). The project files are committed in [`.idea/`](.idea), so it opens ready to go: the `.venv`
   interpreter, `pipeline/` marked as a source root, and the big generated folders excluded from indexing.
-- **Run configurations**, shared in [`.idea/runConfigurations/`](.idea/runConfigurations): one click for each pipeline
-  step (ingest into DuckDB, teams, utility, stats, Match Viewer files), the whole pipeline, and the web app's dev server,
-  type-check + lint and production build.
+- **Run configurations**, shared in [`.idea/runConfigurations/`](.idea/runConfigurations): **Recon: app** (the local
+  API + the website, as a compound so the API runs in PyCharm's Python runner and can be debugged), Recon: API, the
+  ingest into DuckDB, and the web app's dev server, type-check + lint, patch sum check and production build.
 - **Database tools** (DataGrip / PyCharm's Database tool window): the pipeline's DuckDB database opens as a data
   source; [`docs/queries/examples.sql`](docs/queries/examples.sql) has ready-to-run scouting queries
   ([how to connect](docs/database.md#open-it-in-datagrip)).
@@ -52,33 +57,36 @@ git clone https://github.com/Ezra-Chin/c9-hackathon.git recon
 git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git grid-data
 git -C grid-data sparse-checkout set val val-ability-supplements meta
 
-# 2. install, build the data, run
+# 2. install, load the data, run
 cd recon
-make setup        # .venv + Python packages (incl. DuckDB) + npm packages
-make data         # GRID files -> pipeline/out/recon.duckdb -> public-data/ + web/local-data/  (~8 min)
-make dev          # website on http://localhost:5173
+make setup        # .venv + Python packages (DuckDB, FastAPI) + npm packages
+make db           # GRID files -> pipeline/out/recon.duckdb  (~6 min the first time)
+make dev          # local API + website: open http://localhost:5173  (Ctrl+C stops both)
 ```
 
-- Expect about **8 minutes** for `make data` the first time (re-runs take ~1.5 min) and about **2 GB** of disk for the
-  GRID data plus **~425 MB** for the database and ~130 MB for the generated JSON.
-- GRID data somewhere else? `GRID_DATA_DIR=/path/to/grid-data make data` (or `pipeline/run_all.py --grid PATH`).
-- Open the site before `make data` and it shows a "run make data first" page instead of the app.
-- Other targets: `make db` (only load / update the database), `make data-quick` (Cloud9 teams only), `make match`
-  (also the local-only Match Viewer files, ~300 MB), `make build`, `make check`. In PyCharm, use the shared run
-  configurations instead.
+- `make db` takes about **6 minutes** the first time (re-runs only read new matches) and needs about **2 GB** of disk
+  for the GRID data plus **~425 MB** for the database. Nothing else is generated: the pages are worked out live.
+- GRID data somewhere else? `GRID_DATA_DIR=/path/to/grid-data make db` (or `pipeline/ingest.py --grid PATH`).
+- `make dev` starts two things on this computer only: the API on `127.0.0.1:8787` (reads the database) and the
+  website on `localhost:5173` (passes `/api` on to it). Without the API the site says "start Recon with make dev"; with
+  an empty database it says "run make db" (and offers the upload button).
+- Add more matches any time with **⬆ Upload match** in the app (the events file `events_<id>_grid.jsonl.zst`, plus
+  the optional ability supplement `<id>.jsonl.zst`). Uploaded files are kept in `pipeline/out/uploads/` (git-ignored).
+- Other targets: `make api` (only the API), `make build` + `make serve` (production build served by the API on
+  :8787), `make check`, `make check-patches`. In PyCharm, use the shared run configurations instead.
 - All match data lives in one local DuckDB file, `pipeline/out/recon.duckdb`, which you can open and query in DataGrip
-  or PyCharm: [docs/database.md](docs/database.md).
+  or PyCharm (read-only, also while Recon runs): [docs/database.md](docs/database.md).
 
 ## Repo map
 ```
 recon/
-├── pipeline/        Python: GRID data -> DuckDB (ingest) -> summary JSON (build_teams, build_utility, build_stats, build_match)
-├── public-data/     generated aggregates the website reads (built by `make data`, git-ignored)
-├── web/             the website: React + TypeScript + Vite
+├── pipeline/        Python: GRID data -> DuckDB (ingest.py), the local API (api.py) and its live queries (queries/)
+│   └── out/         recon.duckdb, uploaded match files, validation report (git-ignored)
+├── web/             the website: React + TypeScript + Vite (scripts/dev.mjs starts API + website)
 │   └── src/         lib/ (data, routing), components/ (shared UI), features/<tab>/, styles/
 ├── docs/            features, methodology, data notes, architecture, screenshots, original design mockup
 ├── .idea/           PyCharm project + shared run configurations
-└── Makefile         setup / data / dev / build / check
+└── Makefile         setup / db / dev / api / build / serve / check
 ```
 More: [pipeline/README.md](pipeline/README.md), [web/README.md](web/README.md), [docs/architecture.md](docs/architecture.md),
 [docs/database.md](docs/database.md) (the DuckDB schema + example SQL),
@@ -88,10 +96,10 @@ More: [pipeline/README.md](pipeline/README.md), [web/README.md](web/README.md), 
 - The GRID data licence forbids sharing the data **or any part or derivative of it**, including committing it to a public
   repo, and asks projects to load it from the official starter repo instead of bundling it. So this repo holds **only
   code, docs and screenshots**: no GRID files, no database and no generated data (not even aggregates).
-- `make data` builds everything locally from your own clone of the starter repo: the DuckDB database
-  (`pipeline/out/`), the aggregates the website reads (`public-data/`) and the per-event views (`web/local-data/`:
-  utility dots, Weapons pinpoints, Match Viewer). All three are git-ignored, and `web/local-data/` is only served by
-  `npm run dev`, never copied into a build.
+- `make db` loads your own clone of the starter repo into one local DuckDB file (`pipeline/out/`, git-ignored), and
+  uploads land there too. Nothing derived is written anywhere else: the local API works out each page from the database
+  when it is asked, and sends it only to the browser on the same computer (it listens on 127.0.0.1 only). A
+  production build (`web/dist/`) holds no data at all.
 - Screenshots in `docs/screenshots/` are outputs of the project, shown for judging.
 - Map and agent art and callouts: [valorant-api.com](https://valorant-api.com) (the copy in `pipeline/ref/` is public
   data, not GRID). Code: MIT, see [LICENSE](LICENSE) (the GRID data is not covered by it).

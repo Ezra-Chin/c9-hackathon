@@ -12,9 +12,8 @@ web/dist/
 __pycache__/
 .DS_Store
 
-# Everything the pipeline builds from the GRID data (aggregates included) is a derivative of it: the licence
-# forbids putting it in a shared or public repo, so it is built locally with `make data` and never committed.
+# Anything derived from the GRID data (aggregates included) is a derivative of it: the licence forbids putting it in
+# a shared or public repo. Recon no longer writes such files (the local API works pages out live from
+# pipeline/out/recon.duckdb, and uploads go to pipeline/out/uploads/), but the old output folders stay ignored.
 public-data/
-
-# Raw per-cast points for the dots view (generated locally from GRID data, never commit)
 web/local-data/

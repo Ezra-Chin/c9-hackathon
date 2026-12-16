@@ -429,3 +429,25 @@ a.read.across h3 { color: var(--accent); }
 .mt-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mt-group { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); cursor: pointer; }
 .mt-group-head { padding: 8px 16px; border-top: 1px solid var(--border); background: var(--panel-2); font: 700 13px var(--display); }
+
+/* ---------- Upload match (components/UploadMatch.tsx) */
+.upload-btn { margin-top: 2px; border-style: solid; border-color: #1b3550; }
+.upload-modal { width: 720px; max-height: 86vh; overflow-y: auto; padding-bottom: 18px; }
+.upload-field { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 4px; }
+.upload-field input[type=file] { padding: 10px; border: 1px dashed #24405a; border-radius: 8px; background: var(--panel-2); color: var(--text); }
+.upload-field code, .upload-report code { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.upload-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.upload-actions .primary:disabled { opacity: .45; cursor: default; }
+.upload-msg { margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-size: 13.5px; }
+.upload-msg.bad { background: #2a0f0c; border: 1px solid #6b2318; color: #ffc9bd; }
+.upload-msg.warn { background: #261a08; border: 1px solid #6b4a14; color: #ffdcaa; }
+.upload-report .filter-label { margin-top: 12px; }
+.upload-teams { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.upload-teams .pick-row { grid-template-columns: 1fr 90px; }
+.upload-teams .pick-row.off { opacity: .55; }
+.new-badge { margin-left: 8px; font: 700 10px var(--mono); letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border-radius: 4px; padding: 1px 6px; vertical-align: 2px; }
+.upload-maps { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.upload-map { display: grid; grid-template-columns: 54px 82px 1fr; gap: 4px 12px; padding: 8px 12px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); font-size: 13px; }
+.upload-map > span:last-child { grid-column: 1 / -1; }
+.upload-map.ok > span:last-child { color: var(--accent); }
+.upload-map.skip > span:last-child, .bad-text { color: var(--warm); }

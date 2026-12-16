@@ -1,18 +1,18 @@
-# Recon: one-command setup / data / run. Needs python3, node + npm, and the GRID data in ../grid-data (or GRID_DATA_DIR)
-# for `make data`. public-data/ is built here, never committed (GRID licence: no data or derivatives in the repo).
+# Recon: one-command setup / database / run. Needs python3, node + npm, and the GRID data in ../grid-data (or
+# GRID_DATA_DIR) for `make db`. Everything derived from GRID stays in pipeline/out/ (git-ignored, never committed).
 PY := .venv/bin/python
 
-.PHONY: help setup db data data-quick match dev build preview check
+.PHONY: help setup db dev api serve build check check-patches
 
 help:
-	@echo "make setup       create .venv, install Python + npm packages"
-	@echo "make db          load the GRID data into pipeline/out/recon.duckdb (new / changed matches only)"
-	@echo "make data        load the DB, then build everything: public-data/ + web/local-data/ (needs ../grid-data, ~8 min)"
-	@echo "make data-quick  same, but utility only for Cloud9 (79) + Cloud9 GC (3429); run 'make data' before a demo"
-	@echo "make match       whole pipeline + local-only Match Viewer files for every match (~300 MB)"
-	@echo "make dev         start the website on http://localhost:5173"
-	@echo "make build       production build in web/dist/"
-	@echo "make check       type-check + lint the web app, compile-check the pipeline"
+	@echo "make setup          create .venv, install Python + npm packages"
+	@echo "make db             load the GRID data into pipeline/out/recon.duckdb (~6 min the first time, then only new matches)"
+	@echo "make dev            start Recon: local API (127.0.0.1:8787) + website on http://localhost:5173 (Ctrl+C stops both)"
+	@echo "make api            only the local API"
+	@echo "make build          production build of the website in web/dist/"
+	@echo "make serve          the API serving that build on http://127.0.0.1:8787 (no Vite)"
+	@echo "make check          type-check + lint the web app, compile-check the Python"
+	@echo "make check-patches  with Recon running: adding up every patch gives the All numbers, for every team"
 
 setup:
 	python3 -m venv .venv
@@ -22,24 +22,21 @@ setup:
 db:
 	$(PY) pipeline/ingest.py
 
-data:
-	$(PY) pipeline/run_all.py
-
-data-quick:
-	$(PY) pipeline/run_all.py --teams 79 3429
-
-match:
-	$(PY) pipeline/run_all.py --with-match
-
 dev:
 	cd web && npm run dev
+
+api:
+	cd web && npm run api
+
+serve:
+	$(PY) -m uvicorn api:app --app-dir pipeline --host 127.0.0.1 --port 8787
 
 build:
 	cd web && npm run build
 
-preview:
-	cd web && npm run preview
-
 check:
 	cd web && npm run check
-	$(PY) -m py_compile pipeline/*.py
+	$(PY) -m py_compile pipeline/*.py pipeline/queries/*.py
+
+check-patches:
+	cd web && npm run check:patches

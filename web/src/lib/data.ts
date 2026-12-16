@@ -1,14 +1,15 @@
-// Types + loading for the files written by the Python pipeline (see README).
+// Types + loading for the data the local Recon API (pipeline/api.py) works out live from the DuckDB database.
 //
-// Small files (team list, map + agent reference) are bundled into the site.
-// Per-team files (overview, utility index, utility) are emitted as separate static JSON assets and fetched
-// only when a coach opens that team, so the site stays fast with 160 teams.
+// Everything is fetched from /api/... on the same machine (Vite proxies /api to 127.0.0.1:8787 during `make dev`).
+// At start-up the app loads /api/meta (team list + map / agent reference) into TEAMS / MAPS / AGENTS; each team's
+// files are fetched when a coach opens that team. After an upload, refreshData() reloads the list and clears the
+// cache, so a new match, team or patch shows up without reloading the page.
 
 import type { PatchInfo } from './patch'
 
 export type Side = 'defender' | 'attacker'
 
-// ---------------------------------------------------------------- teams (pipeline/build_teams.py)
+// ---------------------------------------------------------------- teams (pipeline/queries/teams.py)
 
 export interface TeamSummary {
   id: string
@@ -74,7 +75,7 @@ export interface TeamFile {
   recent: RecentSeries[]
   history: RecentSeries[]
   note: string
-  /** patches this team played (oldest first) and summable per-patch counts (pipeline/build_teams.py patch_slice) */
+  /** patches this team played (oldest first) and summable per-patch counts (pipeline/queries/teams.py patch_slice) */
   patches?: PatchInfo[]
   by_patch?: Record<string, TeamPatchSlice>
 }
@@ -95,7 +96,7 @@ export interface TeamPatchSlice {
   agents: Record<string, number>
 }
 
-// ---------------------------------------------------------------- stats (pipeline/build_stats.py)
+// ---------------------------------------------------------------- stats (pipeline/queries/stats.py)
 
 export type HeatmapBins = { bins: number; cells: [number, number, number][] }
 
@@ -182,7 +183,7 @@ export interface WeaponPlayer {
   held_pct: number | null
 }
 
-/** One gun on the Weapons tab (operator, odin, ...). Every gun in pipeline/build_stats.py WEAPONS has this shape. */
+/** One gun on the Weapons tab (operator, odin, ...). Every gun in pipeline/queries/stats.py WEAPONS has this shape. */
 export interface WeaponBlock {
   kills: number
   first_bloods: number
@@ -209,7 +210,7 @@ export interface StatsFile {
   weapons?: Record<string, WeaponBlock>
   notes: Record<string, string>
   settings?: { heatmap_bins: number; op_timing: string[] }
-  /** summable per-patch counts (pipeline/build_stats.py patch_slice) */
+  /** summable per-patch counts (pipeline/queries/stats.py patch_slice) */
   by_patch?: Record<string, StatsPatchSlice>
 }
 
@@ -269,7 +270,7 @@ export interface WeaponCube {
   held: [string, string, Side, number, number][]
 }
 
-/** One kill with a given gun, both positions; only exists locally (web/local-data/weapons/{gun}, git-ignored). */
+/** One kill with a given gun, both positions; per-event, served by the local API only. */
 export interface LocalWeaponKill {
   map: string
   p: string
@@ -293,7 +294,7 @@ export interface LocalWeaponKill {
   opp: string
 }
 
-// ---------------------------------------------------------------- utility (pipeline/build_utility.py)
+// ---------------------------------------------------------------- utility (pipeline/queries/utility.py)
 
 /** How much a team spent in a round (pipeline/economy.py). */
 export type RoundType = 'pistol' | 'eco' | 'force' | 'full'
@@ -369,7 +370,7 @@ export interface UtilityGame {
 /** [casts, buy-phase casts, setup casts, rounds with a cast, heatmap [col,row,n][], zones [zoneIdx, casts, rounds][]] */
 export type GameCell = [number, number, number, number, [number, number, number][], [number, number, number][]]
 
-/** One row of public-data/utility/{team}/index.json: a map + agent we have utility data for. */
+/** One row of /api/utility/{team}: a map + agent we have utility data for. */
 export interface UtilityEntry {
   map: string
   agent: string
@@ -383,7 +384,7 @@ export interface UtilityEntry {
   patches?: Record<string, number>
 }
 
-/** Raw cast points ([x, y, inBuyPhase, roundType, gameKey]); only exists on a machine that ran the pipeline. */
+/** Raw cast points ([x, y, inBuyPhase, roundType, gameKey]); per-event, served by the local API only. */
 export interface LocalPoints {
   points: Record<string, Partial<Record<Side, [number, number, number, RoundType?, string?][]>>>
 }
@@ -404,90 +405,110 @@ export interface AgentRef {
   abilities: Record<string, string>
 }
 
-// public-data/ is built locally by `make data` (it's derived from the licensed GRID data, so it's never committed).
-// On a fresh clone the folder doesn't exist yet: the globs then match nothing and HAS_DATA is false, so the app
-// shows a "run make data" message instead of crashing.
-export const TEAMS = one<TeamSummary[]>(import.meta.glob('@data/teams/index.json', { eager: true, import: 'default' }), [])
-export const MAPS = one<Record<string, MapRef>>(import.meta.glob('@data/maps.json', { eager: true, import: 'default' }), {})
-export const AGENTS = one<Record<string, AgentRef>>(import.meta.glob('@data/agents.json', { eager: true, import: 'default' }), {})
-export const HAS_DATA = TEAMS.length > 0
+// Filled from /api/meta by bootstrap() before the app renders (and again by refreshData() after an upload).
+// They are updated in place, so every module that imported them sees the new data.
+export const TEAMS: TeamSummary[] = []
+export const MAPS: Record<string, MapRef> = {}
+export const AGENTS: Record<string, AgentRef> = {}
 export const teamById = (id: string) => TEAMS.find((t) => t.id === id)
-
-/** import.meta.glob of a single file -> its content, or `fallback` if the file isn't there (glob keeps the '@data' alias type-free). */
-function one<T>(mods: Record<string, unknown>, fallback: T): T {
-  return (Object.values(mods)[0] as T | undefined) ?? fallback
-}
 
 // ---------------------------------------------------------------- loading
 
-// Per-team overview files: URL of each emitted asset, fetched on demand.
-const teamUrls = import.meta.glob<string>(['@data/teams/*.json', '!@data/teams/index.json'], {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
-const utilityIndexUrls = import.meta.glob<string>('@data/utility/*/index.json', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
-const utilityUrls = import.meta.glob<string>(['@data/utility/*/*.json', '!@data/utility/*/index.json'], {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
+const API = `${import.meta.env.BASE_URL}api`
 
-const byPathSuffix = <T,>(mods: Record<string, T>, suffix: string) =>
-  Object.entries(mods).find(([path]) => path.endsWith(suffix))?.[1]
+/** 'ok' = data loaded, 'empty' = the API runs but the database has no matches yet, 'down' = no API. */
+export type DataStatus = 'ok' | 'empty' | 'down'
+
+interface Meta {
+  version: number
+  teams: TeamSummary[]
+  maps: Record<string, MapRef>
+  agents: Record<string, AgentRef>
+}
+
+/** Why the API couldn't serve data although it runs (e.g. the database is locked by DataGrip); '' = it isn't running. */
+export let apiError = ''
+
+/** Load the team list + map / agent reference from the local API. */
+export async function bootstrap(): Promise<DataStatus> {
+  let meta: Meta
+  try {
+    const res = await fetch(`${API}/meta`, { cache: 'no-store' })
+    if (!res.headers.get('content-type')?.includes('json')) return 'down'
+    const body = await res.json()
+    if (!res.ok) {
+      apiError = (body as { error?: string }).error ?? `HTTP ${res.status}`
+      return 'down'
+    }
+    apiError = ''
+    meta = body as Meta
+  } catch {
+    return 'down'
+  }
+  TEAMS.splice(0, TEAMS.length, ...meta.teams)
+  for (const [target, source] of [
+    [MAPS, meta.maps],
+    [AGENTS, meta.agents],
+  ] as [Record<string, unknown>, Record<string, unknown>][]) {
+    for (const k of Object.keys(target)) delete target[k]
+    Object.assign(target, source)
+  }
+  return TEAMS.length ? 'ok' : 'empty'
+}
+
+// The data version: bumps when refreshData() ran (after an upload). main.tsx re-mounts the app on a change.
+let version = 0
+const listeners = new Set<() => void>()
+export const dataVersion = {
+  subscribe(fn: () => void) {
+    listeners.add(fn)
+    return () => listeners.delete(fn)
+  },
+  get: () => version,
+}
+
+/** New data in the database (an upload): reload the team list, forget every cached response, re-render. */
+export async function refreshData(): Promise<DataStatus> {
+  const status = await bootstrap()
+  cache.clear()
+  version++
+  listeners.forEach((fn) => fn())
+  return status
+}
 
 const cache = new Map<string, Promise<unknown>>()
-function fetchJson<T>(url: string | undefined): Promise<T | null> {
-  if (!url) return Promise.resolve(null)
-  if (!cache.has(url)) {
+/** GET /api/{path} as JSON, once per data version (null if it isn't there or the API is down). */
+export function getJson<T>(path: string): Promise<T | null> {
+  if (!cache.has(path)) {
     cache.set(
-      url,
-      fetch(url)
-        .then((r) => (r.ok ? r.json() : null))
+      path,
+      fetch(`${API}/${path}`)
+        .then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null))
         .catch(() => null),
     )
   }
-  return cache.get(url) as Promise<T | null>
+  return cache.get(path) as Promise<T | null>
 }
 
-export const loadTeam = (id: string) => fetchJson<TeamFile>(byPathSuffix(teamUrls, `/teams/${id}.json`))
+const enc = encodeURIComponent
 
-const statsUrls = import.meta.glob<string>('@data/stats/*.json', { query: '?url', import: 'default', eager: true })
-/** Players, first contact and weapon (Operator, Odin, ...) aggregates for one team (null if the pipeline step hasn't run). */
-export const loadStats = (id: string) => fetchJson<StatsFile>(byPathSuffix(statsUrls, `/stats/${id}.json`))
+export const loadTeam = (id: string) => getJson<TeamFile>(`teams/${enc(id)}`)
 
-/** What utility data exists for a team (map x agent). Teams without any have no index file: []. */
+/** Players, first contact and weapon (Operator, Odin, ...) aggregates for one team. */
+export const loadStats = (id: string) => getJson<StatsFile>(`stats/${enc(id)}`)
+
+/** What utility data exists for a team (map x agent); [] if none. */
 export const loadUtilityIndex = async (teamId: string): Promise<UtilityEntry[]> =>
-  (await fetchJson<{ entries: UtilityEntry[] }>(byPathSuffix(utilityIndexUrls, `/utility/${teamId}/index.json`)))
-    ?.entries ?? []
+  (await getJson<{ entries: UtilityEntry[] }>(`utility/${enc(teamId)}`))?.entries ?? []
 
-export const loadUtility = (teamId: string, file: string) =>
-  fetchJson<UtilityFile>(byPathSuffix(utilityUrls, `/utility/${teamId}/${file}`))
+export const loadUtility = (teamId: string, file: string) => getJson<UtilityFile>(`utility/${enc(teamId)}/${enc(file)}`)
 
-/** Load the git-ignored per-cast points. Returns null if they aren't there (e.g. on the public site). */
-export async function loadLocalPoints(teamId: string, file: string): Promise<LocalPoints | null> {
-  try {
-    const res = await fetch(`${import.meta.env.BASE_URL}local/utility/${teamId}/${file}`)
-    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
-    return (await res.json()) as LocalPoints
-  } catch {
-    return null
-  }
-}
+/** The per-cast points for the Dots view (null if not available). */
+export const loadLocalPoints = (teamId: string, file: string) => getJson<LocalPoints>(`utility/${enc(teamId)}/${enc(file)}/points`)
 
-/** Per-kill positions with one gun for the Pinpoint view; null on the public site (they're never deployed). */
+/** Per-kill positions with one gun for the Pinpoint view (null if not available). */
 export async function loadLocalWeapon(gun: string, teamId: string): Promise<LocalWeaponKill[] | null> {
-  try {
-    const res = await fetch(`${import.meta.env.BASE_URL}local/weapons/${encodeURIComponent(gun)}/${teamId}.json`)
-    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
-    return ((await res.json()) as { kills: LocalWeaponKill[] }).kills
-  } catch {
-    return null
-  }
+  return (await getJson<{ kills: LocalWeaponKill[] }>(`weapons/${enc(gun)}/${enc(teamId)}`))?.kills ?? null
 }
 
 // ---------------------------------------------------------------- formatting helpers

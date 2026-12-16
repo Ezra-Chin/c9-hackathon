@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Web: dev server (localhost:5173)" type="js.build_tools.npm" folderName="Web">
+  <configuration default="false" name="Web: dev = API + website (localhost:5173)" type="js.build_tools.npm" folderName="Web">
     <package-json value="$PROJECT_DIR$/web/package.json" />
     <command value="run" />
     <scripts>

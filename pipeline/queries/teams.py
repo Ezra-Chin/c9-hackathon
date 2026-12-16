@@ -1,29 +1,22 @@
-"""Recon pipeline, step 2: one overview file per team, built from the valid maps in the database.
+"""Team overviews, computed live from the valid maps in the database (served by api.py).
 
-Input:  pipeline/out/recon.duckdb (made by ingest.py; local only). The per-team side / pistol / score
-        counts of every map come straight from SQL (db.TEAM_MAP_SQL, via db.map_summaries).
-Output (git-ignored like all generated data, aggregates only, no per-event data):
-    public-data/teams/index.json      every team: id, name, league/region, maps, series, date range
-    public-data/teams/{teamId}.json   the team page "Overview": record, map pool with attack/defense
-                                      round win %, most-played comps per map, roster, match history (with
-                                      each map's patch), plus `by_patch`: the same numbers as summable
-                                      counts per patch ("12.07") for the website's patch filter
-    public-data/maps.json             minimap image + callouts for every map (public valorant-api.com data)
-    public-data/agents.json           agent roles, icons and ability names (public valorant-api.com data)
-
-Run (a couple of seconds):
-    .venv/bin/python pipeline/build_teams.py
+Input: db.map_summaries() (the per-team side / pistol / score counts of every map come straight from SQL,
+db.TEAM_MAP_SQL). Aggregates only, no per-event data:
+    team_index(by_team)        /api/teams          every team: id, name, league/region, maps, series, date range
+    build_team(team_id, maps)  /api/teams/{id}     the team page "Overview": record, map pool with attack/defense
+                                                   round win %, most-played comps per map, roster, match history
+                                                   (with each map's patch), plus `by_patch`: the same numbers as
+                                                   summable counts per patch ("12.07") for the website's patch filter
+    refs()                     /api/meta           minimap image + callouts for every map, agent roles / icons /
+                                                   ability names (public valorant-api.com data)
 """
 from __future__ import annotations
 
 import json
 from collections import Counter, defaultdict
 
-import db
-from common import PUBLIC, patch_major
+from common import patch_major
 from geometry import AGENTS_REF, MAPS_REF
-
-TEAMS_OUT = PUBLIC / "teams"
 
 RECENT_SERIES = 10   # how many recent matches to list on the team page
 TOP_COMPS = 3        # comps shown per map
@@ -217,11 +210,11 @@ def patch_slice(team_id: str, maps: list[dict]) -> dict:
     return out
 
 
-def build_refs() -> None:
-    """Public valorant-api.com reference data the website needs.
+def refs() -> tuple[dict, dict]:
+    """Public valorant-api.com reference data the website needs: (maps, agents).
 
-    public-data/maps.json:   minimap image, thumbnail and callouts (minimap 0-1 coords) per map
-    public-data/agents.json: role, icon and ability names per agent (keys match the GRID agent ids)
+    maps:   minimap image, thumbnail and callouts (minimap 0-1 coords) per map
+    agents: role, icon and ability names per agent (keys match the GRID agent ids)
     """
     data = json.loads(MAPS_REF.read_text())["data"]
     out = {}
@@ -235,7 +228,6 @@ def build_refs() -> None:
             "callouts": [{"name": f'{c["superRegionName"]} {c["regionName"]}',
                           "x": round(conv(c)[0], 4), "y": round(conv(c)[1], 4)} for c in m["callouts"]],
         }
-    (PUBLIC / "maps.json").write_text(json.dumps(out, indent=1))
 
     agents = {}
     for a in json.loads(AGENTS_REF.read_text())["data"]:
@@ -245,38 +237,26 @@ def build_refs() -> None:
             "abilities": {x["displayName"].lower().replace(" ", "-").replace("/", "-"): x["displayName"]
                           for x in a["abilities"] if x["slot"] != "Passive"},
         }
-    (PUBLIC / "agents.json").write_text(json.dumps(agents, indent=1))
+    return out, agents
 
 
-def main() -> None:
-    with db.connect() as con:
-        maps = db.map_summaries(con)
+def maps_by_team(maps: list[dict]) -> dict[str, list[dict]]:
+    """{team id: the valid maps it played} (db.map_summaries order: series order)."""
     by_team: dict[str, list] = defaultdict(list)
     for m in maps:
         for t in m["teams"]:
             by_team[t["id"]].append(m)
+    return by_team
 
-    TEAMS_OUT.mkdir(parents=True, exist_ok=True)
-    for old in TEAMS_OUT.glob("*.json"):
-        old.unlink()  # teams can disappear if validation rules change
-    index = []
-    for tid, ms in by_team.items():
-        team = build_team(tid, ms)
-        (TEAMS_OUT / f"{tid}.json").write_text(json.dumps(team, separators=(",", ":")))
-        index.append({**team["team"], "maps": team["sample"]["maps"], "series": team["sample"]["series"],
-                      "first": team["sample"]["first"], "last": team["sample"]["last"],
-                      "record": team["record"]})
+
+def index_entry(team: dict) -> dict:
+    """One row of the team list from a build_team() result."""
+    return {**team["team"], "maps": team["sample"]["maps"], "series": team["sample"]["series"],
+            "first": team["sample"]["first"], "last": team["sample"]["last"], "record": team["record"]}
+
+
+def team_index(teams: dict[str, dict]) -> list[dict]:
+    """The team picker's list: {team id: build_team() result} -> rows sorted by name."""
+    index = [index_entry(t) for t in teams.values()]
     index.sort(key=lambda t: t["name"].lower())
-    (TEAMS_OUT / "index.json").write_text(json.dumps(index, indent=1))
-    build_refs()
-    print(f"{len(maps)} maps -> {len(index)} teams written to {TEAMS_OUT} (aggregates, git-ignored)")
-    for tid in ("79", "3429"):
-        t = next((x for x in index if x["id"] == tid), None)
-        if t:
-            pool = json.loads((TEAMS_OUT / f"{tid}.json").read_text())["map_pool"]
-            print(f"  {t['name']}: {t['maps']} maps / {t['series']} series, {t['record']['won']}-{t['record']['lost']} | "
-                  + ", ".join(f"{p['map']} {p['played']}" for p in pool))
-
-
-if __name__ == "__main__":
-    main()
+    return index

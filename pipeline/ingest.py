@@ -29,8 +29,9 @@ HOW ONE FILE IS READ (`read_series`)
       feed.RoundScanner              every round's timeline and events with GRID's undos applied: kills,
                                      damage, casts, spike, end-of-buy loadouts
     plus the ability supplement (3D position + aim of each cast). The result is a set of table rows; nothing
-    else ever reads the GRID files again. `read_series` only needs the files themselves, so a future "upload
-    a match" feature can call it on an uploaded file.
+    else ever reads the GRID files again. `read_series` only needs the files themselves: the app's "Upload match"
+    button (api.py) calls `load_one()`, which runs exactly this reader + validation on the uploaded files and
+    loads that one match the same way.
 
 INCREMENTAL
     A series already in the database is skipped unless its files changed, `--force` is given or the schema
@@ -38,14 +39,18 @@ INCREMENTAL
 
 ALSO WRITES (git-ignored): pipeline/out/validation_report.json / .md, counts of valid / skipped maps and why.
 
-Run (about 6 minutes for all 857 matches on 14 cores the first time, seconds after that):
+Run (about 6 minutes for all 857 matches on 14 cores the first time, seconds after that; `make db` runs it):
     .venv/bin/python pipeline/ingest.py                    # everything in ../grid-data/val
     .venv/bin/python pipeline/ingest.py --series 2972877   # just one match (re-read it with --force)
+    .venv/bin/python pipeline/ingest.py --file events_2972877_grid.jsonl.zst [--supplement 2972877.jsonl.zst]
+                                                           # one match file from anywhere (what an upload does)
+Stop the app (`make dev`) first: a writer needs the database file to itself.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import tempfile
 import json
 import os
 import shutil
@@ -57,7 +62,7 @@ from datetime import datetime
 from pathlib import Path
 
 import db
-from common import DEFAULT_GRID, OUT, read_zst_jsonl, read_zst_lines, to_seconds
+from common import DEFAULT_GRID, OUT, UPLOADS, read_zst_jsonl, read_zst_lines, to_seconds
 from economy import NOT_GUNS, classify_rounds
 from feed import WANTED as SCAN_WANTED, RoundScanner
 from grid_events import standing
@@ -347,12 +352,14 @@ def is_finished_score(scores: list[int]) -> bool:
 
 # ---------------------------------------------------------------- one match -> table rows
 
-def read_series(events_path: Path, supplement_path: Path | None = None) -> dict[str, list[dict]]:
+def read_series(events_path: Path, supplement_path: Path | None = None,
+                series_id: str | None = None) -> dict[str, list[dict]]:
     """Read one match (events file + optional ability supplement): {table name: [row dicts]}.
+    The series id comes from the file name (events_{id}_grid.jsonl.zst) unless given.
 
     Timestamps are integer microseconds here (ingest turns them into TIMESTAMPs while loading)."""
     events_path = Path(events_path)
-    sid = series_id_from_path(events_path)
+    sid = series_id or series_id_from_path(events_path)
     has_sup = bool(supplement_path and Path(supplement_path).exists())
     validator, scanner = SeriesValidator(sid, has_sup), RoundScanner()
 
@@ -618,6 +625,17 @@ def find_match_files(folder: Path, supplements: Path | None) -> list[tuple[Path,
     return pairs
 
 
+def find_uploaded_files() -> list[tuple[Path, Path | None]]:
+    """Matches a coach uploaded in the app (pipeline/out/uploads/{series id}/), so a rebuilt database keeps them."""
+    pairs = []
+    for folder in sorted(p for p in UPLOADS.glob("*") if p.is_dir()):
+        events = sorted(folder.glob("events_*_grid.jsonl*"))
+        sups = sorted(folder.glob(f"{folder.name}.jsonl*"))
+        if events:
+            pairs.append((events[0], sups[0] if sups else None))
+    return pairs
+
+
 def load_meta(con, grid: Path) -> None:
     """GRID's own metadata CSVs (schedule, game list, rosters), VALORANT rows only, with their line numbers.
     Small (a few thousand rows), so they are simply reloaded on every run."""
@@ -672,6 +690,8 @@ def load(grid: Path, folder: Path, supplements: Path | None, only: set[str] | No
     db.create_schema(con)
 
     pairs = find_match_files(folder, supplements)
+    in_grid = {series_id_from_path(e) for e, _ in pairs}
+    pairs += [p for p in find_uploaded_files() if series_id_from_path(p[0]) not in in_grid]
     if only:
         pairs = [p for p in pairs if series_id_from_path(p[0]) in only]
     loaded = dict(con.execute("SELECT series_id, source_mtime FROM series").fetchall())
@@ -693,16 +713,7 @@ def load(grid: Path, folder: Path, supplements: Path | None, only: set[str] | No
 
     t1 = time.time()
     con.execute("BEGIN TRANSACTION")
-    replaced = [series_id_from_path(e) for e, _ in todo]
-    if replaced:
-        con.execute("CREATE TEMP TABLE replaced AS SELECT unnest(?::VARCHAR[]) AS series_id", [replaced])
-        for name in db.SERIES_TABLES:
-            if name in ("games", "validation_log", "ability_casts"):
-                con.execute(f"DELETE FROM {name} WHERE series_id IN (SELECT series_id FROM replaced)")
-            else:   # child tables: by game
-                con.execute(f"DELETE FROM {name} WHERE game_id IN (SELECT game_id FROM games "
-                            f"WHERE series_id IN (SELECT series_id FROM replaced))")
-        con.execute("DELETE FROM series WHERE series_id IN (SELECT series_id FROM replaced)")
+    delete_series(con, [series_id_from_path(e) for e, _ in todo])
     for name, *_ in db.TABLES:                 # every series' rows, table by table
         files = sorted(STAGING.glob(f"{name}.*.jsonl"))
         if files:
@@ -723,9 +734,137 @@ def load(grid: Path, folder: Path, supplements: Path | None, only: set[str] | No
     print(f"ingest done in {time.time() - t_start:.0f} s")
 
 
+def delete_series(con, series_ids: list[str]) -> None:
+    """Remove every row of these series (call inside a transaction; they are about to be (re)loaded)."""
+    if not series_ids:
+        return
+    con.execute("CREATE OR REPLACE TEMP TABLE replaced AS SELECT unnest(?::VARCHAR[]) AS series_id", [series_ids])
+    for name in db.SERIES_TABLES:
+        if name in ("games", "validation_log", "ability_casts"):
+            con.execute(f"DELETE FROM {name} WHERE series_id IN (SELECT series_id FROM replaced)")
+        else:   # child tables: by game
+            con.execute(f"DELETE FROM {name} WHERE game_id IN (SELECT game_id FROM games "
+                        f"WHERE series_id IN (SELECT series_id FROM replaced))")
+    con.execute("DELETE FROM series WHERE series_id IN (SELECT series_id FROM replaced)")
+    con.execute("DROP TABLE replaced")
+
+
+# ---------------------------------------------------------------- one match at a time (the app's "Upload match")
+
+class UploadError(ValueError):
+    """A match file that can't be loaded; the message is shown to the coach as is."""
+
+
+def sniff_events(path: Path) -> str:
+    """Check that a file looks like a GRID events feed and return its series id (from the feed itself, so the
+    file can have any name). Raises UploadError with a plain-English reason."""
+    try:
+        for line in read_zst_lines(path):
+            if not line.strip():
+                continue
+            env = json.loads(line)
+            if not isinstance(env, dict) or not isinstance(env.get("events"), list) or not env.get("seriesId"):
+                raise UploadError("This isn't a GRID events file: its first line has no seriesId / events. "
+                                  "Pick the file called events_<series id>_grid.jsonl.zst.")
+            return str(env["seriesId"])
+    except UploadError:
+        raise
+    except Exception as exc:   # not zstd / not text / not JSON
+        why = "its lines aren't JSON" if isinstance(exc, json.JSONDecodeError) else "it isn't a .zst or text file"
+        raise UploadError(f"Couldn't read this file as GRID match data ({why}). Pick the "
+                          f"events_<series id>_grid.jsonl.zst file (or the same file unzipped, .jsonl).") from exc
+    raise UploadError("The events file is empty.")
+
+
+def sniff_supplement(path: Path, series_id: str) -> None:
+    """Check that a file looks like the ability supplement of this series."""
+    try:
+        for line in read_zst_lines(path):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict) or "grid_event_id" not in row or "game_id" not in row:
+                raise UploadError("The second file isn't an ability supplement (expected rows with grid_event_id "
+                                  "and game_id). Pick <series id>.jsonl.zst, or leave it empty.")
+            if str(row.get("series_id") or series_id) != series_id:
+                raise UploadError(f"The ability supplement is for match {row.get('series_id')}, but the events file "
+                                  f"is match {series_id}.")
+            return
+    except UploadError:
+        raise
+    except Exception as exc:
+        why = "its lines aren't JSON" if isinstance(exc, json.JSONDecodeError) else "it isn't a .zst or text file"
+        raise UploadError(f"Couldn't read the ability supplement ({why}).") from exc
+    raise UploadError("The ability supplement is empty.")
+
+
+def load_one(con, events: Path, supplement: Path | None = None, series_id: str | None = None) -> dict:
+    """Validate one match (events file + optional ability supplement) and load it into the open read-write
+    connection, replacing that series if it is already there. Same reader, validation and tables as a full
+    ingest. Returns a report: series, teams (new ones flagged), maps loaded / skipped with reasons, patches.
+
+    New team = a team with a usable map in this match that had no usable map in the database before."""
+    events = Path(events)
+    sid = series_id or sniff_events(events)
+    if supplement:
+        sniff_supplement(Path(supplement), sid)
+    tables = read_series(events, supplement, series_id=sid)
+    if not tables["games"]:
+        raise UploadError("No maps found in this file: GRID never started a map in it (an empty or cancelled match?).")
+    db.create_schema(con)
+    known = {r[0] for r in con.execute(   # teams already in the app (a replaced match's teams aren't new)
+        "SELECT DISTINCT gt.team_id FROM game_teams gt JOIN games g USING (game_id) WHERE g.valid").fetchall()}
+    replaced = con.execute("SELECT count(*) FROM series WHERE series_id = ?", [sid]).fetchone()[0] > 0
+    with tempfile.TemporaryDirectory(prefix="recon-upload-", dir=OUT) as tmp:
+        con.execute("BEGIN TRANSACTION")
+        try:
+            delete_series(con, [sid])
+            for name, *_ in db.TABLES:
+                rows = tables.get(name) or []
+                if rows:
+                    path = Path(tmp) / f"{name}.jsonl"
+                    with open(path, "w") as fh:
+                        fh.writelines(json.dumps(r, separators=(",", ":")) + "\n" for r in rows)
+                    insert_files(con, name, [path])
+            refresh_derived(con)
+            con.execute("INSERT OR REPLACE INTO db_info VALUES ('loaded_at', ?)", [datetime.now().isoformat(timespec="seconds")])
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+    con.execute("CHECKPOINT")
+    write_report(con, quiet=True)
+
+    s = tables["series"][0]
+    games = db.rows(con, """
+        SELECT g.game_id, g.series_order, g.game_number, g.map, g.patch, g.valid, g.skip_reasons, g.warnings, g.rounds_played,
+               g.winner_team_id, list(gt.team_id ORDER BY gt.team_no) AS team_ids,
+               list(gt.final_score ORDER BY gt.team_no) AS scores
+        FROM games g LEFT JOIN game_teams gt USING (game_id)
+        WHERE g.series_id = ? GROUP BY ALL ORDER BY g.series_order""", [sid])
+    names = dict(con.execute("SELECT gt.team_id, any_value(gt.team_name) FROM game_teams gt JOIN games g USING (game_id) "
+                             "WHERE g.series_id = ? GROUP BY 1", [sid]).fetchall())
+    usable = {t for g in games if g["valid"] for t in g["team_ids"] if t}
+    teams = [{"id": tid, "name": names.get(tid) or tid, "new": tid in usable and tid not in known,
+              "usable": tid in usable} for tid in names]
+    return {
+        "series_id": sid, "replaced": replaced, "event": s["event"], "tournament": s["tournament"],
+        "has_supplement": s["has_supplement"], "teams": teams,
+        "maps": [{"game": g["game_number"], "map": g["map"], "patch": g["patch"], "valid": g["valid"],
+                  "reasons": list(g["skip_reasons"] or []), "warnings": list(g["warnings"] or []),
+                  "rounds": g["rounds_played"] if g["valid"] else 0,
+                  "score": [x for x in g["scores"] if x is not None], "team_ids": [t for t in g["team_ids"] if t]}
+                 for g in games],
+        "maps_loaded": sum(1 for g in games if g["valid"]),
+        "maps_skipped": sum(1 for g in games if not g["valid"]),
+        "rounds": sum(g["rounds_played"] or 0 for g in games if g["valid"]),
+        "patches": sorted({g["patch"] for g in games if g["valid"] and g["patch"]}),
+    }
+
+
 # ---------------------------------------------------------------- validation report
 
-def write_report(con) -> dict:
+def write_report(con, quiet: bool = False) -> dict:
     """pipeline/out/validation_report.json / .md from the database (git-ignored)."""
     q = lambda sql: con.execute(sql).fetchall()   # noqa: E731
     skipped = [{"series_id": s, "game_id": g, "map": m, "reasons": list(r)} for s, g, m, r in
@@ -780,8 +919,9 @@ def write_report(con) -> dict:
         *[f"| {s['series_id']} | {s['map'] or '?'} | {s['game_id']} | {'; '.join(s['reasons'])} |" for s in skipped],
     ]
     (OUT / "validation_report.md").write_text("\n".join(md) + "\n")
-    print(f"valid maps: {report['maps_valid']}, skipped: {report['maps_skipped']} {dict(by_main_reason)}")
-    print(f"wrote {OUT / 'validation_report.md'} (local only, git-ignored)")
+    if not quiet:
+        print(f"valid maps: {report['maps_valid']}, skipped: {report['maps_skipped']} {dict(by_main_reason)}")
+        print(f"wrote {OUT / 'validation_report.md'} (local only, git-ignored)")
     return report
 
 
@@ -793,7 +933,21 @@ def main() -> None:
     ap.add_argument("--series", nargs="*", help="only these series ids")
     ap.add_argument("--workers", type=int, help="parallel processes (default: CPU cores - 2)")
     ap.add_argument("--force", action="store_true", help="re-read files that are already in the database")
+    ap.add_argument("--file", help="load ONE match file from anywhere (events_{id}_grid.jsonl[.zst]), like an upload")
+    ap.add_argument("--supplement", help="with --file: its ability supplement ({id}.jsonl[.zst])")
     args = ap.parse_args()
+    if args.file:
+        con = db.connect(read_only=False)
+        if db.schema_version(con) not in (None, db.SCHEMA_VERSION):
+            sys.exit("the database has an old schema: run `make db` first")
+        db.create_schema(con)
+        con.execute("INSERT OR REPLACE INTO db_info VALUES ('schema_version', ?)", [str(db.SCHEMA_VERSION)])
+        try:
+            report = load_one(con, Path(args.file), Path(args.supplement) if args.supplement else None)
+        except UploadError as exc:
+            sys.exit(str(exc))
+        print(json.dumps(report, indent=1))
+        return
     grid = Path(args.grid).expanduser()
     if not args.folder and not (grid / "val").is_dir():
         sys.exit(f"GRID data not found in {grid} (no val/ folder). Clone the starter repo there (see the README's "

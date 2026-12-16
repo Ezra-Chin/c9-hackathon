@@ -1,24 +1,31 @@
 // Sum check for the patch filter: for every team, adding up EVERY patch's slice (with the same code the
 // website uses, src/lib/patchViews.ts + the Utility tab's per-game sums) must give the "All patches" numbers the
-// pipeline wrote. Run from web/:  npm run check:patches   (reads ../public-data; no GRID data needed)
+// API works out. Run from web/ while Recon runs (make dev):  npm run check:patches
+// (asks the local API at RECON_API, default http://127.0.0.1:8787, for every team's files)
 //
 // Known, intended differences (not counted as failures):
 //   - first-contact zone centres: recomputed as a count-weighted mean of rounded per-patch centres;
 //     checked to within 0.06 (zones are drawn as numbered markers, never as exact positions).
 //   - top-3 comps / top-8 zones: ties may come out in a different order, so they're compared as counts.
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { combineStats, combineTeam, filterHistory } from '../src/lib/patchViews'
 import { scopedRounds, scopedSummary } from '../src/features/utility/utilityScope'
 import type { StatsFile, TeamFile, UtilityEntry, UtilityFile, Side, WeaponBlock } from '../src/lib/data'
 
-const ROOT = process.env.PUBLIC_DATA ?? join(process.cwd(), '..', 'public-data') // run from web/
-if (!existsSync(join(ROOT, 'teams'))) {
-  console.error(`No data in ${ROOT}: run \`make data\` first (public-data/ is built locally, never committed; see README).`)
+const API = (process.env.RECON_API ?? `http://127.0.0.1:${process.env.RECON_API_PORT ?? 8787}`).replace(/\/$/, '')
+/** GET {API}/api/{path} as JSON (null on 404). */
+async function get<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${API}/api/${path}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
+  return (await res.json()) as T
+}
+try {
+  await get('health')
+} catch {
+  console.error(`Recon's local API isn't answering at ${API}: start Recon first (make dev), or set RECON_API.`)
   process.exit(1)
 }
-const read = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T
 
 let checked = 0
 const fails: string[] = []
@@ -47,14 +54,14 @@ function same(where: string, a: unknown, b: unknown, path = '', loose: [RegExp, 
   for (const k of Object.keys(b)) same(where, (a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`, loose)
 }
 
-const teamIds = readdirSync(join(ROOT, 'teams')).filter((f) => /^\d+\.json$/.test(f)).map((f) => f.replace('.json', ''))
+const teamIds = ((await get<{ teams: { id: string }[] }>('meta'))?.teams ?? []).map((t) => t.id)
 const known: Record<string, string> = {}
 let utilFiles = 0
 let weaponBlocks = 0
 
 for (const id of teamIds) {
   // ---------------- overview
-  const team = read<TeamFile>(join(ROOT, 'teams', `${id}.json`))
+  const team = (await get<TeamFile>(`teams/${id}`))!
   if (!team.by_patch || !team.patches) {
     fail(id, 'no by_patch / patches in team file')
     continue
@@ -77,9 +84,8 @@ for (const id of teamIds) {
   same(`${id} overview`, strip(sumTeam), strip(team))
 
   // ---------------- stats: players, first contact, every gun on the Weapons tab
-  const sp = join(ROOT, 'stats', `${id}.json`)
-  if (existsSync(sp)) {
-    const stats = read<StatsFile>(sp)
+  const stats = await get<StatsFile>(`stats/${id}`)
+  if (stats) {
     if (!stats.by_patch) fail(id, 'no by_patch in stats file')
     else {
       const sum = combineStats(stats, Object.values(stats.by_patch))
@@ -145,13 +151,12 @@ for (const id of teamIds) {
   }
 
   // ---------------- utility: every game has a patch; per-patch map counts add up; summing every game's cells == All
-  const ud = join(ROOT, 'utility', id)
-  if (existsSync(join(ud, 'index.json'))) {
-    const ix = read<{ entries: UtilityEntry[] }>(join(ud, 'index.json'))
+  const ix = await get<{ entries: UtilityEntry[] }>(`utility/${id}`)
+  if (ix) {
     for (const e of ix.entries) {
       const where = `${id} utility ${e.file}`
       same(where, Object.values(e.patches ?? {}).reduce((n, k) => n + k, 0), e.maps)
-      const u = read<UtilityFile>(join(ud, e.file))
+      const u = (await get<UtilityFile>(`utility/${id}/${e.file}`))!
       utilFiles++
       const games = u.games ?? []
       if (games.some((g) => !g.patch)) fail(where, 'game without patch')

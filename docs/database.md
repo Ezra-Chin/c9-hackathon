@@ -1,17 +1,18 @@
 # The Recon database (DuckDB)
 
 All of Recon's data lives in one [DuckDB](https://duckdb.org) file: **`pipeline/out/recon.duckdb`**.
-`pipeline/ingest.py` reads every GRID match file once, validates every map and loads everything into it;
-every build step (`build_teams.py`, `build_utility.py`, `build_stats.py`, `build_match.py`) only queries it.
+`pipeline/ingest.py` reads every GRID match file once, validates every map and loads everything into it (the app's
+**⬆ Upload match** runs the same code for one match); the local API (`pipeline/api.py` + `pipeline/queries/`) only
+reads it and works out every page live.
 DuckDB is an embedded analytics database (like SQLite, but column-based and fast at aggregations): no server,
 just a file, a Python package (`duckdb`) and a JDBC driver for the JetBrains IDEs.
 
 The file is **git-ignored** (`pipeline/out/`, `*.duckdb`): it holds per-event data derived from the licensed
-GRID files and must never be committed or shared. Rebuild it any time with `make db` (or `make data`).
+GRID files and must never be committed or shared. Rebuild it any time with `make db` (stop Recon first).
 
 ```
-GRID files (../grid-data)  --ingest.py-->  recon.duckdb  --build_*.py-->  public-data/ (aggregates, git-ignored)
-                                                                        web/local-data/ (per event, local only)
+GRID files (../grid-data)  --make db / ingest.py-->  recon.duckdb  <--read-only--  local API (api.py)  -->  browser
+coach's upload (in the app) --ingest.load_one()-->   recon.duckdb  <--read-only--  DataGrip / PyCharm
 ```
 
 ## Loading
@@ -20,7 +21,13 @@ GRID files (../grid-data)  --ingest.py-->  recon.duckdb  --build_*.py-->  public
 .venv/bin/python pipeline/ingest.py                    # new / changed matches only (seconds when nothing changed)
 .venv/bin/python pipeline/ingest.py --force            # re-read every match (~6 min on 14 cores)
 .venv/bin/python pipeline/ingest.py --series 2972877   # one match (add --force to re-read it)
+.venv/bin/python pipeline/ingest.py --file events_2972877_grid.jsonl.zst --supplement 2972877.jsonl.zst
+                                                       # one match file from anywhere, exactly like an upload
 ```
+
+- **Uploads:** the app's **⬆ Upload match** saves the files in `pipeline/out/uploads/{series id}/` (git-ignored) and
+  calls `ingest.load_one()`: the same reader and validation, one transaction, the series replaced if it was already
+  there (the app asks first). `make db` also re-reads that folder, so a rebuilt database keeps the uploads.
 
 - **Incremental:** a series is skipped if it is already in the database and its files haven't changed
   (`series.source_mtime`). Changing the schema (`db.SCHEMA_VERSION`) rebuilds everything.
@@ -285,10 +292,8 @@ From Python: `import duckdb; con = duckdb.connect("pipeline/out/recon.duckdb", r
    *Download missing driver files*, click it.
 2. **File:** pick `pipeline/out/recon.duckdb` in your checkout (absolute path, e.g.
    `~/c9-hackathon/recon/pipeline/out/recon.duckdb`).
-3. Recommended: on the **Options** tab tick **Read-only**, and on the **Advanced** tab set `duckdb.read_only` to `true`.
-   DuckDB lets several *readers* share the file (so the build scripts can run while DataGrip is connected), but
-   a *writer* (`ingest.py`) needs it to itself. Before `make db` / `make data`, click **Disconnect** (or set
-   *Options > Auto-disconnect after* to a few seconds).
+3. **Open it read-only** (important): on the **Options** tab tick **Read-only**, and on the **Advanced** tab set
+   `duckdb.read_only` to `true`. See [DataGrip and the running app](#datagrip-and-the-running-app) below.
 4. **Test Connection**, then **OK**. Expand `recon > main > tables`: every table and column shows its comment.
 5. Open a query console (`Ctrl+Shift+Q` / *New > Query Console*), or open `docs/queries/examples.sql` and pick the
    Recon data source in the editor toolbar. Run a statement with `Ctrl+Enter`; results open in the grid, where
@@ -301,8 +306,22 @@ PyCharm Professional has the same database tools as DataGrip (the project is alr
 3. Open `docs/queries/examples.sql`, choose the data source in the editor toolbar and run statements with
    `Ctrl+Enter`. SQL in the pipeline's Python strings gets completion too once the data source is attached
    (*Settings > Languages & Frameworks > SQL Dialects*: DuckDB; *SQL Resolution Scopes*: the Recon data source).
-4. The run configuration **Pipeline > 1. Ingest: load GRID matches into DuckDB** (re)loads the database; disconnect
-   the data source first (see step 3 above).
+4. The run configuration **Pipeline > 1. Ingest: load GRID matches into DuckDB** (re)loads the database; stop Recon
+   and disconnect the data source first (see below).
+
+## DataGrip and the running app
+DuckDB lets any number of programs **read** the file at once, but a **writer** needs it to itself. Recon is built
+around that:
+
+| What | Opens the file | Works while DataGrip is connected read-only? |
+|---|---|---|
+| Recon running (`make dev`): every page | read-only, the whole time | **yes**: browse the app and query in DataGrip side by side |
+| ⬆ Upload match | read-write for the few seconds of the load, then read-only again | **no**: the app says "The database is open in another program (DataGrip...). Disconnect it there, then upload again. Nothing was changed." Click **Disconnect** in the Database Explorer, upload, reconnect. |
+| `make db` (ingest) | read-write | **no**, and not while Recon runs either: stop Recon (Ctrl+C) and disconnect DataGrip first |
+
+A DataGrip connection that is *not* read-only takes the write lock itself, so Recon then can't even start
+(`Could not set lock on file`): always tick **Read-only**. Tip: *Options > Auto-disconnect after* a few seconds
+makes DataGrip let go of the file on its own between queries, so uploads just work.
 
 ## Caveats
 - **Kept behaviours, on purpose (identical output):** the Utility tab counts casts GRID later took back

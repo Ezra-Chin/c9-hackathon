@@ -37,6 +37,7 @@ class MapInfo:
              "x": c["location"]["x"], "y": c["location"]["y"]}
             for c in (m.get("callouts") or [])
         ]
+        self._near: dict[tuple[float, float], tuple[dict, float]] = {}   # memo: the same casts get looked up often
 
     @property
     def image_url(self) -> str:
@@ -53,8 +54,13 @@ class MapInfo:
 
     def nearest_callout(self, gx: float, gy: float) -> tuple[dict, float]:
         """(nearest callout, distance in cm)."""
-        best = self.callouts_by_distance(gx, gy)[0]
-        return best, math.dist((best["x"], best["y"]), (gx, gy))
+        hit = self._near.get((gx, gy))
+        if hit is None:
+            if len(self._near) > 500_000:
+                self._near.clear()
+            best = self.callouts_by_distance(gx, gy)[0]
+            hit = self._near[(gx, gy)] = (best, math.dist((best["x"], best["y"]), (gx, gy)))
+        return hit
 
     def callout(self, gx: float, gy: float) -> str:
         """Name of the nearest callout, or "" if the map has none."""

@@ -1,6 +1,6 @@
 // Match scope for the Utility tab: which of the team's games on this map to count.
-// "All matches" uses the pipeline's exact summaries; any other selection adds up the per-game cells in
-// the utility file (counts only), so it works on the public site too. Spots for a selection are grouped
+// "All matches" uses the API's exact summaries; any other selection adds up the per-game cells in
+// the utility file (counts only). Spots for a selection are grouped
 // by nearest callout and drawn at the callout's own (public valorant-api.com) position.
 
 import type { MapRef, RoundType, Side, SideSummary, Spot, UtilityFile, UtilityGame } from '../../lib/data'

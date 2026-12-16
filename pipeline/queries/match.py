@@ -1,43 +1,28 @@
-"""Recon pipeline: Match Viewer data (one game, round by round).
+"""Match Viewer data (one game, round by round), computed live from the database (api.py).
 
-For every map (GRID "game") of a match (GRID "series") this writes one JSON file
-with, per round: every ability cast (where the caster stood + aim), every kill,
-the first contact (first kill + who was involved just before it), spike
-spike plant/defuse/explosion, the round result, and each team's round type (pistol / eco /
-force / full buy, from the end-of-buy money snapshot; see pipeline/economy.py).
+For every map (GRID "game") of a match (GRID "series"): per round every ability cast (where the caster stood +
+aim), every kill, the first contact (first kill + who was involved just before it), spike plant / defuse /
+explosion, the round result, and each team's round type (pistol / eco / force / full buy, from the end-of-buy
+money snapshot; see pipeline/economy.py).
 
 Everything comes from the DuckDB database (pipeline/ingest.py): the games GRID lists as finished in
 meta/games.csv (meta_games), their rounds and events (rounds, team_rounds, kills, damage_events,
-ability_casts, spike_events), and GRID's rosters (meta_rosters).
+ability_casts, spike_events), and GRID's rosters (meta_rosters). A match uploaded in the app has no rows in
+GRID's CSVs; its game list and rosters come from the feed itself (games, game_teams, game_players).
 
-Examples:
-    # every Cloud9 (79) and Cloud9 GC (3429) match (the default)
-    .venv/bin/python pipeline/build_match.py
-    # just one or more matches
-    .venv/bin/python pipeline/build_match.py 2972883 2972913
-    # every match of some other team
-    .venv/bin/python pipeline/build_match.py --team 52324
-    # every match in the data, in parallel (~1-2 min on 14 cores, ~300 MB)
-    .venv/bin/python pipeline/build_match.py --all
+    match_index(con, ctx)               /api/match/index                 every game the viewer can open
+    game_file(con, ctx, series, game)   /api/match/{series}_{game}.json  one game, round by round
 
-Data licence: this is per-event match data (an "extracted copy" of the GRID
-data), so it is ONLY written to web/local-data/match/, which is git-ignored and
-only served by `npm run dev`. It must never be committed or put in public-data/.
+Per-event data (an "extracted copy" of the GRID data): it only ever goes from the local database to the
+browser on the same machine, and is never written to a file or committed.
 """
 from __future__ import annotations
 
-import argparse
-import json
 import math
-import os
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
 
 import db
-from common import LOCAL
 from geometry import MapInfo, load_agent_names, load_maps
-
-LOCAL_OUT = LOCAL / "match"              # git-ignored, dev-server only
 
 DEFAULT_TEAMS = ["3429", "79"]   # Cloud9 GC, Cloud9
 INVOLVED_WINDOW_S = 5            # "who was involved" = did something in the 5 s before first blood
@@ -278,54 +263,12 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
     }
 
 
-def build_series(series_id: str, ctx: dict, con) -> list[dict]:
-    games = [g for g in ctx["games"] if g["series_id"] == series_id and g["finished"]]
-    if not games:
-        print(f"  {series_id}: no finished games in meta/games.csv, skipped")
-        return []
-    rolled_back = {gid for (gid,) in con.execute(
-        "SELECT game_id FROM games WHERE series_id = ? AND rolled_back", [series_id]).fetchall()}
-
-    LOCAL_OUT.mkdir(parents=True, exist_ok=True)
-    entries = []
-    for g in sorted(games, key=lambda g: int(g["game_number"])):
-        gid = g["game_id"]
-        if gid in rolled_back:
-            print(f"  {series_id} game {g['game_number']}: rolled back (restarted map), skipped")
-            continue
-        mp = ctx["maps"].get(g["map"].lower())
-        rounds = load_rounds(con, gid)
-        if not mp or not rounds:
-            print(f"  {series_id} game {g['game_number']} ({g['map']}): no map info or no rounds, skipped")
-            continue
-        roster = {}
-        for pid, name, team, agent in con.execute(
-                "SELECT player_id, player_name, team_id, agent FROM meta_rosters WHERE game_id = ? ORDER BY row_no",
-                [gid]).fetchall():
-            roster[pid] = {"name": name or "", "team": team or "", "agent": agent or ""}
-        stats = Counter()
-        data = build_game(g, rounds, load_supplement(con, gid), roster, mp,
-                          ctx["agent_names"], ctx["ability_names"], ctx["series"].get(series_id, {}), stats)
-        name = f"{series_id}_{g['game_number']}.json"
-        (LOCAL_OUT / name).write_text(json.dumps(data, separators=(",", ":")))
-        t = {x["id"]: x for x in data["teams"]}
-        entries.append({"file": name, "seriesId": series_id, "gameNumber": data["gameNumber"],
-                        "map": mp.name, "teams": data["teams"], "winner": data["winner"],
-                        "rounds": len(data["rounds"]), "date": data["date"], "patch": data["patch"],
-                        "event": data["event"], "stage": data["stage"]})
-        casts = sum(len(r["casts"]) for r in data["rounds"])
-        print(f"  {series_id} game {g['game_number']} {mp.name:8s} "
-              f"{' vs '.join(f'{x['name']} {x['score']}' for x in t.values())}: "
-              f"{len(data['rounds'])} rounds, {casts} casts, {dict(stats)}")
-    return entries
-
-
-_CTX: dict = {}
-
+# ---------------------------------------------------------------- the game list + one game
 
 def load_ctx(con) -> dict:
-    """GRID's game list, schedule and the public map / agent reference (shared by every series).
-    CSV text columns come back as "" rather than NULL, like the CSV itself."""
+    """GRID's game list, schedule and rosters + the public map / agent reference (shared by every game).
+    CSV text columns come back as "" rather than NULL, like the CSV itself. Series that aren't in GRID's CSVs
+    (uploaded in the app) get the same fields from the feed tables."""
     agent_names, ability_names = load_agent_names()
     games = []
     for g in db.rows(con, "SELECT * EXCLUDE (row_no) FROM meta_games ORDER BY row_no"):
@@ -336,60 +279,92 @@ def load_ctx(con) -> dict:
     for s in db.rows(con, "SELECT series_id, event, stage, scheduled_start FROM meta_series"):
         series[s["series_id"]] = {"event": s["event"] or "", "stage": s["stage"] or "",
                                   "scheduled_start": s["scheduled_start"].strftime("%Y-%m-%d") if s["scheduled_start"] else ""}
-    return {"games": games, "series": series, "maps": load_maps(),
-            "agent_names": agent_names, "ability_names": ability_names}
+    # matches GRID's CSVs don't know (uploads): the same fields from the feed itself
+    for g in db.rows(con, """
+            SELECT g.game_id, g.series_id, g.series_order, g.game_number, g.map, g.patch, g.started_at, g.winner_team_id, g.rolled_back,
+                   list(gt.team_id ORDER BY gt.team_no) AS ids, list(gt.team_name ORDER BY gt.team_no) AS names,
+                   list(gt.final_score ORDER BY gt.team_no) AS scores,
+                   list(tr.side ORDER BY gt.team_no) AS sides
+            FROM games g JOIN game_teams gt USING (game_id)
+            LEFT JOIN team_rounds tr ON tr.game_id = g.game_id AND tr.team_id = gt.team_id AND tr.round_number = 1
+            WHERE g.series_id NOT IN (SELECT series_id FROM meta_games)
+            GROUP BY ALL ORDER BY g.series_id, g.series_order"""):
+        if len(g["ids"]) != 2 or g["game_number"] is None:
+            continue
+        games.append({
+            "game_id": g["game_id"], "series_id": g["series_id"], "game_number": g["game_number"],
+            "map": (g["map"] or "").title(), "patch": g["patch"] or "",
+            "started_at": g["started_at"].strftime("%Y-%m-%d") if g["started_at"] else "",
+            "finished": g["winner_team_id"] is not None and not g["rolled_back"],
+            "winner_team_id": g["winner_team_id"] or "",
+            **{f"team{i}_{k}": v for i in (1, 2) for k, v in (
+                ("id", g["ids"][i - 1]), ("name", g["names"][i - 1] or ""), ("side", g["sides"][i - 1] or ""),
+                ("score", g["scores"][i - 1]))},
+            "_from_feed": True,
+        })
+    for s in db.rows(con, """SELECT series_id, event, tournament, started_at FROM series
+                             WHERE series_id NOT IN (SELECT series_id FROM meta_series)"""):
+        series[s["series_id"]] = {"event": s["event"] or "", "stage": stage_of(s["tournament"] or ""),
+                                  "scheduled_start": s["started_at"].strftime("%Y-%m-%d") if s["started_at"] else ""}
+    ctx = {"games": games, "series": series, "maps": load_maps(),
+           "agent_names": agent_names, "ability_names": ability_names}
+    ctx["viewable"] = viewable_games(con, ctx)
+    return ctx
 
 
-def _init_worker() -> None:
-    _CTX["con"] = db.connect()
-    _CTX.update(load_ctx(_CTX["con"]))
+def stage_of(tournament: str) -> str:
+    """'VCT Americas - Kickoff 2025 (Knockouts: Knockouts)' -> 'Knockouts' (what GRID's schedule calls the stage)."""
+    return tournament.split("(", 1)[1].split(":")[0].rstrip(")").strip() if "(" in tournament else ""
 
 
-def _work(sid: str) -> list[dict]:
-    try:
-        return build_series(sid, _CTX, _CTX["con"])
-    except Exception as exc:  # one broken match must not stop the rest
-        print(f"  {sid}: FAILED {type(exc).__name__}: {exc}")
-        return []
+def roster_of(con, game: dict) -> dict[str, dict]:
+    """{player id: {name, team, agent}} in GRID's order (its rosters CSV; the feed's roster for uploads)."""
+    sql = ("SELECT player_id, player_name, team_id, agent FROM game_players gp JOIN game_teams gt USING (game_id, team_id) "
+           "WHERE game_id = ? AND agent IS NOT NULL ORDER BY gt.team_no, gp.player_no") if game.get("_from_feed") else \
+          "SELECT player_id, player_name, team_id, agent FROM meta_rosters WHERE game_id = ? ORDER BY row_no"
+    return {pid: {"name": name or "", "team": team or "", "agent": agent or ""}
+            for pid, name, team, agent in con.execute(sql, [game["game_id"]]).fetchall()}
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("series", nargs="*", help="GRID series ids (default: every match of --team)")
-    ap.add_argument("--team", nargs="*", default=DEFAULT_TEAMS, help="team ids (3429 = Cloud9 GC, 79 = Cloud9)")
-    ap.add_argument("--all", action="store_true", help="every match in the data (~1-2 min on 14 cores, ~300 MB)")
-    ap.add_argument("--workers", type=int, help="parallel processes (default: CPU cores - 2)")
-    args = ap.parse_args()
-
-    con = db.connect()
-    ctx = load_ctx(con)
-    if args.all:
-        series_ids = sorted({g["series_id"] for g in ctx["games"]})
-    else:
-        series_ids = args.series or sorted({g["series_id"] for g in ctx["games"]
-                                            if set(args.team) & {g["team1_id"], g["team2_id"]}})
-    print(f"building {len(series_ids)} series -> {LOCAL_OUT}")
-
-    index_path = LOCAL_OUT / "index.json"
-    index = json.loads(index_path.read_text()) if index_path.exists() else {"games": []}
-    keep = [e for e in index["games"] if e["seriesId"] not in set(series_ids)]
-    new = []
-    if len(series_ids) <= 3:
-        for sid in series_ids:
-            new += build_series(sid, ctx, con)
-    else:
-        con.close()   # the workers open their own read-only connections
-        LOCAL_OUT.mkdir(parents=True, exist_ok=True)
-        workers = args.workers or max(1, (os.cpu_count() or 2) - 2)
-        with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker) as pool:
-            for entries in pool.map(_work, series_ids, chunksize=1):
-                new += entries
-    index = {"focusTeams": DEFAULT_TEAMS,
-             "games": sorted(keep + new, key=lambda e: (e["date"], e["seriesId"], e["gameNumber"]), reverse=True)}
-    LOCAL_OUT.mkdir(parents=True, exist_ok=True)
-    index_path.write_text(json.dumps(index, indent=1))
-    print(f"wrote {len(new)} games + index.json to {LOCAL_OUT} (git-ignored, never commit)")
+def viewable_games(con, ctx: dict) -> list[tuple[dict, MapInfo, int]]:
+    """Every game the Match Viewer can open: (game, map, rounds). A finished game that GRID didn't roll back,
+    on a map with a coordinate conversion, with at least one round."""
+    rolled_back = {gid for (gid,) in con.execute("SELECT game_id FROM games WHERE rolled_back").fetchall()}
+    rounds = dict(con.execute("SELECT game_id, count(*) FROM rounds GROUP BY 1").fetchall())
+    out = []
+    for g in ctx["games"]:
+        if not g["finished"] or g["game_id"] in rolled_back:
+            continue
+        mp = ctx["maps"].get(g["map"].lower())
+        n = rounds.get(g["game_id"], 0)
+        if mp and n:
+            out.append((g, mp, n))
+    return out
 
 
-if __name__ == "__main__":
-    main()
+def match_index(con, ctx: dict) -> dict:
+    """{focusTeams, games: [...]}: one entry per viewable game, newest first."""
+    entries = []
+    for g, mp, n in ctx["viewable"]:
+        srow = ctx["series"].get(g["series_id"], {})
+        entries.append({
+            "file": f"{g['series_id']}_{g['game_number']}.json", "seriesId": g["series_id"],
+            "gameNumber": int(g["game_number"]), "map": mp.name,
+            "teams": [{"id": g[f"team{i}_id"], "name": g[f"team{i}_name"], "score": int(g[f"team{i}_score"] or 0)}
+                      for i in (1, 2)],
+            "winner": g["winner_team_id"], "rounds": n,
+            "date": (g.get("started_at") or srow.get("scheduled_start", ""))[:10],
+            "patch": g.get("patch") or None, "event": srow.get("event", ""), "stage": srow.get("stage", ""),
+        })
+    entries.sort(key=lambda e: (e["date"], e["seriesId"], e["gameNumber"]), reverse=True)
+    return {"focusTeams": DEFAULT_TEAMS, "games": entries}
+
+
+def game_file(con, ctx: dict, series_id: str, game_number: int) -> dict | None:
+    """One game's Match Viewer data (None if the viewer can't open it)."""
+    for g, mp, _n in reversed(ctx["viewable"]):     # the last one wins, like the old file-per-game build
+        if g["series_id"] == series_id and int(g["game_number"]) == game_number:
+            stats = Counter()
+            return build_game(g, load_rounds(con, g["game_id"]), load_supplement(con, g["game_id"]), roster_of(con, g),
+                              mp, ctx["agent_names"], ctx["ability_names"], ctx["series"].get(series_id, {}), stats)
+    return None

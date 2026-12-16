@@ -1,24 +1,25 @@
-"""Recon's DuckDB database: the single source of truth every build step reads.
+"""Recon's DuckDB database: the single source of truth the app reads (live, through the local API).
 
     pipeline/out/recon.duckdb   (git-ignored: it holds per-event data derived from the licensed GRID files)
 
-ingest.py reads every GRID match file ONCE, validates each map and loads everything here; build_teams.py,
-build_utility.py, build_stats.py and build_match.py only query this file. The schema below is the whole data
-model; docs/database.md has the diagram, column notes and example queries (and how to open the file in
-DataGrip / PyCharm).
+ingest.py reads every GRID match file ONCE, validates each map and loads everything here (and the app's
+"Upload match" button runs the same code for one match); the local API (api.py) and its queries/ only read this
+file. The schema below is the whole data model; docs/database.md has the diagram, column notes and example
+queries (and how to open the file in DataGrip / PyCharm).
 
 Conventions
     ids          GRID ids as text (series '2972877', game UUID, team '79', player '174466')
     times        TIMESTAMP in UTC; `*_s` columns are seconds (DOUBLE)
     round_time_s seconds since the barriers dropped (end of buy phase; round start if GRID sent no buy-phase
                  end), rounded to 0.1 s, the same clock the website shows. Negative = during the buy phase.
-    positions    game units (cm), as GRID / the ability supplement report them; build scripts convert them
+    positions    game units (cm), as GRID / the ability supplement report them; the queries convert them
                  to minimap coordinates (geometry.py)
     validity     games.valid / rounds.counted mark what the analytics use. Skipped maps stay in the database
                  (with their reasons in games.skip_reasons and validation_log) so they can be inspected.
 """
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,7 +27,8 @@ import duckdb
 
 from common import OUT
 
-DB_PATH = OUT / "recon.duckdb"
+# RECON_DB=/path/to/other.duckdb points everything (ingest, API) at another database file, e.g. a test copy
+DB_PATH = Path(os.environ.get("RECON_DB") or OUT / "recon.duckdb").expanduser()
 
 # Bump when the tables or the way they are filled change: ingest.py then reloads every series.
 SCHEMA_VERSION = 1
@@ -277,9 +279,10 @@ SERIES_TABLES = ("validation_log", "spike_events", "ability_casts", "damage_even
 
 
 def connect(read_only: bool = True, path: Path = DB_PATH) -> duckdb.DuckDBPyConnection:
-    """Open the database. Build scripts open it read-only (several processes can then read at once)."""
+    """Open the database. Readers (the API, DataGrip) open it read-only, so several processes can read at once;
+    a writer (ingest, an upload) needs the file to itself."""
     if read_only and not path.exists():
-        raise SystemExit(f"{path} is missing: run `.venv/bin/python pipeline/ingest.py` first")
+        raise SystemExit(f"{path} is missing: run `make db` (pipeline/ingest.py) first")
     path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(path), read_only=read_only)
     con.execute("SET enable_progress_bar = false")
@@ -306,7 +309,7 @@ def drop_all(con: duckdb.DuckDBPyConnection) -> None:
         con.execute(f"DROP TABLE IF EXISTS {name}")
 
 
-# ---------------------------------------------------------------- helpers for the build scripts
+# ---------------------------------------------------------------- helpers for the queries
 
 def iso(ts: datetime | None) -> str | None:
     """TIMESTAMP -> GRID's text form '2025-01-16T22:07:06.650Z' (what the website shows and sorts on)."""
@@ -346,7 +349,7 @@ TEAM_MAP_SQL = """
 
 
 def map_summaries(con: duckdb.DuckDBPyConnection) -> list[dict]:
-    """Every VALID map as one dict (the shape build_teams / build_utility / build_stats work on), in series
+    """Every VALID map as one dict (the shape queries/teams, utility and stats work on), in series
     order. Only counted rounds are in it.
 
         {series_id, game_id, game_number, map, date, patch, patch_major, tournament, event, league, region,

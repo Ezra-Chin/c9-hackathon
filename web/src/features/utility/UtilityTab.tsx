@@ -1,5 +1,5 @@
 // Utility tab: where a team's sentinel / controller stands when they use each ability, on the minimap.
-// Filters (map, agent, side, ability) are driven by public-data/utility/{team}/index.json.
+// Filters (map, agent, side, ability) are driven by the team's utility index (/api/utility/{team}).
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -93,7 +93,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
         <h3>No utility data yet for {teamName}</h3>
         <p>
           Utility maps need ability positions from GRID's ability supplement, and a sentinel or controller in the
-          lineup. Run <code>pipeline/build_utility.py --batch --teams {teamId}</code> to build them.
+          lineup in a match that came with its ability supplement file.
         </p>
       </div>
     )
@@ -262,7 +262,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
         ) : sel && data.games?.length ? (
           <div className="dim small">no games on the selected patches</div>
         ) : (
-          <div className="dim small">rebuild with pipeline/build_utility.py</div>
+          <div className="dim small">not available for this sample</div>
         )}
       </div>
       <div>
@@ -270,7 +270,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
         {data.by_round_type ? (
           <RoundTypeSeg value={roundType} onChange={setRoundType} count={castsOf} />
         ) : (
-          <div className="dim small">rebuild with pipeline/build_utility.py</div>
+          <div className="dim small">not available for this sample</div>
         )}
       </div>
       </div>
@@ -395,8 +395,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 </div>
                 {local === null && (
                   <div className="notice">
-                    Dots view needs the local cast file (run the pipeline on a machine with the GRID data). Showing the
-                    heatmap, which is built from aggregated counts.
+                    The local API didn't send the cast positions for the Dots view. Showing the heatmap, which is built
+                    from aggregated counts.
                   </div>
                 )}
               </div>

@@ -28,11 +28,11 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   **Matches** = All matches | Last match on this map | Custom (tick games: date, patch, opponent, score, W/L), and
   **Round type** = All | Pistol | Eco | Force | Full buy (see [Round types](methodology.md#round-types-pistol--eco--force--full-buy)). Every number, the heatmap and the
   top spots follow both, with the sample shown ("Full buy: 58 Trapwire casts over 24 defense rounds"). The match
-  scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`) and works on the public site too. With the patch
+  scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`). With the patch
   filter on, only games on those patches count: "Last match" = the last one on the selected patches, the Custom list
   only shows matching games, and map + agent options only show combos played on them.
 - **Weapons** (was "Operator"): a **gun picker** at the top (Operator | Odin | Outlaw | Marshal, default Operator; the
-  list comes from `WEAPONS` in `pipeline/build_stats.py`, so adding the Judge is one line there + a re-run). Every gun
+  list comes from `WEAPONS` in `pipeline/queries/stats.py`, so adding the Judge is one line there + restarting Recon). Every gun
   gets the same page: kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), hold rate per
   side and map (who held that gun when the buy phase ended), and a kill map per map. Filters: player, side, map, plus
   **"First kills only"** (only kills that opened the round; the sample is always shown, e.g. "16 first kills of 55
@@ -40,7 +40,7 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   sample line then starts with e.g. "10.x only:"). The map toggles between
   **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the shooter shot from, a
   thin line, where the victim was; hover for agent, victim, round, time, side, first kill; click opens the round).
-  Pinpoints run locally only; the public site shows the heatmap.
+  Pinpoints are per-event data, read from the local database (never published).
 - **Counter-Strat**: coming soon.
 
 Every view has its own URL, so back/forward, reload and sharing a link all work:
@@ -72,13 +72,21 @@ Open a team → **Matches** → a match. Map tabs switch games (scores always fr
 - Honest limits: positions are only known when something happens (no continuous tracking), and a utility dot is where
   the caster stood, not where it landed.
 
-**Licence:** this is per-event data, so it never goes in git or in the public site. `build_match.py` writes it to
-`web/local-data/match/` (git-ignored) and only `npm run dev` serves it. The match history list works everywhere (it's
-results); on the public build the match page shows a "runs locally with the GRID data" message instead of the viewer.
+**Licence:** this is per-event data, so it never goes in git. The local API works each game out from the database
+when it is opened (`pipeline/queries/match.py`, ~50 ms) and sends it only to the browser on the same computer. Every
+finished game in the database can be replayed, including uploaded matches.
 
-    .venv/bin/python pipeline/build_match.py --all              # every match (857 series, ~20 s on 14 cores, ~300 MB)
-    .venv/bin/python pipeline/build_match.py                    # just Cloud9 (79) + Cloud9 GC (3429)
-    .venv/bin/python pipeline/build_match.py --team 1234        # one team
-    .venv/bin/python pipeline/build_match.py 2972883 2972913    # specific series
+## Upload match
+**⬆ Upload match** in the sidebar adds a new match (one GRID series) to the local database:
+- Pick the events file `events_<series id>_grid.jsonl.zst` (required; the unzipped `.jsonl` works too) and, optionally,
+  the ability supplement `<series id>.jsonl.zst` (without it the match counts everywhere except the Utility tab).
+- Recon checks every map with the same rules as the starter data (`ingest.load_one`, see
+  [methodology.md](methodology.md)) and loads the match in one go. A file that isn't GRID match data, or a supplement
+  for another match, is refused with a plain-English reason and nothing changes.
+- Already loaded? The app asks before replacing it.
+- The report lists the teams (brand-new ones flagged **NEW TEAM**, with an Open link that also adds them to My teams),
+  every map loaded or skipped (with the reasons), rounds and patch, with a replay link per map.
+- Every page updates at once without a reload: sidebar, Add team list, patch picker, match history, all tabs.
+- The files are kept in `pipeline/out/uploads/` (git-ignored), so `make db` can rebuild the database with them.
 
 See [data.md](data.md) for what data is built locally and why none of it is committed, and [methodology.md](methodology.md) for how each number is made.

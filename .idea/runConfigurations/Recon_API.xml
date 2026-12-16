@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="0. Run whole pipeline" type="PythonConfigurationType" factoryName="Python" folderName="Pipeline">
+  <configuration default="false" name="Recon: API (127.0.0.1:8787)" type="PythonConfigurationType" factoryName="Python" folderName="Recon">
     <module name="recon" />
     <option name="ENV_FILES" value="" />
     <option name="INTERPRETER_OPTIONS" value="" />
@@ -12,11 +12,12 @@
     <option name="IS_MODULE_SDK" value="true" />
     <option name="ADD_CONTENT_ROOTS" value="true" />
     <option name="ADD_SOURCE_ROOTS" value="true" />
-    <option name="SCRIPT_NAME" value="$PROJECT_DIR$/pipeline/run_all.py" />
-    <option name="PARAMETERS" value="" />
+    <option name="RUN_TOOL" value="" />
+    <option name="SCRIPT_NAME" value="uvicorn" />
+    <option name="PARAMETERS" value="api:app --app-dir pipeline --host 127.0.0.1 --port 8787" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
-    <option name="MODULE_MODE" value="false" />
+    <option name="MODULE_MODE" value="true" />
     <option name="REDIRECT_INPUT" value="false" />
     <option name="INPUT_FILE" value="" />
     <method v="2" />

@@ -1,40 +1,80 @@
 # Architecture
 
+Everything runs on one computer and nothing is online: the browser talks to a small local Python API, which works
+every number out **live** from one DuckDB database file. One command (`make dev`) starts both.
+
 ```mermaid
 flowchart LR
-  G["GRID data<br/>../grid-data<br/>(.jsonl.zst + meta CSVs, licensed, never committed)"] --> I["pipeline/ingest.py<br/>read once, validate maps"]
+  G["GRID data<br/>../grid-data<br/>(.jsonl.zst + meta CSVs, licensed, never committed)"] -->|"make db"| I["pipeline/ingest.py<br/>read once, validate maps"]
+  UP["Coach: ⬆ Upload match<br/>(events file + optional<br/>ability supplement)"] -->|"POST /api/upload"| A
+  A -->|"ingest.load_one()<br/>same validation"| I
   I --> D[("pipeline/out/recon.duckdb<br/>DuckDB: series, games, rounds,<br/>kills, damage, casts, economy...<br/>(git-ignored)")]
-  D --> T["build_teams.py"]
-  D --> U["build_utility.py"]
-  D --> S["build_stats.py"]
-  D --> M["build_match.py"]
-  D -. "SQL" .-> J["DataGrip / PyCharm<br/>Database tool window"]
-  T --> P["public-data/<br/>aggregates (git-ignored,<br/>built by make data)"]
-  U --> P
-  S --> P
-  U --> L["web/local-data/<br/>per-event points (git-ignored)"]
-  S --> L
-  M --> L
-  P -->|"import.meta.glob ('@data' alias)"| W["web/ (React + TypeScript, Vite)"]
-  L -->|"/local/* - npm run dev only"| W
+  D -->|"SQL, read-only"| Q["pipeline/queries/<br/>teams · stats · utility · match"]
+  Q --> A["pipeline/api.py<br/>FastAPI on 127.0.0.1:8787<br/>in-memory cache per data version"]
+  A -->|"/api/... JSON"| V["Vite dev server<br/>localhost:5173<br/>(proxies /api)"]
+  V --> W["Browser: web/ (React + TypeScript)"]
+  D -. "SQL, read-only" .-> J["DataGrip / PyCharm<br/>Database tool window"]
+  subgraph one["this computer (nothing online)"]
+    I
+    D
+    Q
+    A
+    V
+    W
+    J
+  end
 ```
 
-1. **Ingest** (`pipeline/ingest.py`) reads every GRID match file once (in parallel), checks each map is complete
-   (see [methodology.md](methodology.md)) and loads everything into one DuckDB database,
+    browser  --/api/...-->  Vite (localhost:5173)  --proxy-->  API (127.0.0.1:8787)  --SQL-->  recon.duckdb
+                                                               ^ upload: validate + load one match (ingest.load_one)
+
+1. **Ingest** (`pipeline/ingest.py`, `make db`) reads every GRID match file once (in parallel), checks each map is
+   complete (see [methodology.md](methodology.md)) and loads everything into one DuckDB database,
    `pipeline/out/recon.duckdb`: series, maps, teams, rosters, rounds, per-team economy, per-player loadouts and box
    scores, every kill, damage event, ability cast (main feed + ability supplement) and spike event, plus the
-   validation log. Skipped maps stay in the database, flagged. Re-runs only read new or changed matches.
-   Schema, diagram and example SQL: [database.md](database.md). `feed.py` replays a feed round by round
-   (with GRID's undo events applied); `db.py` holds the schema.
-2. **Build** scripts query the database (SQL for the joins / counts, Python for the rest) and write small JSON
-   files: team overviews, utility setups, player / first contact / weapon (Operator, Odin, ...) stats, Match Viewer
-   files. Shared helpers: `common.py` (paths, zstd reading, timestamps), `geometry.py` (minimap coordinate
-   conversion, callouts, agent names), `grid_events.py` (positions, weapons, damage inside GRID events),
-   `economy.py` (round types). `run_all.py` runs every step in order.
-3. **Website** (`web/`) bundles the locally built `public-data/` at build time (no data yet: it shows a "run make
-   data first" page) and loads each team's files on demand. Per-event views
-   (dots, pinpoints, Match Viewer) read `web/local-data/` through a dev-only server route, so they never reach the public
-   build.
+   validation log. Skipped maps stay in the database, flagged. Re-runs only read new or changed matches (and the
+   coach's uploads in `pipeline/out/uploads/`, so a rebuilt database keeps them). Schema, diagram and example SQL:
+   [database.md](database.md). `feed.py` replays a feed round by round (with GRID's undo events applied); `db.py`
+   holds the schema.
+2. **Local API** (`pipeline/api.py`, FastAPI + uvicorn, bound to 127.0.0.1 only) answers every request the website
+   makes by querying the database (SQL for the joins / counts, Python for the rest) through `pipeline/queries/`:
+   `teams.py` (team list, overviews, match history, per-patch slices), `stats.py` (players, first contact, Weapons tab,
+   pinpoints), `utility.py` (utility spots per map + agent, dots), `match.py` (Match Viewer). Shared helpers:
+   `common.py` (paths, zstd reading, timestamps), `geometry.py` (minimap coordinate conversion, callouts, agent names),
+   `grid_events.py` (positions, weapons, damage inside GRID events), `economy.py` (round types).
+   - It holds **one read-only connection**, so DataGrip can stay connected read-only at the same time. An upload
+     closes it, opens the file read-write just for the load, and reopens read-only ([database.md](database.md)).
+   - Results are cached in memory, keyed by a **data version** that goes up on every upload, so pages are instant
+     after the first visit and a new match / team / patch shows up immediately. Cloud9 and Cloud9 GC are worked out
+     right after start.
+   - `POST /api/upload` saves the files to `pipeline/out/uploads/{series}/`, runs the same reader + validation as
+     `make db` (`ingest.load_one`), replaces the series if it was already loaded (the app asks first) and answers
+     with a report: teams (new ones flagged), maps loaded vs skipped with reasons, patch, rounds.
+3. **Website** (`web/`) loads `/api/meta` (team list + map / agent reference) at start, then each team's files when a
+   coach opens it (`src/lib/data.ts`). Vite passes `/api` on to the API (`vite.config.ts`). If the API isn't running
+   the site shows "Start Recon with make dev". After an upload it reloads the team list, forgets its cache and
+   re-renders, without reloading the page. `web/scripts/dev.mjs` starts the API and Vite together (Ctrl+C stops both);
+   `make dev`, `npm run dev` and PyCharm's run configurations all use it (or the "Recon: app" compound).
+
+### Endpoints
+| Endpoint | What |
+|---|---|
+| `GET /api/meta` | team list, map + agent reference, data version |
+| `GET /api/teams/{team}` | overview, map pool, roster, match history, `patches` + `by_patch` slices |
+| `GET /api/stats/{team}` | players, first contact, `weapons.{gun}` blocks + count cubes, `by_patch` slices |
+| `GET /api/utility/{team}` | which map + agent utility summaries exist (`entries`) |
+| `GET /api/utility/{team}/{map}_{agent}.json` | one utility summary (per ability / side / round type, per-game cells) |
+| `GET /api/utility/{team}/{map}_{agent}.json/points` | the raw cast points for the Dots view |
+| `GET /api/weapons/{gun}/{team}` | every kill with that gun, both positions (Pinpoint view) |
+| `GET /api/match/index` | every game the Match Viewer can open |
+| `GET /api/match/{series}_{game}.json` | one game, round by round |
+| `POST /api/upload` | multipart: `events` (required), `supplement` (optional), `replace` (true/false) |
+| `GET /api/health`, `/api/docs` | is it up; interactive API docs |
+
+The JSON shapes are exactly the ones the old pre-built JSON files had: when the API replaced them, every file of a
+full build (9,518 of them: all 160 teams' overviews and stats, all 3,158 utility summaries + dot files, 640 pinpoint
+files, 2,078 Match Viewer games and the indexes) was compared with the API's answer and was JSON-identical, also after
+deleting a match from the database and uploading it again through the app.
 
 ## Web app routes
 Every view has its own hash URL, so back/forward, reload and sharing a link all work:
@@ -64,16 +104,17 @@ Every view has its own hash URL, so back/forward, reload and sharing a link all 
 
 ## Patch filter (how it works)
 Every map record carries its game patch (`patch` "12.07", `patch_major` "12"): `ingest.py` reads GRID's
-`titleVersion` from the feed and falls back to `meta/games.csv` (column `patch`). The public files then store, next
-to the usual numbers, **summable per-patch slices** (`by_patch` in `teams/{id}.json` and `stats/{id}.json`: only
-counts, rounds, heatmap bins, zone counts, time histograms) and every per-game utility cell has its game's patch.
+`titleVersion` from the feed and falls back to `meta/games.csv` (column `patch`). The API's team and stats answers
+then hold, next to the usual numbers, **summable per-patch slices** (`by_patch` in `/api/teams/{id}` and
+`/api/stats/{id}`: only counts, rounds, heatmap bins, zone counts, time histograms) and every per-game utility cell
+has its game's patch.
 
 `TeamPage` reads `?patches=`, and `lib/patchViews.ts` rebuilds the team file and stats file for that selection by
 adding up the slices and working out every % / rate in the browser (Python-style rounding, `lib/round.ts`). With
-"All patches" the pipeline's own files are used unchanged. Tabs just receive the filtered `team` / `stats`;
+"All patches" the API's answers are used unchanged. Tabs just receive the filtered `team` / `stats`;
 the Utility tab adds up per-game cells of games on the selected patches (`utilityScope.ts`). New stats tabs
 (e.g. a generic Weapons tab) get filtering for free if they read from `stats` (or add their own counts to
-`patch_slice()` in `build_stats.py` and sum them in `combineStats()`).
+`patch_slice()` in `pipeline/queries/stats.py` and sum them in `combineStats()`).
 
-Check: `cd web && npm run check:patches` adds up every patch for every team and compares with the All numbers
-(3.1 M values; must print OK).
+Check: with Recon running, `make check-patches` (`cd web && npm run check:patches`) asks the API for every team,
+adds up every patch and compares with the All numbers (3.4 M values; must print OK).

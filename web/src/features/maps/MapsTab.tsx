@@ -91,7 +91,7 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
           </div>
         </div>
         {!fc ? (
-          <Empty title="No first contact data">{stats === null ? 'Run pipeline/build_stats.py.' : `No ${side === 'all' ? '' : side + ' '}rounds on this map.`}</Empty>
+          <Empty title="No first contact data">{stats === null ? "The local API didn't send this team's stats." : `No ${side === 'all' ? '' : side + ' '}rounds on this map.`}</Empty>
         ) : (
           <FirstContact fc={fc} map={map} />
         )}

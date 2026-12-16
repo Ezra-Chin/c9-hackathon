@@ -1,5 +1,5 @@
-// Matches tab: full match history (results = aggregates, works on the public site), and the match page:
-// map tabs, the round-by-round Match Viewer and the per-game Utility view (both local-only: per-event data).
+// Matches tab: full match history, and the match page:
+// map tabs, the round-by-round Match Viewer and the per-game Utility view (per-event data from the local API).
 
 import { useEffect, useMemo, useState } from 'react'
 import { mapName, shortDate, type RecentSeries, type TeamFile } from '../../lib/data'
@@ -11,15 +11,12 @@ import { Empty } from '../../components/ui'
 import { inSel, majorLabel, majorOf, patchKey, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 
-// the local match index is ~1 MB with every team built; fetch it once per session
-let indexPromise: Promise<MatchIndex | null> | null = null
-const matchIndex = () => (indexPromise ??= loadMatchIndex())
-
+// the match index is ~1 MB; data.ts caches it until the data changes (an upload)
 function useMatchIndex() {
   const [ix, setIx] = useState<MatchIndex | null | undefined>(undefined)
   useEffect(() => {
     let live = true
-    matchIndex().then((x) => live && setIx(x))
+    loadMatchIndex().then((x) => live && setIx(x))
     return () => {
       live = false
     }
@@ -147,7 +144,7 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
                   </span>
                 ))}
               </span>
-              <span className="dim small">{import.meta.env.DEV && local.has(s.series_id) ? '▶ replay' : ''}</span>
+              <span className="dim small">{local.has(s.series_id) ? '▶ replay' : ''}</span>
             </a>
           )
           }),
@@ -155,7 +152,7 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
       </div>
       <p className="footnote">
         Only maps that passed Recon's validation are listed, so a best-of-3 can show fewer than 3 maps (see <code>pipeline/out/validation_report.md</code>
-        ). Results are public match outcomes; the round-by-round replay behind each match runs locally only.
+        ). The round-by-round replay behind each match is worked out on this computer from the local database.
       </p>
     </section>
   )
@@ -259,7 +256,7 @@ function MatchPage({
           Loading the game…
         </p>
       ) : !available || !game ? (
-        <NoLocalData teamId={id} publicSite={!import.meta.env.DEV || ix === null} />
+        <NoLocalData apiDown={ix === null} />
       ) : view === 'utility' ? (
         <MatchUtility game={game} teamId={id} />
       ) : (

@@ -1,0 +1,502 @@
+"""Recon's local API: the website asks it for every number, and it works them out LIVE from the DuckDB database.
+
+    browser (localhost:5173, Vite) --/api/...--> this API (127.0.0.1:8787) --SQL--> pipeline/out/recon.duckdb
+    everything on this machine; nothing is online, nothing derived is written to the repo
+
+Start it with the website: `make dev` (or `npm run dev` in web/, or PyCharm's "Recon: app"). On its own:
+    .venv/bin/python -m uvicorn api:app --app-dir pipeline --host 127.0.0.1 --port 8787
+
+Endpoints (the JSON shapes are the ones the website reads; see web/src/lib/data.ts):
+    GET  /api/health                              is it up, database file, data version
+    GET  /api/meta                                team list + map / agent reference (the site loads this first)
+    GET  /api/teams/{team}                        team overview + match history (+ per-patch slices)
+    GET  /api/stats/{team}                        players, first contact, Weapons tab (+ per-patch slices)
+    GET  /api/utility/{team}                      which map + agent utility summaries exist
+    GET  /api/utility/{team}/{map}_{agent}.json   one utility summary;  .../points = the raw cast points (dots)
+    GET  /api/weapons/{gun}/{team}                every kill with that gun, both positions (Pinpoint view)
+    GET  /api/match/index                         every game the Match Viewer can open
+    GET  /api/match/{series}_{game}.json          one game, round by round
+    POST /api/upload                              a coach's new match file(s): validate, load, report
+
+How it uses the database
+    The API keeps ONE read-only connection open, so DataGrip / PyCharm can stay connected (read-only) at the same
+    time and query away. An upload briefly closes it, opens the file read-write, loads the match with
+    ingest.load_one() (the same reader + validation as `make db`) and reopens read-only. DuckDB only lets a writer
+    in when no other program has the file open, so while DataGrip is connected an upload answers with a clear
+    "disconnect DataGrip, then upload again" message (and the app keeps working). `make db` needs the app stopped.
+    Results are cached in memory per data version; the version goes up on every upload, so every page is
+    worked out again from the new data (a new team, match or patch shows up straight away).
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import threading
+import time
+from collections import OrderedDict
+from contextlib import asynccontextmanager, contextmanager
+from pathlib import Path
+
+import duckdb
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse, Response
+
+import db
+import ingest
+from common import OUT, REPO, UPLOADS, ZSTD_MAGIC
+from geometry import load_maps
+from queries import match as q_match
+from queries import stats as q_stats
+from queries import teams as q_teams
+from queries import utility as q_utility
+
+CACHE_ENTRIES = 240          # cached responses / per-team results (LRU); a team's stats are ~1 MB
+WARM_TEAMS = ("79", "3429")  # Cloud9 + Cloud9 GC: worked out right after start so the first click is instant
+
+
+def dumps(obj) -> bytes:
+    return json.dumps(obj, separators=(",", ":")).encode()
+
+
+class RWLock:
+    """Many readers at once, or one writer (an upload) alone."""
+
+    def __init__(self):
+        self._cond = threading.Condition()
+        self._readers = 0
+        self._writer = False
+
+    @contextmanager
+    def read(self):
+        with self._cond:
+            while self._writer:
+                self._cond.wait()
+            self._readers += 1
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._readers -= 1
+                self._cond.notify_all()
+
+    @contextmanager
+    def write(self):
+        with self._cond:
+            while self._writer:
+                self._cond.wait()
+            self._writer = True
+            while self._readers:
+                self._cond.wait()
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._writer = False
+                self._cond.notify_all()
+
+
+class NotFound(Exception):
+    pass
+
+
+class Locked(Exception):
+    pass
+
+
+class Store:
+    """The database connection, the data version and the in-memory cache of worked-out results."""
+
+    def __init__(self, path: Path = db.DB_PATH):
+        self.path = Path(path)
+        self.version = 0
+        self.con: duckdb.DuckDBPyConnection | None = None
+        self.open_error: str | None = None      # why the database couldn't be opened (e.g. locked by DataGrip)
+        self.lock = RWLock()
+        self._cache: OrderedDict = OrderedDict()
+        self._cache_lock = threading.Lock()
+        self._key_locks: dict = {}
+        self.maps_ref = load_maps()
+        self.refs = q_teams.refs()
+        self._open()
+
+    # ---------------------------------------------------------------- connection
+    def _open(self) -> None:
+        self.con, self.open_error = None, None
+        if not self.path.exists():
+            return
+        try:
+            self.con = db.connect(read_only=True, path=self.path)
+        except duckdb.IOException as exc:
+            self.open_error = (f"Recon can't open its database ({self.path.name}): another program holds it for writing, "
+                               f"usually DataGrip / PyCharm connected WITHOUT read-only, or `make db` still running. "
+                               f"Disconnect it (and tick Read-only), then reload this page. ({exc})")
+
+    def ensure_open(self) -> None:
+        """Try again if the file was locked at start-up (DataGrip disconnected since)."""
+        if self.con is None and self.open_error:
+            with self.lock.write():
+                if self.con is None:
+                    self._open()
+            if self.con is not None:
+                self.version += 1
+                self.warm()
+
+    @contextmanager
+    def cursor(self):
+        """A cursor on the read-only connection (one per request thread), under the read lock."""
+        with self.lock.read():
+            if self.con is None:
+                raise NotFound("no database")
+            cur = self.con.cursor()
+            try:
+                yield cur
+            finally:
+                cur.close()
+
+    # ---------------------------------------------------------------- cache
+    def cached(self, key: tuple, compute):
+        """compute() once per (data version, key); concurrent requests for the same key wait for the first."""
+        full = (self.version, *key)
+        with self._cache_lock:
+            if full in self._cache:
+                self._cache.move_to_end(full)
+                return self._cache[full]
+            klock = self._key_locks.setdefault(full, threading.Lock())
+        with klock:
+            with self._cache_lock:
+                if full in self._cache:
+                    return self._cache[full]
+            value = compute()
+            with self._cache_lock:
+                if full[0] == self.version:          # an upload in between: don't keep stale results
+                    self._cache[full] = value
+                    while len(self._cache) > CACHE_ENTRIES:
+                        self._cache.popitem(last=False)
+                self._key_locks.pop(full, None)
+            return value
+
+    # ---------------------------------------------------------------- shared per version
+    def base(self) -> dict:
+        """Every valid map + every team's overview: the team list needs them all (about a second)."""
+        def compute():
+            with self.cursor() as con:
+                maps = db.map_summaries(con)
+            by_team = q_teams.maps_by_team(maps)
+            teams = {tid: q_teams.build_team(tid, ms) for tid, ms in by_team.items()}
+            by_date = sorted(maps, key=lambda m: m["date"])
+            return {"maps": maps, "by_date": by_date, "by_team": by_team,
+                    "team_bytes": {tid: dumps(t) for tid, t in teams.items()},
+                    "index": q_teams.team_index(teams), "order": q_utility.series_order(by_date)}
+        if self.con is None:
+            return {"maps": [], "by_date": [], "by_team": {}, "team_bytes": {}, "index": [], "order": {}}
+        return self.cached(("base",), compute)
+
+    def match_ctx(self) -> dict:
+        def compute():
+            with self.cursor() as con:
+                return q_match.load_ctx(con)
+        return self.cached(("match_ctx",), compute)
+
+    # ---------------------------------------------------------------- endpoints (bytes of JSON)
+    def meta(self) -> bytes:
+        self.ensure_open()
+        if self.open_error:
+            raise Locked(self.open_error)
+        maps, agents = self.refs
+        return self.cached(("meta",), lambda: dumps({"version": self.version, "teams": self.base()["index"],
+                                                     "maps": maps, "agents": agents}))
+
+    def team(self, tid: str) -> bytes:
+        b = self.base()["team_bytes"].get(tid)
+        if b is None:
+            raise NotFound(f"team {tid}")
+        return b
+
+    def _stats(self, tid: str) -> dict:
+        maps = self.base()["by_team"].get(tid)
+        if not maps:
+            raise NotFound(f"team {tid}")
+
+        def compute():
+            with self.cursor() as con:
+                summary, local = q_stats.team_stats(con, tid, maps, self.maps_ref)
+            return {"summary": dumps(summary),
+                    "weapons": {w: dumps({"team": tid, "weapon": w, "kills": k}) for w, k in local.items()}}
+        return self.cached(("stats", tid), compute)
+
+    def stats(self, tid: str) -> bytes:
+        return self._stats(tid)["summary"]
+
+    def weapon(self, gun: str, tid: str) -> bytes:
+        b = self._stats(tid)["weapons"].get(gun)
+        if b is None:
+            raise NotFound(f"gun {gun}")
+        return b
+
+    def _utility(self, tid: str) -> dict:
+        base = self.base()
+        if tid not in base["by_team"]:
+            raise NotFound(f"team {tid}")
+
+        def compute():
+            with self.cursor() as con:
+                u = q_utility.team_utility(con, base["by_date"], base["order"], tid)
+            return {"index": dumps(u["index"]), "prepared": u["prepared"]}
+        return self.cached(("utility", tid), compute)
+
+    def utility_index(self, tid: str) -> bytes:
+        return self._utility(tid)["index"]
+
+    def utility(self, tid: str, file: str, points: bool = False) -> bytes:
+        prep = self._utility(tid)["prepared"].get(file)
+        if prep is None:
+            raise NotFound(f"utility {tid}/{file}")
+
+        def compute():
+            summary, pts = q_utility.combo_summary(prep, q_utility.load_map_cached(prep["combo"].map_name))
+            return dumps(summary), dumps(pts)
+        return self.cached(("utility", tid, file), compute)[1 if points else 0]
+
+    def match_index(self) -> bytes:
+        def compute():
+            ctx = self.match_ctx()
+            with self.cursor() as con:
+                return dumps(q_match.match_index(con, ctx))
+        return self.cached(("match_index",), compute)
+
+    def match_game(self, file: str) -> bytes:
+        name = file.removesuffix(".json")
+        sid, _, game = name.rpartition("_")
+        if not sid or not game.isdigit():
+            raise NotFound(file)
+
+        def compute():
+            ctx = self.match_ctx()
+            with self.cursor() as con:
+                data = q_match.game_file(con, ctx, sid, int(game))
+            if data is None:
+                raise NotFound(file)
+            return dumps(data)
+        return self.cached(("match", name), compute)
+
+    def warm(self, teams=WARM_TEAMS) -> None:
+        """Work out the shared data (and the Cloud9 teams) in the background so the first clicks are instant."""
+        def run():
+            try:
+                t0 = time.time()
+                self.meta()
+                for tid in teams:
+                    if tid in self.base()["by_team"]:
+                        self.stats(tid)
+                        self.utility_index(tid)
+                self.match_index()
+                print(f"recon api: warmed up in {time.time() - t0:.1f} s (data version {self.version})", flush=True)
+            except Exception as exc:   # warming is only an optimisation
+                print(f"recon api: warm-up failed: {exc!r}", flush=True)
+        threading.Thread(target=run, daemon=True).start()
+
+    # ---------------------------------------------------------------- upload
+    def series_exists(self, sid: str) -> dict | None:
+        if self.con is None:
+            return None
+        with self.cursor() as con:
+            row = con.execute("SELECT series_id, tournament, loaded_at FROM series WHERE series_id = ?", [sid]).fetchone()
+            if not row:
+                return None
+            teams = [r[0] for r in con.execute(
+                "SELECT DISTINCT gt.team_name FROM game_teams gt JOIN games g USING (game_id) WHERE g.series_id = ? "
+                "ORDER BY 1", [sid]).fetchall()]
+        return {"series_id": row[0], "tournament": row[1], "loaded_at": db.iso(row[2]), "teams": teams}
+
+    def load(self, events: Path, supplement: Path | None, sid: str) -> dict:
+        """Load one match: reopen the file read-write just for this, then read-only again. Bumps the version."""
+        with self.lock.write():
+            if self.con is not None:
+                self.con.close()
+                self.con = None
+            try:
+                try:
+                    rw = db.connect(read_only=False, path=self.path)
+                except duckdb.IOException as exc:
+                    raise ingest.UploadError(
+                        "The database is open in another program (DataGrip / PyCharm's database window, or `make db`), "
+                        "so Recon can't add the match to it. Disconnect it there (DataGrip: the Disconnect button in the "
+                        "Database Explorer), then upload again. Nothing was changed.") from exc
+                try:
+                    if db.schema_version(rw) is None:
+                        db.create_schema(rw)
+                        rw.execute("INSERT OR REPLACE INTO db_info VALUES ('schema_version', ?)", [str(db.SCHEMA_VERSION)])
+                    report = ingest.load_one(rw, events, supplement, series_id=sid)
+                finally:
+                    rw.close()
+            finally:
+                self._open()
+            self.version += 1
+            with self._cache_lock:
+                self._cache.clear()
+        report["version"] = self.version
+        return report
+
+
+# ---------------------------------------------------------------- the web app
+
+store: Store | None = None
+
+
+def get_store() -> Store:
+    global store
+    if store is None:
+        store = Store()
+    return store
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    s = get_store()
+    state = "found" if s.con else (s.open_error or "MISSING: run make db")
+    print(f"recon api: database {s.path} ({state})", flush=True)
+    if s.con is not None:
+        s.warm()
+    yield
+    if s.con is not None:
+        s.con.close()
+
+
+app = FastAPI(title="Recon local API", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+
+
+def respond(fn, *args) -> Response:
+    try:
+        body = fn(*args)
+    except NotFound as exc:
+        raise HTTPException(404, f"not found: {exc}") from None
+    except Locked as exc:
+        return JSONResponse({"error": str(exc)}, status_code=503)
+    return Response(body, media_type="application/json",
+                    headers={"Cache-Control": "no-store", "X-Recon-Version": str(get_store().version)})
+
+
+@app.get("/api/health")
+def health():
+    s = get_store()
+    return {"ok": True, "version": s.version, "database": str(s.path), "has_data": s.con is not None,
+            "error": s.open_error,
+            "teams": len(s.base()["index"]) if s.con is not None else 0}
+
+
+@app.get("/api/meta")
+def meta():
+    return respond(get_store().meta)
+
+
+@app.get("/api/teams/{tid}")
+def team(tid: str):
+    return respond(get_store().team, tid)
+
+
+@app.get("/api/stats/{tid}")
+def stats(tid: str):
+    return respond(get_store().stats, tid)
+
+
+@app.get("/api/utility/{tid}")
+def utility_index(tid: str):
+    return respond(get_store().utility_index, tid)
+
+
+@app.get("/api/utility/{tid}/{file}")
+def utility(tid: str, file: str):
+    return respond(get_store().utility, tid, file)
+
+
+@app.get("/api/utility/{tid}/{file}/points")
+def utility_points(tid: str, file: str):
+    return respond(get_store().utility, tid, file, True)
+
+
+@app.get("/api/weapons/{gun}/{tid}")
+def weapon(gun: str, tid: str):
+    return respond(get_store().weapon, gun, tid)
+
+
+@app.get("/api/match/index")
+def match_index():
+    return respond(get_store().match_index)
+
+
+@app.get("/api/match/{file}")
+def match_game(file: str):
+    return respond(get_store().match_game, file)
+
+
+def _save(upload: UploadFile, folder: Path, name: str) -> Path:
+    path = folder / name
+    with open(path, "wb") as fh:
+        shutil.copyfileobj(upload.file, fh, 1 << 20)
+    return path
+
+
+def _final_name(path: Path, stem: str) -> str:
+    """Keep the file's real format in its name: .jsonl.zst if it is zstd-compressed, else .jsonl."""
+    with open(path, "rb") as fh:
+        return f"{stem}.jsonl.zst" if fh.read(4) == ZSTD_MAGIC else f"{stem}.jsonl"
+
+
+@app.post("/api/upload")
+def upload(events: UploadFile = File(...), supplement: UploadFile | None = File(None), replace: bool = Form(False)):
+    """A coach's new match: the events file (required) + the ability supplement (optional), .jsonl.zst or .jsonl.
+    Saved in pipeline/out/uploads/{series id}/ (git-ignored), validated and loaded like `make db` does.
+    409 = that match is already loaded (send again with replace=true); 400 = not a usable match file."""
+    s = get_store()
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=".upload-", dir=OUT))
+    try:
+        ev = _save(events, tmp, "events.upload")
+        sup = _save(supplement, tmp, "supplement.upload") if supplement is not None and supplement.filename else None
+        if sup is not None and sup.stat().st_size == 0:
+            sup = None
+        try:
+            sid = ingest.sniff_events(ev)
+            if sup is not None:
+                ingest.sniff_supplement(sup, sid)
+        except ingest.UploadError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        existing = s.series_exists(sid)
+        if existing and not replace:
+            return JSONResponse({"error": f"Match {sid} is already loaded.", "exists": existing}, status_code=409)
+
+        # keep the files (the database can be rebuilt from them: `make db` re-reads pipeline/out/uploads/)
+        final = UPLOADS / sid
+        shutil.rmtree(final, ignore_errors=True)
+        final.mkdir(parents=True)
+        ev_final = final / _final_name(ev, f"events_{sid}_grid")
+        shutil.move(ev, ev_final)
+        sup_final = None
+        if sup is not None:
+            sup_final = final / _final_name(sup, sid)
+            shutil.move(sup, sup_final)
+        try:
+            t0 = time.time()
+            report = s.load(ev_final, sup_final, sid)
+            report["seconds"] = round(time.time() - t0, 1)
+        except ingest.UploadError as exc:
+            if not existing:
+                shutil.rmtree(final, ignore_errors=True)
+            return JSONResponse({"error": str(exc)}, status_code=400 if "another program" not in str(exc) else 423)
+        except Exception as exc:   # anything unexpected in the file: say what, keep the app running
+            if not existing:
+                shutil.rmtree(final, ignore_errors=True)
+            return JSONResponse({"error": f"Couldn't load this match: {type(exc).__name__}: {exc}"}, status_code=400)
+        s.warm(tuple(t["id"] for t in report["teams"] if t["usable"]))
+        return report
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# A production build (`make build` -> web/dist) is served from the same address when it exists, so
+# `make serve` needs no Vite at all. During development Vite serves the page and proxies /api here.
+_DIST = REPO / "web" / "dist"
+if _DIST.is_dir():
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/", StaticFiles(directory=_DIST, html=True), name="web")

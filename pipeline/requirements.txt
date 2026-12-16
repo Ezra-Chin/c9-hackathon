@@ -1,2 +1,6 @@
 zstandard==0.26.0
 duckdb==2.0.1
+# the local API (pipeline/api.py) the website reads from
+fastapi==0.168.1
+uvicorn==0.58.0
+python-multipart==0.0.34

@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Recon: app (API + website)" type="CompoundRunConfigurationType" folderName="Recon">
+    <toRun name="Recon: API (127.0.0.1:8787)" type="PythonConfigurationType" />
+    <toRun name="Web: website only (vite, needs Recon: API)" type="js.build_tools.npm" />
+    <method v="2" />
+  </configuration>
+</component>

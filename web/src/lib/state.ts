@@ -18,10 +18,23 @@ function readStoredTeams(): string[] {
   }
 }
 
+/** Add a team to the coach's list from outside the app shell (the upload report's team links). */
+export function addStoredTeam(id: string) {
+  const ids = readStoredTeams()
+  if (!ids.includes(id)) localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids, id]))
+  window.dispatchEvent(new Event(MY_TEAMS_EVENT))
+}
+const MY_TEAMS_EVENT = 'recon-my-teams'
+
 /** The coach's list of teams, persisted in localStorage so it survives a reload. */
 export function useMyTeams() {
   const [ids, setIds] = useState<string[]>(readStoredTeams)
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(ids)), [ids])
+  useEffect(() => {
+    const onAdd = () => setIds(readStoredTeams())
+    window.addEventListener(MY_TEAMS_EVENT, onAdd)
+    return () => window.removeEventListener(MY_TEAMS_EVENT, onAdd)
+  }, [])
   const add = useCallback((id: string) => setIds((cur) => (cur.includes(id) ? cur : [...cur, id])), [])
   const remove = useCallback((id: string) => setIds((cur) => cur.filter((x) => x !== id)), [])
   return { ids, add, remove }

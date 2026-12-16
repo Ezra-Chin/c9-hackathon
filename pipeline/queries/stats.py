@@ -1,11 +1,10 @@
-"""Recon pipeline, step 4: player stats, first contact zones and weapon habits (Operator, Odin, ...) per team.
+"""Player stats, first contact zones and weapon habits (Operator, Odin, ...) per team, computed live (api.py).
 
-Reads the DuckDB database (pipeline/ingest.py must have run first; it decides which maps and rounds are
-valid): per counted round the kills (weapon, both positions, assists), damage per player (player_rounds) and
-which guns each player held when the buy phase ended (player_rounds.guns). Then it aggregates per team.
+Reads the DuckDB database (ingest.py decides which maps and rounds are valid): per counted round the kills
+(weapon, both positions, assists), damage per player (player_rounds) and which guns each player held when the
+buy phase ended (player_rounds.guns). Then it aggregates per team (team_stats):
 
-Output (git-ignored like all generated data, aggregates only: counts, rates, coarse 40x40 heatmap bins, zone centres):
-    public-data/stats/{teamId}.json
+    /api/stats/{teamId}   (aggregates: counts, rates, coarse 40x40 heatmap bins, zone centres)
         players    per player: maps, rounds, agents, K/D/A, ADR, ACS (approx.), first kills / deaths,
                    Operator kills and Op buy rate, plus a per-map breakdown
         maps       per map and side: first contact (first kill of the round) won/lost, round win %
@@ -15,29 +14,15 @@ Output (git-ignored like all generated data, aggregates only: counts, rates, coa
                    ended); kill heatmap, plus small count "cubes" (map x player x side x first-kill) so the web
                    page can filter by player / side / "first kills only" and switch the heatmap between shooter
                    and victim spots
-
-Local only (git-ignored, per-event, never committed or deployed):
-    web/local-data/weapons/{weapon}/{teamId}.json   every kill with that gun: killer + victim position, agents,
-                                                    round, time (the Weapons tab's "Pinpoint" view; `npm run dev` only)
-
-Run (about half a minute):
-    .venv/bin/python pipeline/build_stats.py
-    .venv/bin/python pipeline/build_stats.py --teams 79 3429   # only write these teams
+    /api/weapons/{gun}/{teamId}   every kill with that gun: killer + victim position, agents, round, time
+                                  (the Weapons tab's "Pinpoint" view; per-event, local only)
 """
 from __future__ import annotations
 
-import argparse
-import json
 import statistics
-import time
 from collections import Counter, defaultdict
 
-import db
-from common import LOCAL, PUBLIC
-from geometry import MapInfo, load_maps
-
-PUBLIC_OUT = PUBLIC / "stats"          # aggregates (git-ignored, built locally)
-LOCAL_WEAPONS_OUT = LOCAL / "weapons"  # git-ignored per-kill positions per gun (dev server only)
+from geometry import MapInfo
 
 # Guns on the Weapons tab. The id is GRID's name for it, the same in kill events (weaponKills) and in inventory
 # items. To add one (e.g. "outlaw", "marshal", "judge"): add it here and re-run; the web page picks it up.
@@ -52,8 +37,8 @@ KILL_POINTS = {5: 150, 4: 130, 3: 110, 2: 90, 1: 70}   # Riot's combat score per
 # ---------------------------------------------------------------- reading the database
 
 def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str, dict]:
-    """Per valid map, per counted round: kills, damage per player and the guns each player held after the buy
-    phase, in the shape accumulate() works on: {game id: {"rounds": [{n, winner, sides, kills, dmg, inv}]}}.
+    """Per valid map (of `maps` only), per counted round: kills, damage per player and the guns each player held
+    after the buy phase, in the shape accumulate() works on: {game id: {"rounds": [{n, winner, sides, kills, dmg, inv}]}}.
 
     kills = kills between two rostered players, by time: {t, k, v, w, as, team_kill, kxy, vxy, kat, vat}
             (t = round time, kxy / vxy = minimap position of killer / victim, kat / vat = nearest callout)"""
@@ -64,7 +49,8 @@ def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str,
                    killer_x, killer_y, victim_x, victim_y
             FROM kills k JOIN rounds r USING (game_id, round_number) JOIN games g USING (game_id)
             WHERE g.valid AND r.counted AND k.killer_team_id IS NOT NULL AND k.victim_team_id IS NOT NULL
-            ORDER BY k.game_id, k.round_number, k.occurred_at, k.kill_no""").fetchall():
+              AND k.game_id IN (SELECT unnest($1))
+            ORDER BY k.game_id, k.round_number, k.occurred_at, k.kill_no""", [list(info)]).fetchall():
         mp = maps_ref.get(info[gid]["map"])
         uvk = mp.uv(kx, ky) if mp and kx is not None else None
         uvv = mp.uv(vx, vy) if mp and vx is not None else None
@@ -82,7 +68,7 @@ def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str,
             SELECT pr.game_id, pr.round_number, pr.player_id, pr.damage, pr.guns
             FROM player_rounds pr JOIN rounds r USING (game_id, round_number) JOIN games g USING (game_id)
             JOIN game_players gp ON gp.game_id = pr.game_id AND gp.player_id = pr.player_id AND gp.agent IS NOT NULL
-            WHERE g.valid AND r.counted""").fetchall():
+            WHERE g.valid AND r.counted AND pr.game_id IN (SELECT unnest($1))""", [list(info)]).fetchall():
         if damage:
             dmg[(gid, n)][pid] = damage
         if guns:
@@ -510,59 +496,11 @@ def patch_slice(acc: dict) -> dict:
             "players": players, "fc": fc_out, "w": w_out}
 
 
-# ---------------------------------------------------------------- main
+# ---------------------------------------------------------------- one team, from the database
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--teams", nargs="*", help="only write these teams")
-    args = ap.parse_args()
-
-    t0 = time.time()
-    with db.connect() as con:
-        all_maps = db.map_summaries(con)
-        scans = load_scans(con, all_maps, load_maps())
-    print(f"{len(all_maps)} valid maps read from the database ({time.time() - t0:.0f} s)")
-
-    by_team = defaultdict(list)
-    for m in all_maps:
-        for t in m["teams"]:
-            by_team[t["id"]].append(m)
-    PUBLIC_OUT.mkdir(parents=True, exist_ok=True)
-    if not args.teams:
-        for old in [*PUBLIC_OUT.glob("*.json"), *LOCAL_WEAPONS_OUT.glob("*/*.json")]:
-            old.unlink()
-    for tid, ms in by_team.items():
-        if args.teams and tid not in args.teams:
-            continue
-        team = build_team(tid, ms, scans)
-        local = team.pop("_local_weapons")
-        (PUBLIC_OUT / f"{tid}.json").write_text(json.dumps(team, separators=(",", ":")))
-        # per-kill positions are raw GRID data: git-ignored folder, served by the dev server only
-        for w, kills in local.items():
-            (LOCAL_WEAPONS_OUT / w).mkdir(parents=True, exist_ok=True)
-            (LOCAL_WEAPONS_OUT / w / f"{tid}.json").write_text(
-                json.dumps({"team": tid, "weapon": w, "kills": kills}, separators=(",", ":")))
-    print(f"wrote {len(by_team) if not args.teams else len(args.teams)} team stat files to {PUBLIC_OUT} (aggregates, git-ignored)")
-    print(f"wrote per-kill positions per gun to {LOCAL_WEAPONS_OUT} (git-ignored, local only)")
-
-    for tid in ("79", "3429"):
-        f = PUBLIC_OUT / f"{tid}.json"
-        if not f.exists():
-            continue
-        s = json.loads(f.read_text())
-        print(f"  team {tid}: {s['sample']['maps']} maps ({s['sample']['maps_with_events']} scanned), "
-              f"{s['sample']['rounds']} rounds")
-        for w, o in s["weapons"].items():
-            print(f"    {w}: {o['kills']} kills ({o['first_bloods']} first bloods) "
-                  f"by {[(p['name'], p['kills']) for p in o['players'][:3]]} | held {o['held_pct']}")
-        for p in s["players"][:6]:
-            print(f"    {p['name']:12s} {p['maps']:3d} maps K/D/A {p['k']}/{p['d']}/{p['a']} ADR {p['adr']} "
-                  f"ACS {p['acs']} FK {p['fk']} FD {p['fd']} op {p['op_kills']} ({p['op_buy_pct']}%)")
-        for mk, v in list(s["maps"].items())[:3]:
-            a = v.get("all", {})
-            print(f"    {mk}: {v['maps']} maps, first contacts {a.get('fk')}-{a.get('fd')} ({a.get('fk_pct')}%), "
-                  f"won after FK {a.get('won_after_fk_pct')}%, after FD {a.get('won_after_fd_pct')}%")
-
-
-if __name__ == "__main__":
-    main()
+def team_stats(con, team_id: str, maps: list[dict], maps_ref: dict[str, MapInfo]) -> tuple[dict, dict[str, list]]:
+    """(stats summary, {gun: per-kill list for the Pinpoint view}) for one team; maps = the valid maps it played
+    (db.map_summaries order)."""
+    team = build_team(team_id, maps, load_scans(con, maps, maps_ref))
+    local = team.pop("_local_weapons")
+    return team, local

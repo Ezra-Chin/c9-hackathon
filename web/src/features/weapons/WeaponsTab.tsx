@@ -1,11 +1,11 @@
 // Weapons tab: pick a gun (Operator, Odin, ...), then who holds it, on which side, how often it gets kills,
 // when, and from where. Every gun gets the same page; the list of guns comes from the data (stats.weapons, in the
-// order of WEAPONS in pipeline/build_stats.py), so adding one is a one-line pipeline change.
+// order of WEAPONS in pipeline/queries/stats.py), so adding one is a one-line change there.
 //
 // Filters live in the URL (?gun=odin&player=&side=&fb=1&map=&view=pin|heat&pos=victim; no gun = Operator) and work
 // together: player + side + "first kills only" narrow every number on the page; map picks the minimap.
-// Numbers come from the count cubes in public-data/stats/{team}.json (aggregates). The Pinpoint view needs the
-// per-kill file in web/local-data/weapons/{gun}/ (git-ignored, dev server only); without it the page shows the heatmap.
+// Numbers come from the count cubes in /api/stats/{team} (aggregates). The Pinpoint view reads every kill with the gun
+// from /api/weapons/{gun}/{team} (per-event, local); without it the page shows the heatmap.
 
 import { useEffect, useMemo, useState } from 'react'
 import { Heatmap } from '../../components/Heatmap'
@@ -24,9 +24,9 @@ const clock = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.f
 
 export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: StatsFile | null | undefined; query: Query }) {
   if (stats === undefined) return <p className="lede">Loading…</p>
-  if (stats === null) return <Empty title="No weapon data yet">Run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
+  if (stats === null) return <Empty title="No weapon data">The local API didn't send this team's stats. Is Recon running (<code>make dev</code>)?</Empty>
   if (!stats.weapons || !Object.keys(stats.weapons).length)
-    return <Empty title="Weapon data is out of date">Re-run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
+    return <Empty title="No weapon data">This team's stats have no weapon section.</Empty>
   const weapons = stats.weapons
   const guns = Object.keys(weapons)
   const gun = query.gun && weapons[query.gun] ? query.gun : weapons[DEFAULT_GUN] ? DEFAULT_GUN : guns[0]
@@ -305,7 +305,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                   <button className={view === 'heat' ? 'on' : ''} onClick={() => set({ view: 'heat' })}>
                     Heatmap
                   </button>
-                  <button className={view === 'pin' ? 'on' : ''} disabled={!local} onClick={() => set({ view: '' })} title={local ? '' : 'Pinpoints run locally with the GRID data'}>
+                  <button className={view === 'pin' ? 'on' : ''} disabled={!local} onClick={() => set({ view: '' })} title={local ? '' : 'Pinpoints need the local API'}>
                     Pinpoint
                   </button>
                 </div>
@@ -349,7 +349,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                   </>
                 )}
               </div>
-              {local === null && <div className="notice">Pinpoints run locally with the GRID data. Showing the heatmap, built from aggregated counts.</div>}
+              {local === null && <div className="notice">The local API didn't send the kill positions. Showing the heatmap, built from aggregated counts.</div>}
             </div>
             <div className="side-col">
               <div className="card spots">
@@ -381,7 +381,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         for any gun). "First kills only" keeps the {G} kills that were the first kill of the round (first blood). {G} rounds come from every player's
         inventory at the end of the buy phase (there are no "bought" events), so a picked-up or dropped {G} counts for whoever held it then; the
         "first kills only" toggle doesn't change them. Heatmap and spots use where the {G} player stood unless you pick "Victim spot". Pinpoints (one
-        line per kill, shooter → victim) are individual GRID events, so they only run locally.
+        line per kill, shooter → victim) are individual GRID events, read from the local database on this computer.
       </p>
     </>
   )

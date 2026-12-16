@@ -1,12 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/index.css'
-import App from './App.tsx'
-import { NoData } from './components/NoData.tsx'
-import { HAS_DATA } from './lib/data.ts'
+import Root from './Root.tsx'
+import { ApiDown } from './components/NoData.tsx'
+import { bootstrap } from './lib/data.ts'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {HAS_DATA ? <App /> : <NoData />}
-  </StrictMode>,
-)
+// Load the team list + map / agent reference from the local API first; without the API, say how to start it.
+const root = createRoot(document.getElementById('root')!)
+bootstrap().then((status) => root.render(<StrictMode>{status === 'down' ? <ApiDown /> : <Root />}</StrictMode>))

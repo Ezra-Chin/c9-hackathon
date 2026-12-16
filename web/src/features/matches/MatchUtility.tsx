@@ -1,5 +1,5 @@
 // Match Utility: every ability cast in ONE game (all rounds) for one team, on the minimap.
-// Per-event data, so it only runs locally (same as the Match Viewer).
+// Per-event data from the local API (same as the Match Viewer).
 
 import { useMemo, useState } from 'react'
 import { AGENTS, MAPS } from '../../lib/data'
@@ -142,7 +142,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           {hasEconomy ? (
             <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOfType} />
           ) : (
-            <div className="dim small">rebuild with pipeline/build_match.py</div>
+            <div className="dim small">no buy-phase data for this map</div>
           )}
         </div>
         <div>

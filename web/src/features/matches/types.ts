@@ -1,6 +1,7 @@
-// Types + loading for the files written by pipeline/build_match.py.
-// Those files are per-event match data (licensed GRID data), so they live in the
-// git-ignored web/local-data/match/ folder and are only served by `npm run dev`.
+// Types + loading for the Match Viewer data (pipeline/queries/match.py, served by the local API).
+// It is per-event match data (licensed GRID data), so it only ever travels from the local database to this page.
+
+import { getJson } from '../../lib/data'
 
 export type XY = [number, number] // 0-1 fractions of the minimap image (x across, y down)
 
@@ -139,19 +140,9 @@ export interface MatchIndex {
   games: IndexEntry[]
 }
 
-async function getJson<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${import.meta.env.BASE_URL}local/match/${path}`)
-    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
-    return (await res.json()) as T
-  } catch {
-    return null
-  }
-}
-
-/** null = no local data (e.g. the public site, or the pipeline hasn't been run). */
-export const loadMatchIndex = () => getJson<MatchIndex>('index.json')
-export const loadGame = (file: string) => getJson<GameFile>(file)
+/** Every game the Match Viewer can open, and one game round by round (null if it isn't available). */
+export const loadMatchIndex = () => getJson<MatchIndex>('match/index')
+export const loadGame = (file: string) => getJson<GameFile>(`match/${encodeURIComponent(file)}`)
 
 /** Round clock: 0:00 is when the barriers drop; buy phase is shown as "buy". */
 export function clock(t: number): string {

@@ -37,7 +37,7 @@ number on the site uses them.
   the spike or a fall aren't kill events).
 - ACS is an estimate (Riot's formula isn't public): damage + 150/130/110/90/70 per kill depending on how many enemies
   were alive + 50 per extra kill in a round + 25 per assist, divided by rounds.
-- Weapons tab filters use small count tables in `public-data/stats/{team}.json` (`weapons.{gun}.cube`, one per gun:
+- Weapons tab filters use small count tables in the team's stats (`/api/stats/{team}`, `weapons.{gun}.cube`, one per gun:
   kills per map x player x side x first-kill x timing bucket, per callout, 40x40 heatmap cells for shooter and victim
   spots, rounds held). "First kills only" doesn't change hold rates (holding a gun isn't a kill).
 - Gun names are GRID's weapon ids, the same in kill events (`weaponKills`) and inventory items: `operator`, `odin`,

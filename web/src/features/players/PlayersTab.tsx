@@ -1,5 +1,5 @@
 // Players tab: per player (agent first, player muted), maps / agents / K-D-A / ADR / ACS / first kills and
-// deaths / Operator. Numbers come from public-data/stats/{team}.json (pipeline/build_stats.py).
+// deaths / Operator. Numbers come from /api/stats/{team} (pipeline/queries/stats.py).
 
 import { agentName, mapName, pctText, type PlayerStats, type StatsFile, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
@@ -10,7 +10,7 @@ const SMALL_MAPS = 3
 
 export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: StatsFile | null | undefined; playerId?: string }) {
   if (stats === undefined) return <p className="lede">Loading player stats…</p>
-  if (stats === null) return <Empty title="No player stats yet">Run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
+  if (stats === null) return <Empty title="No player stats">The local API didn't send this team's stats. Is Recon running (<code>make dev</code>)?</Empty>
   if (playerId) {
     const p = stats.players.find((x) => x.id === playerId)
     return p ? <PlayerPage team={team} stats={stats} p={p} /> : <Empty title="That player isn't in this team's data" />

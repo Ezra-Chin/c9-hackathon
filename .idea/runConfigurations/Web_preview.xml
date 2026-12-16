@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Web: preview production build" type="js.build_tools.npm" folderName="Web">
+  <configuration default="false" name="Web: preview (needs Recon: API)" type="js.build_tools.npm" folderName="Web">
     <package-json value="$PROJECT_DIR$/web/package.json" />
     <command value="run" />
     <scripts>

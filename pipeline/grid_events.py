@@ -1,4 +1,4 @@
-"""Small readers for fields inside GRID events and ability-supplement rows (shared by build_match / build_stats)."""
+"""Small readers for fields inside GRID events and ability-supplement rows (shared by ingest and the queries)."""
 from __future__ import annotations
 
 

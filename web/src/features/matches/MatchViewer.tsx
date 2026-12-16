@@ -275,35 +275,20 @@ function AgentToggles({ game, us, hidden, setHidden }: { game: GameFile; us: str
   )
 }
 
-/** Shown instead of the viewer when the per-event files aren't there (public site, or not built yet). */
-export function NoLocalData({ teamId, publicSite }: { teamId: string; publicSite: boolean }) {
+/** Shown instead of the viewer when the game can't be replayed (or the local API isn't answering). */
+export function NoLocalData({ apiDown }: { apiDown: boolean }) {
   return (
     <div className="card mv-nodata">
-      <h3>{publicSite ? 'The round-by-round viewer runs locally with the GRID data' : 'No round-by-round data built for this match yet'}</h3>
-      {publicSite ? (
-        <>
-          <p>
-            This view replays a single game event by event, so it needs the raw GRID match data. That data is licensed for the hackathon only and
-            can't be published, so it isn't part of this website. The results above and every other tab are built from aggregates and work here.
-          </p>
-          <p>To try it on your own machine:</p>
-          <ol>
-            <li>
-              Clone the GRID data next to this project as <code>grid-data/</code>.
-            </li>
-            <li>
-              Run <code>.venv/bin/python pipeline/build_match.py --team {teamId}</code> (writes <code>web/local-data/match/</code>, which is
-              git-ignored).
-            </li>
-            <li>
-              Start <code>npm run dev</code> in <code>web/</code> and open this page again.
-            </li>
-          </ol>
-        </>
+      <h3>{apiDown ? "Recon's local API isn't answering" : 'No round-by-round data for this map'}</h3>
+      {apiDown ? (
+        <p>
+          The Match Viewer reads the local database through Recon's API. Start Recon with <code>make dev</code> (it starts the API and the website
+          together) and open this page again.
+        </p>
       ) : (
         <p>
-          Run <code>.venv/bin/python pipeline/build_match.py --team {teamId}</code> (or <code>--all</code>) to build it. It stays on this computer
-          (<code>web/local-data/</code> is git-ignored).
+          GRID's feed for this map has no rounds the viewer can replay (for example a map GRID restarted, or a map whose minimap Recon doesn't know).
+          The match result above still counts if the map passed validation.
         </p>
       )}
     </div>

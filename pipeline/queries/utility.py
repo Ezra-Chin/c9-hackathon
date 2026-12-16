@@ -1,58 +1,40 @@
-"""Recon pipeline, step 3: where does a team's sentinel / controller set up their utility?
+"""Where does a team's sentinel / controller set up their utility? Computed live from the database (api.py).
 
-Reads the DuckDB database (pipeline/ingest.py must have run first).
-Writes small summary JSON files that the website's Utility tab draws on the minimap.
-
-One team / map / agent (the original example):
-    .venv/bin/python pipeline/build_utility.py --team 3429 --map haven --agent cypher
-
-Batch: every map and every sentinel + controller agent a team played:
-    .venv/bin/python pipeline/build_utility.py --batch --teams 79 3429
-    .venv/bin/python pipeline/build_utility.py --batch --all          # every team in the data
-
-What it does, step by step:
-  1. From the valid maps (db.map_summaries) find every map the team played on the chosen map with
-     someone on the chosen agent, and count the rounds they played on each side.
+What it does, step by step (team_utility):
+  1. From the valid maps (db.map_summaries) find every map the team played on each map with someone on a
+     sentinel / controller agent (BATCH_AGENTS), and count the rounds they played on each side.
   2. From the database's ability_casts table get every supplement cast of those players with its round,
      the team's side and whether it happened during the buy phase (the supplement row is joined to its
      main-feed event by GRID event id), and the precise spot where the player was STANDING when they
      cast it. (Nobody records where the utility itself lands.)
-  4. Group nearby casts into "spots", name each spot after the nearest callout from
+  3. Group nearby casts into "spots", name each spot after the nearest callout from
      valorant-api.com, and build a coarse heatmap grid.
-  5. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy:
+  4. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy:
      team_rounds.round_type, see economy.py), so the Utility tab can filter by how much the team spent.
 
-Data licence: the GRID data may not be redistributed, and that covers anything derived from it. The files
-written to public-data/ (git-ignored, built locally by `make data`, never committed) only hold aggregates: counts, percentages, spot centres (snapped to a coarse 5% grid when a spot has
-fewer than 3 casts, so they never give away a single position) and a coarse heatmap grid. Individual cast
-positions (used by the "dots" view) go to web/local-data/, which is git-ignored and only served by
-`npm run dev` (never included in `npm run build`).
+The spot clustering depends on the order the casts are read in. Casts are read series by series in one fixed
+global order (series_order(): the order a full run over every team meets the series), so a team's spots don't
+depend on which other teams were asked for first.
 
-Output:
-    public-data/utility/{teamId}/index.json            what's available for this team (maps x agents)
-    public-data/utility/{teamId}/{map}_{agent}.json    the aggregates for one map + agent
-    web/local-data/utility/{teamId}/{map}_{agent}.json raw cast points (git-ignored, dev only)
+Served as (all local; the per-cast points never leave this machine):
+    /api/utility/{teamId}                      what's available for this team (maps x agents): `entries`
+    /api/utility/{teamId}/{map}_{agent}.json   the aggregates for one map + agent
+    /api/utility/{teamId}/{map}_{agent}.json/points   raw cast points for the "dots" view
 
-Each public file has the "all rounds / all matches" summaries (`abilities`), the same per round type
+Each summary has the "all rounds / all matches" numbers (`abilities`), the same per round type
 (`by_round_type`, slimmer), and per-game summable cells (`games`, `zones`, `per_game`) so the website can
-show any selection of games ("last match", a custom pick) by adding counts up.
+show any selection of games ("last match", a custom pick, a patch) by adding counts up. Spot centres from
+fewer than 3 casts are snapped to a coarse 5% grid.
 """
 from __future__ import annotations
 
-import argparse
-import json
 import math
-import time
+import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
-import db
-from common import LOCAL, PUBLIC
 from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES
 from geometry import MapInfo, load_map
-
-PUBLIC_OUT = PUBLIC / "utility"      # aggregates only (git-ignored, built locally)
-LOCAL_OUT = LOCAL / "utility"        # git-ignored, dev-server only: raw cast points
 
 SETUP_WINDOW_S = 15     # a cast within 15 s of the buy phase ending still counts as "setup"
 CLUSTER_RADIUS_CM = 350  # casts within ~3.5 m of a spot's centre belong to that spot
@@ -68,22 +50,46 @@ BATCH_AGENTS = SENTINELS + CONTROLLERS
 
 # ---------------------------------------------------------------- clustering
 
+class _Sum:
+    """A running total that gives exactly what Python's built-in sum() gives for the same floats in the same
+    order (CPython 3.12+ sums floats with Neumaier compensation), without re-adding every member each time."""
+    __slots__ = ("f", "c")
+
+    def __init__(self, x: float):
+        self.f, self.c = 0.0, 0.0
+        self.add(x)
+
+    def add(self, x: float) -> float:
+        f = self.f
+        t = f + x
+        self.c += ((f - t) + x) if abs(f) >= abs(x) else ((x - t) + f)
+        self.f = t
+        if not _COMPENSATED:
+            return t
+        return t + self.c if (self.c and math.isfinite(self.c)) else t
+
+
+_COMPENSATED = sys.version_info >= (3, 12)   # before 3.12, sum() of floats was a plain left-to-right sum
+
+
 def cluster_points(points: list[tuple[float, float]], radius: float) -> list[list[int]]:
     """Simple 'leader' clustering: each point joins the first spot whose centre
     is within `radius`, otherwise it starts a new spot. Then one clean-up pass
     re-assigns every point to its nearest final centre. Returns index lists."""
     centres: list[list[float]] = []
     members: list[list[int]] = []
+    sums: list[tuple[_Sum, _Sum]] = []   # running member sums (bit-identical to sum() over the members)
     for i, (x, y) in enumerate(points):
-        for c, m in zip(centres, members):
+        for c, m, (sx, sy) in zip(centres, members, sums):
             if math.dist(c, (x, y)) < radius:
                 m.append(i)
-                c[0] = sum(points[j][0] for j in m) / len(m)
-                c[1] = sum(points[j][1] for j in m) / len(m)
+                c[0] = sx.add(x) / len(m)
+                c[1] = sy.add(y) / len(m)
                 break
         else:
             centres.append([x, y])
             members.append([i])
+            sums.append((_Sum(x), _Sum(y)))
     # clean-up pass: nearest centre wins
     final: list[list[int]] = [[] for _ in centres]
     for i, p in enumerate(points):
@@ -117,7 +123,7 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
         # second-closest callout tells spots with the same name apart ("C Site, toward C Window")
         toward = mp.callouts_by_distance(cx, cy)[1]["name"]
         u, v = mp.to_minimap(cx, cy)
-        # Licence safety (same rule as zones() in build_stats.py): a centre built from 1-2 casts is
+        # Licence safety (same rule as zones() in queries/stats.py): a centre built from 1-2 casts is
         # basically a raw position, so snap it to a coarse 5% grid; bigger spots keep 0.0001 precision.
         if len(idx) < 3:
             u, v = (round(round(w / 0.05) * 0.05, 4) for w in (u, v))
@@ -274,13 +280,24 @@ SUPPLEMENT_CASTS_SQL = """
 """
 
 
-def collect_casts(con, per_series: dict[str, dict[str, list[str]]]) -> tuple[dict[str, list], dict[str, Counter]]:
+# The same for some series only (one team's matches): both sides of the join stay inside those series (a GRID
+# event id belongs to one feed).
+SUPPLEMENT_CASTS_SOME_SQL = SUPPLEMENT_CASTS_SQL.replace(
+    "WHERE g.valid AND c.in_buy_phase IS NOT NULL", "WHERE g.valid AND c.in_buy_phase IS NOT NULL AND c.series_id IN (SELECT unnest($1))"
+).replace("WHERE s.in_supplement", "WHERE s.in_supplement AND s.series_id IN (SELECT unnest($1))")
+
+
+def collect_casts(con, per_series: dict[str, dict[str, list[str]]],
+                  only_these: bool = False) -> tuple[dict[str, list], dict[str, Counter]]:
     """All wanted casts, grouped by combo key, plus {combo key: {reason: count}} for casts we couldn't use.
 
     `per_series` = {series id: {"game_id|player_id": [combo keys]}}. Casts are appended series by series in
-    that order, each series in supplement-file order: the spot clustering depends on the order."""
+    that order, each series in supplement-file order: the spot clustering depends on the order.
+    only_these: read only the series in per_series (faster for one team)."""
     by_series: dict[str, list] = defaultdict(list)
-    for row in con.execute(SUPPLEMENT_CASTS_SQL).fetchall():
+    rows = (con.execute(SUPPLEMENT_CASTS_SOME_SQL, [list(per_series)]) if only_these
+            else con.execute(SUPPLEMENT_CASTS_SQL)).fetchall()
+    for row in rows:
         by_series[row[0]].append(row)
     out: dict[str, list] = defaultdict(list)
     dropped: dict[str, Counter] = defaultdict(Counter)
@@ -305,11 +322,12 @@ def collect_casts(con, per_series: dict[str, dict[str, list[str]]]) -> tuple[dic
     return out, dropped
 
 
-# ---------------------------------------------------------------- writing one combo
+# ---------------------------------------------------------------- one combo
 
-def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo,
-                round_types: dict[tuple[str, int, str], str | None]) -> tuple[dict, dict]:
-    """Summarise one team/map/agent and write its public + local files. Returns (index entry, summary)."""
+def prepare(c: Combo, casts: list[dict], dropped: Counter,
+            round_types: dict[tuple[str, int, str], str | None]) -> dict:
+    """The cheap part of one team/map/agent: its usable casts (with player + round type), round counts and the
+    index entry. combo_summary() does the expensive part (spots, heatmaps, per-game cells) when it's asked for."""
     # round type of THIS team in every round of these maps (pistol / eco / force / full, see economy.py)
     round_type: dict[tuple[str, int], str] = {}
     for m in c.maps:
@@ -334,6 +352,25 @@ def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo,
                 rounds_by_type[round_type.get((m["game_id"], n), "unknown")][sides[c.team_id]] += 1
 
     players = Counter(cast["player"] for cast in casts)
+    abilities = {ability: {side: n for side in ("defender", "attacker")
+                           if (n := sum(1 for x in casts if x["ability"] == ability and x["side"] == side))}
+                 for ability in sorted({cast["ability"] for cast in casts})}
+    entry = {
+        "map": c.map_name, "agent": c.agent, "file": f"{c.key.split('/')[1]}.json",
+        "maps": len(c.maps), "rounds": dict(rounds_per_side), "casts": len(casts),
+        # maps per patch ("12.07": 3), so the patch filter can hide map + agent combos not played on it
+        "patches": dict(sorted(Counter(m.get("patch") or "?" for m in c.maps).items())),
+        "players": [p for p, _ in players.most_common()],
+        "abilities": abilities,
+    }
+    return {"combo": c, "casts": casts, "dropped": dropped, "round_type": round_type, "rounds_per_side": rounds_per_side,
+            "rounds_by_type": rounds_by_type, "players": players, "entry": entry}
+
+
+def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
+    """Summarise one team/map/agent (a prepare() result). Returns (summary, raw cast points for the dots view)."""
+    c, casts, dropped, round_type = prep["combo"], prep["casts"], prep["dropped"], prep["round_type"]
+    rounds_per_side, rounds_by_type, players = prep["rounds_per_side"], prep["rounds_by_type"], prep["players"]
     main_player = players.most_common(1)[0][0] if players else next(iter(c.players.values()), c.agent)
     game_key = {m["game_id"]: f'{m["series_id"]}_{m["game_number"]}' for m in c.maps}
     games, zones, per_game = per_game_cells(c, casts, mp, round_type, game_key)
@@ -362,7 +399,6 @@ def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo,
                     by_round_type.setdefault(rt, {}).setdefault(ability, {})[side] = slim(summarise(
                         sel, rounds_by_type[rt][side], mp, ability, side, main_player))
 
-    team_dir, name = c.key.split("/")
     summary = {
         "team": {"id": c.team_id, "name": c.team_name},
         "map": {"name": mp.name},
@@ -392,95 +428,62 @@ def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo,
         "per_game": per_game,
         "note": "Positions are where the player was standing when they used the ability, not where it landed.",
     }
-    (PUBLIC_OUT / team_dir).mkdir(parents=True, exist_ok=True)
-    (PUBLIC_OUT / team_dir / f"{name}.json").write_text(json.dumps(summary, separators=(",", ":")))
-    (LOCAL_OUT / team_dir).mkdir(parents=True, exist_ok=True)
-    (LOCAL_OUT / team_dir / f"{name}.json").write_text(json.dumps(
-        {"format": "[x, y, in_buy_phase, round_type, game key] in 0-1 minimap coords", "points": local_points}, separators=(",", ":")))
-    return {
-        "map": c.map_name, "agent": c.agent, "file": f"{name}.json",
-        "maps": len(c.maps), "rounds": dict(rounds_per_side), "casts": len(casts),
-        # maps per patch ("12.07": 3), so the patch filter can hide map + agent combos not played on it
-        "patches": dict(sorted(Counter(m.get("patch") or "?" for m in c.maps).items())),
-        "players": [p for p, _ in players.most_common()],
-        "abilities": {a: {s: v["casts"] for s, v in sides.items()} for a, sides in abilities.items()},
-    }, summary
+    points = {"format": "[x, y, in_buy_phase, round_type, game key] in 0-1 minimap coords", "points": local_points}
+    return summary, points
 
 
-def write_team_index(team_id: str, team_name: str, entries: list[dict]) -> None:
-    """public-data/utility/{team}/index.json: merges with what's already there (single-combo runs)."""
-    path = PUBLIC_OUT / team_id / "index.json"
-    old = json.loads(path.read_text())["entries"] if path.exists() else []
-    merged = {(e["map"], e["agent"]): e for e in old}
-    merged.update({(e["map"], e["agent"]): e for e in entries})
-    rows = sorted(merged.values(), key=lambda e: (e["map"], -e["maps"], e["agent"]))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"team": {"id": team_id, "name": team_name}, "entries": rows}, indent=1))
+# ---------------------------------------------------------------- one team
+
+def series_order(maps: list[dict], agents: list[str] = BATCH_AGENTS) -> dict[str, int]:
+    """The fixed order casts are read in: series id -> rank, in the order a run over every team / map / agent
+    meets them (combos in find_combos order, each combo's (game, player) pairs in map date order). `maps` =
+    db.map_summaries() sorted by date. This is the order the old all-teams batch build used, so the numbers
+    are the same as before; a newly uploaded match simply joins the order where it falls."""
+    order: dict[str, int] = {}
+    for c in find_combos(maps, None, None, agents):
+        if not load_map_cached(c.map_name):
+            continue
+        game_series = {m["game_id"]: m["series_id"] for m in c.maps}
+        for gid, _pid in c.players:
+            order.setdefault(game_series[gid], len(order))
+    return order
 
 
-# ---------------------------------------------------------------- main
+_MAPS: dict[str, MapInfo | None] = {}
 
-def build(teams: set[str] | None, map_filter: str | None, agents: list[str], verbose: bool = False) -> None:
-    t0 = time.time()
-    con = db.connect()
-    maps = sorted(db.map_summaries(con), key=lambda m: m["date"])
-    combos = [c for c in find_combos(maps, teams, map_filter, agents) if load_map(c.map_name)]
+
+def load_map_cached(name: str) -> MapInfo | None:
+    if name not in _MAPS:
+        _MAPS[name] = load_map(name)
+    return _MAPS[name]
+
+
+def team_utility(con, maps: list[dict], order: dict[str, int], team_id: str,
+                 agents: list[str] = BATCH_AGENTS) -> dict:
+    """Every map + agent combo of one team: {"index": {team, entries}, "prepared": {file: prepare() result}}.
+    Turn a prepared combo into its summary + points with combo_summary(prep, load_map_cached(map)).
+    maps = db.map_summaries() sorted by date; order = series_order(maps)."""
+    combos = [c for c in find_combos(maps, {team_id}, None, agents) if load_map_cached(c.map_name)]
     if not combos:
-        print("nothing to build (no valid maps with ability data for that team / map / agent)")
-        return
-    print(f"{len(combos)} team/map/agent combinations from {len({c.team_id for c in combos})} team(s)")
-
-    # which casts each series must deliver: "game|player" -> combo keys
-    per_series: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+        return {"index": {"team": {"id": team_id, "name": ""}, "entries": []}, "prepared": {}}
+    wanted: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for c in combos:
         game_series = {m["game_id"]: m["series_id"] for m in c.maps}
         for (gid, pid) in c.players:
-            per_series[game_series[gid]][f"{gid}|{pid}"].append(c.key)
-
-    casts, dropped = collect_casts(con, per_series)
-    # each team's round type per counted round (team_rounds.round_type; None = no buy snapshot)
+            wanted[game_series[gid]][f"{gid}|{pid}"].append(c.key)
+    per_series = {sid: wanted[sid] for sid in sorted(wanted, key=lambda s: order.get(s, len(order)))}
+    casts, dropped = collect_casts(con, per_series, only_these=True)
+    games = sorted({m["game_id"] for c in combos for m in c.maps})
+    # this team's round type per counted round (team_rounds.round_type; None = no buy snapshot)
     round_types = {(g, n, t): rt for g, n, t, rt in con.execute(
         "SELECT game_id, round_number, team_id, round_type FROM team_rounds JOIN rounds USING (game_id, round_number) "
-        "WHERE counted").fetchall()}
-    con.close()
-    print(f"read the casts of {len(per_series)} matches from the database ({time.time() - t0:.0f} s)")
+        "WHERE counted AND team_id = $1 AND game_id IN (SELECT unnest($2))", [team_id, games]).fetchall()}
 
-    map_cache: dict[str, MapInfo] = {}
-    by_team: dict[str, list] = defaultdict(list)
-    names: dict[str, str] = {}
+    entries, prepared, name = [], {}, ""
     for c in sorted(combos, key=lambda c: c.key):
-        mp = map_cache.setdefault(c.map_name, load_map(c.map_name))  # type: ignore[arg-type]
-        entry, summary = write_combo(c, casts[c.key], dropped[c.key], mp, round_types)
-        by_team[c.team_id].append(entry)
-        names[c.team_id] = c.team_name
-        if verbose:
-            print(f"{c.team_name} on {mp.name} with {c.agent}: {entry['maps']} maps, {entry['casts']} casts")
-            for ability, sides in summary["abilities"].items():
-                for side, s in sides.items():
-                    top = ", ".join(f"{sp['label']} {sp['pct']:.0f}%" for sp in s["spots"][:3])
-                    print(f"  {ability:12s} {side:8s} {s['casts']:3d} casts / {s['rounds']} rounds = "
-                          f"{s['per_round']}/round, buy phase {s['buy_phase_pct']}%, setup {s['setup_pct']}% | {top}")
-    for tid, entries in by_team.items():
-        write_team_index(tid, names[tid], entries)
-    print(f"wrote {len(combos)} files to {PUBLIC_OUT} (aggregates, git-ignored) "
-          f"and {LOCAL_OUT} (raw points, git-ignored) in {time.time() - t0:.0f} s")
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--team", default="3429", help="GRID team id (3429 = Cloud9 GC, 79 = Cloud9)")
-    ap.add_argument("--map", default="haven", help="map name, e.g. haven, lotus")
-    ap.add_argument("--agent", default="cypher", help="agent name, e.g. cypher, killjoy, vyse")
-    ap.add_argument("--batch", action="store_true", help="every map + sentinel/controller agent for --teams")
-    ap.add_argument("--teams", nargs="*", default=["79", "3429"], help="team ids for --batch")
-    ap.add_argument("--all", action="store_true", help="with --batch: every team in the data")
-    ap.add_argument("--agents", nargs="*", default=BATCH_AGENTS, help="agents for --batch")
-    args = ap.parse_args()
-    if args.batch:
-        build(None if args.all else set(args.teams), None, [a.lower() for a in args.agents])
-    else:
-        build({args.team}, args.map, [args.agent.lower()], verbose=True)
-
-
-if __name__ == "__main__":
-    main()
+        prep = prepare(c, casts[c.key], dropped[c.key], round_types)
+        entries.append(prep["entry"])
+        prepared[prep["entry"]["file"]] = prep
+        name = c.team_name
+    entries.sort(key=lambda e: (e["map"], -e["maps"], e["agent"]))
+    return {"index": {"team": {"id": team_id, "name": name}, "entries": entries}, "prepared": prepared}
