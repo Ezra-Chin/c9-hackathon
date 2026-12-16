@@ -220,16 +220,19 @@ export interface LocalOpKill {
 
 // ---------------------------------------------------------------- utility (pipeline/build_utility.py)
 
+/** How much a team spent in a round (pipeline/economy.py). */
+export type RoundType = 'pistol' | 'eco' | 'force' | 'full'
+
 export interface Spot {
   label: string // nearest callout, e.g. "C Site"
   toward: string // second-nearest callout, tells same-named spots apart
-  region: string
+  region?: string // not on the per-round-type summaries
   count: number
   pct: number
   rounds: number
   x: number // 0-1 across the minimap image
   y: number // 0-1 down the minimap image
-  metres_from_callout: number
+  metres_from_callout?: number
 }
 
 export interface SideSummary {
@@ -242,7 +245,7 @@ export interface SideSummary {
   regions: { region: string; count: number; pct: number }[]
   spots: Spot[]
   heatmap: { bins: number; cells: [number, number, number][] } // [col, row, count]
-  read: string
+  read?: string // only on the "all rounds" summaries
 }
 
 export interface UtilityFile {
@@ -257,12 +260,38 @@ export interface UtilityFile {
     first: string
     last: string
     rounds: Partial<Record<Side, number>>
+    /** rounds per round type of this team (types add up to `rounds`) */
+    rounds_by_type?: Partial<Record<RoundType, Partial<Record<Side, number>>>>
+    casts_by_type?: Partial<Record<RoundType, number>>
     casts_used: number
   }
-  settings: { setup_window_s: number; cluster_radius_m: number }
+  settings: {
+    setup_window_s: number
+    cluster_radius_m: number
+    round_types?: { pistol_rounds: number[]; eco_max: number; full_min: number }
+  }
   abilities: Record<string, Partial<Record<Side, SideSummary>>>
+  /** the same summaries split by the team's round type (slimmer: top 5 spots, no `read`) */
+  by_round_type?: Partial<Record<RoundType, Record<string, Partial<Record<Side, SideSummary>>>>>
+  /** match scope: the games in this sample (newest first) + summable per-game cells (utilityScope.ts) */
+  games?: UtilityGame[]
+  zones?: [string, string][] // [callout name, region]
+  per_game?: Record<string, Record<string, Partial<Record<Side, Partial<Record<RoundType, GameCell>>>>>>
   note: string
 }
+
+export interface UtilityGame {
+  key: string // `${seriesId}_${gameNumber}`
+  date: string
+  event: string
+  opponent: string
+  score: [number, number] // [this team, opponent]
+  won: boolean
+  rounds: Partial<Record<RoundType, Partial<Record<Side, number>>>>
+}
+
+/** [casts, buy-phase casts, setup casts, rounds with a cast, heatmap [col,row,n][], zones [zoneIdx, casts, rounds][]] */
+export type GameCell = [number, number, number, number, [number, number, number][], [number, number, number][]]
 
 /** One row of public-data/utility/{team}/index.json: a map + agent we have utility data for. */
 export interface UtilityEntry {
@@ -276,9 +305,9 @@ export interface UtilityEntry {
   abilities: Record<string, Partial<Record<Side, number>>>
 }
 
-/** Raw cast points ([x, y, inBuyPhase]); only exists on a machine that ran the pipeline. */
+/** Raw cast points ([x, y, inBuyPhase, roundType, gameKey]); only exists on a machine that ran the pipeline. */
 export interface LocalPoints {
-  points: Record<string, Partial<Record<Side, [number, number, number][]>>>
+  points: Record<string, Partial<Record<Side, [number, number, number, RoundType?, string?][]>>>
 }
 
 // ---------------------------------------------------------------- reference data (valorant-api.com)

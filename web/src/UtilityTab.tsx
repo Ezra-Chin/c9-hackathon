@@ -14,9 +14,14 @@ import {
   loadUtilityIndex,
   type LocalPoints,
   type Side,
+  type SideSummary,
   type UtilityEntry,
   type UtilityFile,
 } from './data'
+import { CalloutLabels } from './callouts'
+import { ROUND_TYPE_LABEL, roundTypeNote, type RoundTypeFilter } from './economy'
+import { RoundTypeSeg } from './RoundTypeSeg'
+import { scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
 import { Heatmap } from './Heatmap'
 import { AgentIcon, SampleWarn, Stat } from './ui'
 
@@ -118,7 +123,15 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const [view, setView] = useState<'dots' | 'heatmap'>('dots')
   const [side, setSide] = useState<Side>('defender')
   const [ability, setAbility] = useState('')
+  const [roundType, setRoundType] = useState<RoundTypeFilter>('all')
   const [hoverSpot, setHoverSpot] = useState<number | null>(null)
+  // match scope: all games (default) | the last game on this map | a custom pick; kept in the URL
+  const [{ scope, picked }, setScopeState] = useState(scopeFromUrl)
+  const setScope = (next: Scope, nextPicked = picked) => setScopeState({ scope: next, picked: nextPicked })
+
+  useEffect(() => {
+    if (data) scopeToUrl(data.map.name.toLowerCase(), data.agent, scope, picked)
+  }, [data, scope, picked])
 
   useEffect(() => {
     loadUtility(teamId, file).then(setData)
@@ -141,8 +154,31 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   if (data === null) return <p className="lede">Couldn't load this utility file.</p>
 
   const mapRef = MAPS[data.map.name.toLowerCase()]
-  const s = current ? data.abilities[current]?.[side] : undefined
-  const points = local?.points[current]?.[side] ?? []
+  const games = data.games ?? []
+  // null = all matches (exact pipeline summaries); otherwise the selected games' per-game cells, summed here
+  const keys = scopeKeys(data, scope, picked)
+  // round-type filter: "all" = the original summaries, otherwise the per-round-type split
+  const source = (rt: RoundTypeFilter) => (rt === 'all' ? data.abilities : (data.by_round_type?.[rt] ?? {}))
+  const summaryOf = (rt: RoundTypeFilter) =>
+    !current ? undefined : keys ? scopedSummary(data, keys, current, side, rt, mapRef) : source(rt)[current]?.[side]
+  const s = summaryOf(roundType)
+  const allPoints = local?.points[current]?.[side] ?? []
+  const points = allPoints.filter((p) => (roundType === 'all' || p[3] === roundType) && (!keys || keys.has(p[4] ?? '')))
+  const roundsOf = (rt: RoundTypeFilter) =>
+    keys ? scopedRounds(games, keys, side, rt) : rt === 'all' ? (data.sample.rounds[side] ?? 0) : (data.sample.rounds_by_type?.[rt]?.[side] ?? 0)
+  const castsOf = (rt: RoundTypeFilter) => summaryOf(rt)?.casts ?? 0
+  const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
+  const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)}`
+  const scopeLabel =
+    scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${games.length} matches` : 'All matches'
+  const togglePick = (k: string) => {
+    const next = new Set(scope === 'custom' ? picked : scopeGames.map((g) => g.key))
+    if (next.has(k)) next.delete(k)
+    else next.add(k)
+    setScope('custom', next)
+  }
+  const rtWord = roundType === 'all' ? '' : ` ${ROUND_TYPE_LABEL[roundType].toLowerCase()}`
+  const rtNote = roundTypeNote(data.settings.round_types?.eco_max, data.settings.round_types?.full_min)
   // agent first, player second: "Cypher (sarie)"
   const playerName = data.players[0]?.name
   const agentLabel = agentName(data.agent)
@@ -167,7 +203,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   }
   const aName = abilityName(data.agent, current ?? '')
   const sideWord = side === 'defender' ? 'defense' : 'attack'
-  const sideRounds = data.sample.rounds[side] ?? 0
+  const sideRounds = roundsOf(roundType)
   const topRegion = s?.regions[0]
   const headline = !s || !topRegion
     ? ''
@@ -189,6 +225,34 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           ))}
         </div>
       </div>
+      <div className="span-all util-row">
+      <div>
+        <div className="filter-label">MATCHES</div>
+        {games.length ? (
+          <div className="seg">
+            <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>
+              All matches<span className="seg-n">{games.length}</span>
+            </button>
+            <button className={scope === 'last' ? 'on' : ''} onClick={() => setScope('last')} title={games[0] && gameLine(games[0])}>
+              Last match on this map
+            </button>
+            <button className={scope === 'custom' ? 'on' : ''} onClick={() => setScope('custom', picked.size ? picked : new Set(games.map((g) => g.key)))}>
+              Custom{scope === 'custom' && <span className="seg-n">{scopeGames.length}</span>}
+            </button>
+          </div>
+        ) : (
+          <div className="dim small">rebuild with pipeline/build_utility.py</div>
+        )}
+      </div>
+      <div>
+        <div className="filter-label">ROUND TYPE</div>
+        {data.by_round_type ? (
+          <RoundTypeSeg value={roundType} onChange={setRoundType} count={castsOf} />
+        ) : (
+          <div className="dim small">rebuild with pipeline/build_utility.py</div>
+        )}
+      </div>
+      </div>
       <div>
         <div className="filter-label">VIEW</div>
         <div className="seg">
@@ -200,6 +264,26 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           </button>
         </div>
       </div>
+      {scope === 'custom' && (
+        <div className="span-all">
+          <div className="filter-label">
+            GAMES ON {data.map.name.toUpperCase()} WITH {agentLabel.toUpperCase()}
+            <button className="mv-mini" onClick={() => setScope('custom', new Set(games.map((g) => g.key)))}>select all</button>
+            <button className="mv-mini" onClick={() => setScope('custom', new Set())}>none</button>
+          </div>
+          <div className="scope-games">
+            {games.map((g) => (
+              <label key={g.key} className={keys?.has(g.key) ? 'on' : ''}>
+                <input type="checkbox" checked={!!keys?.has(g.key)} onChange={() => togglePick(g.key)} />
+                <span className="sg-date">{shortDate(g.date)}</span>
+                <span className="sg-opp">vs {g.opponent}</span>
+                <span className="sg-score">{g.score[0]}–{g.score[1]}</span>
+                <b className={g.won ? 'sg-w' : 'sg-l'}>{g.won ? 'W' : 'L'}</b>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="span-all">
         <div className="filter-label">ABILITY</div>
         <div className="seg">
@@ -213,23 +297,33 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       </section>
 
       <div className="util-body">
+        <div className="rt-sample">
+          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{castsOf(roundType)}</b> {aName} casts over{' '}
+          <b>{sideRounds}</b> {sideWord} rounds
+          {roundType !== 'all' && <span className="dim"> (of {castsOf('all')} casts over {roundsOf('all')} rounds, all round types)</span>}
+        </div>
+        {keys && keys.size === 0 && <div className="low-sample mild">No games selected. Tick at least one game above.</div>}
         {(sideRounds < LOW_SAMPLE_ROUNDS || (s && s.casts < LOW_SAMPLE_ROUNDS)) && (
           <div className="low-sample">
-            Low sample: only {sideRounds} {sideWord} rounds{s ? ` and ${s.casts} casts` : ''} on this map. Treat it as
+            Low sample: only {sideRounds}{rtWord} {sideWord} rounds{s ? ` and ${s.casts} casts` : ''} on this map. Treat it as
             a hint, not a habit.
           </div>
         )}
-        {data.sample.maps < 3 && sideRounds >= LOW_SAMPLE_ROUNDS && (
+        {scopeGames.length > 0 && scopeGames.length < 3 && sideRounds >= LOW_SAMPLE_ROUNDS && (
           <div className="low-sample mild">
-            Based on {data.sample.maps} {data.sample.maps === 1 ? 'map' : 'maps'} only.
+            Based on {scopeGames.length} {scopeGames.length === 1 ? 'map' : 'maps'} only.
           </div>
         )}
 
         {s ? (
           <>
             <section className="stats">
-              <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
-              <Stat k={`Rounds on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
+              {keys ? (
+                <Stat k="Maps" v={scopeGames.length} sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map`} />
+              ) : (
+                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
+              )}
+              <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
               <Stat k={`${aName} casts`} v={s.casts} sub="casts with a position" />
               <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`casts per ${sideWord} round`} />
               <Stat k="Setup" v={`${Math.round(s.setup_pct)}%`} sub={`${Math.round(s.buy_phase_pct)}% in buy phase`} />
@@ -243,16 +337,13 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   </h2>
                   <span>
                     {view === 'dots' ? `${points.length} casts shown` : `${s.casts} casts, binned`}
+                    {roundType !== 'all' && ` · ${ROUND_TYPE_LABEL[roundType]} rounds`}
                   </span>
                 </div>
                 <div className="minimap">
                   {mapRef && <img className="base" src={mapRef.minimap} alt={`${data.map.name} minimap`} />}
                   {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
-                  {mapRef?.callouts.map((c) => (
-                    <div key={c.name} className="callout" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}>
-                      {c.name.toUpperCase()}
-                    </div>
-                  ))}
+                  {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
                   {view === 'dots' &&
                     points.map(([x, y, buy], i) => (
                       <div
@@ -288,7 +379,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="card read">
                   <div className="eyebrow">The read</div>
                   <h3>{headline}</h3>
-                  <p>{read(s.read)}</p>
+                  <p>{read(s.read ?? writeRead(s, playerName ?? agentLabel, sideWord, aName))}</p>
                   <div className="mini">
                     <div>
                       <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
@@ -304,7 +395,9 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="card spots">
                   <h3>Top spots</h3>
                   <div className="sub">
-                    Casts grouped within ~{data.settings.cluster_radius_m} m, named after the nearest callout
+                    {keys
+                      ? 'Casts grouped by nearest callout (ring = the callout, for a game selection)'
+                      : `Casts grouped within ~${data.settings.cluster_radius_m} m, named after the nearest callout`}
                   </div>
                   {s.spots.map((sp, i) => (
                     <div
@@ -316,7 +409,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                       <div className="rank">{String(i + 1).padStart(2, '0')}</div>
                       <div>
                         <div className="name">{sp.label}</div>
-                        <div className="toward">toward {sp.toward} · {sp.rounds} rounds</div>
+                        <div className="toward">{sp.toward ? `toward ${sp.toward} · ` : ''}{sp.rounds} {sp.rounds === 1 ? 'round' : 'rounds'}</div>
                         <div className="bar"><span style={{ width: `${(sp.pct / s.spots[0].pct) * 100}%` }} /></div>
                       </div>
                       <div className="pct">
@@ -330,9 +423,9 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           </>
         ) : (
           <div className="card empty">
-            <h3>No {aName} casts on {sideWord}</h3>
+            <h3>No {aName} casts on {sideWord}{roundType !== 'all' && ` in ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds`}</h3>
             <p>
-              {who} didn't use {aName} on {sideWord} in these {data.sample.maps} maps ({sideRounds} rounds).
+              {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {data.sample.maps} maps ({sideRounds}{rtWord} rounds).
               {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
             </p>
           </div>
@@ -344,10 +437,20 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           usually a few metres apart, for thrown or long-range utility they can be far apart). "Setup" = used in the
           buy phase or the first {data.settings.setup_window_s} s of the round. Sample: {data.sample.maps} maps,{' '}
           {data.sample.rounds.defender ?? 0} defense and {data.sample.rounds.attacker ?? 0} attack rounds (
-          {data.sample.events.join(', ')}). Data: GRID; minimap and callouts: valorant-api.com.
+          {data.sample.events.join(', ')}). {keys && `Match scope "${scopeLabel}": numbers are added up from per-game counts; top spots are grouped by nearest callout. `}{rtNote} Data: GRID; minimap and callouts: valorant-api.com.
         </p>
       </div>
     </>
+  )
+}
+
+/** Same sentence the pipeline writes for "all rounds" (the per-round-type summaries leave it out to stay small). */
+function writeRead(s: SideSummary, player: string, sideWord: string, ability: string) {
+  const top = s.regions[0]
+  return (
+    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability.toLowerCase()} a round, ${Math.round(s.setup_pct)}% before the round really starts. ` +
+    (top ? `${Math.round(top.pct)}% are used from the ${top.region} side of the map` : '') +
+    (s.spots[0] ? `, most often near ${s.spots[0].label} (${Math.round(s.spots[0].pct)}%).` : '.')
   )
 }
 

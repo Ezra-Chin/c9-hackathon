@@ -6,7 +6,8 @@ import { agentColor, THEM, US } from './agents'
 import { MatchMap } from './MatchMap'
 import { itemTime, type Layer, type Selection } from './selection'
 import { Details, FirstContactList, RoundStory } from './RoundStory'
-import { clock, type GameFile } from './types'
+import { ROUND_TYPE_TAG } from '../economy'
+import { clock, type GameFile, type Round } from './types'
 import './match.css'
 
 const LAYERS: { id: Layer; label: string; hint: string }[] = [
@@ -86,16 +87,20 @@ export function GameView({
                 key={x.n}
                 className={`mv-rbtn ${x.winner ? (won ? 'win' : 'loss') : 'unknown'} ${round === x.n ? 'on' : ''} ${x.n === 13 || (x.n > 24 && x.n % 2 === 1) ? 'half' : ''}`}
                 onClick={() => onRound(x.n)}
-                title={`Round ${x.n}: ${side === 'attacker' ? 'attack' : 'defense'}, ${x.winner ? (won ? 'won' : 'lost') : 'no result'}`}
+                title={`Round ${x.n}: ${side === 'attacker' ? 'attack' : 'defense'}, ${x.winner ? (won ? 'won' : 'lost') : 'no result'}${economyText(game, x)}`}
               >
                 <b>{x.n}</b>
                 <span>{side === 'attacker' ? 'ATK' : side === 'defender' ? 'DEF' : '–'}</span>
+                {x.economy?.[us]?.type && (
+                  <em className={`mv-rt rt-${x.economy[us].type}`}>{ROUND_TYPE_TAG[x.economy[us].type]}</em>
+                )}
               </button>
             )
           })}
         </div>
         <div className="mv-strip-key">
           <i className="win" /> won <i className="loss" /> lost
+          {game.rounds.some((x) => x.economy) && <span className="dim"> · tag = their buy (eco / force / full)</span>}
         </div>
       </div>
       <div className="mv-from">
@@ -114,7 +119,10 @@ export function GameView({
         {/* ---------------- map column */}
         <div className="card mv-map-card">
           <div className="mv-map-head">
-            <h2>{r ? `Round ${r.n} · ${r.sides[us] === 'attacker' ? 'attacking' : 'defending'}` : `All ${game.rounds.length} rounds`}</h2>
+            <h2>
+              {r ? `Round ${r.n} · ${r.sides[us] === 'attacker' ? 'attacking' : 'defending'}` : `All ${game.rounds.length} rounds`}
+              {r?.economy && <BuyTags game={game} round={r} us={us} />}
+            </h2>
             <div className="mv-layers">
               {LAYERS.map((l) => (
                 <label key={l.id} title={l.hint} className={layers[l.id] ? 'on' : ''}>
@@ -189,6 +197,34 @@ export function GameView({
       </p>
     </div>
   )
+}
+
+/** "Cloud9 FULL vs NRG ECO" for the selected round. */
+function BuyTags({ game, round, us }: { game: GameFile; round: Round; us: string }) {
+  const teams = [...game.teams].sort((a) => (a.id === us ? -1 : 1))
+  return (
+    <span className="mv-buys">
+      {teams.map((t, i) => {
+        const e = round.economy?.[t.id]
+        if (!e?.type) return null
+        return (
+          <span key={t.id} title={e.avg != null ? `average loadout ${e.avg.toLocaleString('en-US')} per player at the end of the buy phase` : undefined}>
+            {i > 0 && <span className="dim"> vs </span>}
+            <span className="mv-buy-team">{t.name}</span> <em className={`mv-rt rt-${e.type}`}>{ROUND_TYPE_TAG[e.type]}{e.bonus ? ' · BONUS' : ''}</em>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function economyText(game: GameFile, r: Round): string {
+  if (!r.economy) return ''
+  const parts = game.teams.map((t) => {
+    const e = r.economy?.[t.id]
+    return e?.type ? `${t.name} ${ROUND_TYPE_TAG[e.type]}${e.bonus ? ' (bonus)' : ''}${e.avg != null ? ` ~${e.avg.toLocaleString('en-US')}/player` : ''}` : null
+  })
+  return parts.some(Boolean) ? ` · ${parts.filter(Boolean).join(' vs ')}` : ''
 }
 
 function AgentToggles({ game, us, hidden, setHidden }: { game: GameFile; us: string; hidden: Set<string>; setHidden: (s: Set<string>) => void }) {

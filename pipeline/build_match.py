@@ -3,7 +3,8 @@
 For every map (GRID "game") of a match (GRID "series") this writes one JSON file
 with, per round: every ability cast (where the caster stood + aim), every kill,
 the first contact (first kill + who was involved just before it), spike
-plant/defuse/explosion and the round result.
+spike plant/defuse/explosion, the round result, and each team's round type (pistol / eco /
+force / full buy, from the end-of-buy money snapshot; see pipeline/economy.py).
 
 Examples:
     # every Cloud9 (79) and Cloud9 GC (3429) match (the default)
@@ -34,6 +35,8 @@ from datetime import datetime
 from pathlib import Path
 
 import zstandard
+
+from economy import classify_rounds, team_buys
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_GRID = REPO.parent / "grid-data"                       # sibling folder, never committed
@@ -215,7 +218,7 @@ def scan_feed(grid: Path, series_id: str, game_ids: set[str]):
                 current[gid] = n
                 rounds[gid][n] = {"n": n, "start": t, "buy_end": None, "end": None, "won_at": None,
                                   "sides": {tm["id"]: tm.get("side") for tm in st.get("teams", [])},
-                                  "winner": None, "win_type": None,
+                                  "winner": None, "win_type": None, "buys": None,
                                   "casts": [], "damage": [], "kills": [], "spike": []}
                 continue
             if gid not in current:
@@ -226,6 +229,8 @@ def scan_feed(grid: Path, series_id: str, game_ids: set[str]):
 
             if kind == "round-ended-freezetime":
                 rnd["buy_end"] = t
+                if ev.get("includesFullState"):
+                    rnd["buys"] = team_buys(games[-1]) or None
             elif kind == "team-won-round":
                 rnd["winner"] = a["id"]
                 rnd["won_at"] = t
@@ -281,6 +286,8 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
 
     used_extra: set[int] = set()
     out_rounds = []
+    economy = classify_rounds({n: R["buys"] for n, R in rounds.items() if R.get("buys")},
+                              {n: R["winner"] for n, R in rounds.items()})
     for n in sorted(rounds):
         R = rounds[n]
         t0 = R["buy_end"] or R["start"]                      # 0:00 = barriers drop
@@ -388,6 +395,8 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
             "casts": casts, "kills": kills, "spike": spike,
             "firstDamage": first_damage, "firstContact": first_contact,
             "damageEvents": len(R["damage"]),
+            # {team id: {"type": pistol|eco|force|full|None, "avg": avg loadout per player, "bonus": bool}}
+            "economy": economy.get(n, {}),
         })
 
     teams = [{"id": game["team1_id"], "name": game["team1_name"], "score": int(game["team1_score"] or 0)},

@@ -19,9 +19,12 @@ What it does, step by step:
      player was STANDING when they cast it. (Nobody records where the utility itself lands.)
   4. Group nearby casts into "spots", name each spot after the nearest callout from
      valorant-api.com, and build a coarse heatmap grid.
+  5. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy, from
+     pipeline/economy.py), so the Utility tab can filter by how much the team spent that round.
 
 Data licence: the GRID data may not be redistributed. The files written to public-data/ (committed)
-only hold aggregates: counts, percentages, spot centres and a coarse heatmap grid. Individual cast
+only hold aggregates: counts, percentages, spot centres (snapped to a coarse 5% grid when a spot has
+fewer than 3 casts, so they never give away a single position) and a coarse heatmap grid. Individual cast
 positions (used by the "dots" view) go to web/local-data/, which is git-ignored and only served by
 `npm run dev` (never included in `npm run build`).
 
@@ -29,6 +32,10 @@ Output:
     public-data/utility/{teamId}/index.json            what's available for this team (maps x agents)
     public-data/utility/{teamId}/{map}_{agent}.json    the aggregates for one map + agent
     web/local-data/utility/{teamId}/{map}_{agent}.json raw cast points (git-ignored, dev only)
+
+Each public file has the "all rounds / all matches" summaries (`abilities`), the same per round type
+(`by_round_type`, slimmer), and per-game summable cells (`games`, `zones`, `per_game`) so the website can
+show any selection of games ("last match", a custom pick) by adding counts up.
 """
 from __future__ import annotations
 
@@ -44,6 +51,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import zstandard
+
+from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES, classify_map
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_GRID = REPO.parent / "grid-data"           # sibling folder, never committed
@@ -181,6 +190,10 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
         # second-closest callout tells spots with the same name apart ("C Site, toward C Window")
         toward = mp.callouts_by_distance(cx, cy)[1]["name"]
         u, v = mp.to_minimap(cx, cy)
+        # Licence safety (same rule as zones() in build_stats.py): a centre built from 1-2 casts is
+        # basically a raw position, so snap it to a coarse 5% grid; bigger spots keep 0.0001 precision.
+        if len(idx) < 3:
+            u, v = (round(round(w / 0.05) * 0.05, 4) for w in (u, v))
         spots.append({
             "label": callout["name"], "toward": toward, "region": callout["region"],
             "count": len(idx), "pct": pct(len(idx), n),
@@ -218,6 +231,68 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
         "heatmap": {"bins": HEATMAP_BINS, "cells": [[i, j, k] for (i, j), k in sorted(bins.items())]},
         "read": read,
     }
+
+
+def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, game_key: dict):
+    """Per-game aggregates the website can add up for any set of games (the Utility tab's match scope).
+
+    games    [{key, date, event, opponent, score: [us, them], won, rounds: {round type: {side: n}}}], newest first
+    zones    [[callout name, region], ...]  (spots for a game selection are grouped by nearest callout, and
+             drawn at the callout's own public position, so no cast position is published)
+    per_game {game key: {ability: {side: {round type: [casts, buy phase casts, setup casts, rounds with a cast,
+             [[heatmap col, row, count], ...], [[zone index, casts, rounds], ...]]}}}}
+    Every number in a cell is a count over distinct rounds of one game, so summing cells is exact.
+    """
+    games = []
+    for m in sorted(c.maps, key=lambda m: m["date"], reverse=True):
+        us = next(t for t in m["teams"] if t["id"] == c.team_id)
+        them = next((t for t in m["teams"] if t["id"] != c.team_id), {"name": "?", "score": 0})
+        rounds: dict[str, Counter] = defaultdict(Counter)
+        for n, _w, sides in m["round_log"]:
+            if c.team_id in sides:
+                rounds[round_type.get((m["game_id"], n), "unknown")][sides[c.team_id]] += 1
+        games.append({"key": game_key[m["game_id"]], "date": m["date"], "event": m["event"],
+                      "opponent": them["name"], "score": [us["score"], them["score"]],
+                      "won": m["winner"] == c.team_id, "rounds": {rt: dict(v) for rt, v in rounds.items()}})
+
+    zone_idx: dict[str, int] = {}
+    zones: list[list[str]] = []
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for x in casts:
+        groups[(game_key[x["game_id"]], x["ability"], x["side"], x["round_type"])].append(x)
+    per_game: dict = {}
+    for (gk, ability, side, rt), sel in sorted(groups.items()):
+        buy = sum(x["in_buy_phase"] for x in sel)
+        setup = sum(x["in_buy_phase"] or (x["secs_after_buy"] is not None and x["secs_after_buy"] <= SETUP_WINDOW_S)
+                    for x in sel)
+        bins: Counter = Counter()
+        zc: Counter = Counter()
+        zr: dict[int, set] = defaultdict(set)
+        for x in sel:
+            u, v = mp.to_minimap(x["x"], x["y"])
+            if 0 <= u < 1 and 0 <= v < 1:
+                bins[(int(u * HEATMAP_BINS), int(v * HEATMAP_BINS))] += 1
+            co = mp.nearest_callout(x["x"], x["y"])[0]
+            if co["name"] not in zone_idx:
+                zone_idx[co["name"]] = len(zones)
+                zones.append([co["name"], co["region"]])
+            zi = zone_idx[co["name"]]
+            zc[zi] += 1
+            zr[zi].add(x["round"])
+        per_game.setdefault(gk, {}).setdefault(ability, {}).setdefault(side, {})[rt] = [
+            len(sel), int(buy), int(setup), len({x["round"] for x in sel}),
+            [[i, j, k] for (i, j), k in sorted(bins.items())],
+            [[zi, k, len(zr[zi])] for zi, k in zc.most_common()],
+        ]
+    return games, zones, per_game
+
+
+def slim(s: dict) -> dict:
+    """Smaller copy of a summary for the per-round-type split (it multiplies the file count by up to 4):
+    top 5 spots without the fields the UI doesn't use, and no "read" sentence (the UI writes its own)."""
+    keep = ("label", "toward", "count", "pct", "rounds", "x", "y")
+    return {**{k: v for k, v in s.items() if k != "read"},
+            "spots": [{k: sp[k] for k in keep} for sp in s["spots"][:5]]}
 
 
 # ---------------------------------------------------------------- finding the casts
@@ -306,16 +381,33 @@ def collect_series(args: tuple[str, str, dict]) -> dict[str, list]:
 
 def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo) -> tuple[dict, dict]:
     """Summarise one team/map/agent and write its public + local files. Returns (index entry, summary)."""
+    # round type of THIS team in every round of these maps (pistol / eco / force / full, see economy.py)
+    round_type: dict[tuple[str, int], str] = {}
+    for m in c.maps:
+        for n, teams in classify_map(m).items():
+            round_type[(m["game_id"], n)] = (teams.get(c.team_id) or {}).get("type") or "unknown"
+    # casts from a round ingest.py dropped (a remade round GRID never finished) don't count: that round
+    # isn't in the round totals either, and it has no round type
+    kept = [x for x in casts if (x["game_id"], x["round"]) in round_type]
+    if len(kept) < len(casts):
+        dropped = Counter(dropped)
+        dropped["round_dropped"] += len(casts) - len(kept)
+    casts = kept
     for cast in casts:
         cast["player"] = c.players.get((cast["game_id"], cast["player_id"]), "?")
+        cast["round_type"] = round_type[(cast["game_id"], cast["round"])]
     rounds_per_side: Counter = Counter()
+    rounds_by_type: dict[str, Counter] = defaultdict(Counter)
     for m in c.maps:
-        for _n, _winner, sides in m["round_log"]:
+        for n, _winner, sides in m["round_log"]:
             if c.team_id in sides:
                 rounds_per_side[sides[c.team_id]] += 1
+                rounds_by_type[round_type.get((m["game_id"], n), "unknown")][sides[c.team_id]] += 1
 
     players = Counter(cast["player"] for cast in casts)
     main_player = players.most_common(1)[0][0] if players else next(iter(c.players.values()), c.agent)
+    game_key = {m["game_id"]: f'{m["series_id"]}_{m["game_number"]}' for m in c.maps}
+    games, zones, per_game = per_game_cells(c, casts, mp, round_type, game_key)
 
     abilities: dict[str, dict] = {}
     local_points: dict[str, dict] = {}
@@ -327,8 +419,19 @@ def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo) -> t
                 continue
             abilities[ability][side] = summarise(sel, rounds_per_side[side], mp, ability, side, main_player)
             local_points[ability][side] = [
-                [*(round(v, 4) for v in mp.to_minimap(x["x"], x["y"])), int(x["in_buy_phase"])] for x in sel
+                [*(round(v, 4) for v in mp.to_minimap(x["x"], x["y"])), int(x["in_buy_phase"]), x["round_type"],
+                 game_key[x["game_id"]]]
+                for x in sel
             ]
+    # the same summaries split by the team's round type (only types with at least one cast)
+    by_round_type: dict[str, dict] = {}
+    for rt in ROUND_TYPES:
+        for ability in abilities:
+            for side in ("defender", "attacker"):
+                sel = [x for x in casts if x["ability"] == ability and x["side"] == side and x["round_type"] == rt]
+                if sel:
+                    by_round_type.setdefault(rt, {}).setdefault(ability, {})[side] = slim(summarise(
+                        sel, rounds_by_type[rt][side], mp, ability, side, main_player))
 
     team_dir, name = c.key.split("/")
     summary = {
@@ -342,18 +445,29 @@ def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo) -> t
             "events": sorted({m["event"] for m in c.maps}),
             "first": c.maps[0]["date"], "last": c.maps[-1]["date"],
             "rounds": dict(rounds_per_side),
+            # {round type: {side: rounds}}; types add up to "rounds" ("unknown" = no buy snapshot)
+            "rounds_by_type": {rt: dict(v) for rt, v in rounds_by_type.items()},
+            "casts_by_type": dict(Counter(x["round_type"] for x in casts)),
             "casts_used": len(casts),
             "casts_skipped": dict(dropped),
         },
-        "settings": {"setup_window_s": SETUP_WINDOW_S, "cluster_radius_m": CLUSTER_RADIUS_CM / 100},
+        "settings": {"setup_window_s": SETUP_WINDOW_S, "cluster_radius_m": CLUSTER_RADIUS_CM / 100,
+                     "round_types": {"pistol_rounds": list(PISTOL_ROUNDS), "eco_max": ECO_MAX, "full_min": FULL_MIN,
+                                     "labels": ROUND_TYPE_LABELS}},
         "abilities": abilities,
+        "by_round_type": by_round_type,
+        # match scope (the "which games" filter): every game in this sample, newest first, and summable
+        # per-game cells; see per_game_cells()
+        "games": games,
+        "zones": zones,
+        "per_game": per_game,
         "note": "Positions are where the player was standing when they used the ability, not where it landed.",
     }
     (PUBLIC_OUT / team_dir).mkdir(parents=True, exist_ok=True)
     (PUBLIC_OUT / team_dir / f"{name}.json").write_text(json.dumps(summary, separators=(",", ":")))
     (LOCAL_OUT / team_dir).mkdir(parents=True, exist_ok=True)
     (LOCAL_OUT / team_dir / f"{name}.json").write_text(json.dumps(
-        {"format": "[x, y, in_buy_phase] in 0-1 minimap coords", "points": local_points}, separators=(",", ":")))
+        {"format": "[x, y, in_buy_phase, round_type, game key] in 0-1 minimap coords", "points": local_points}, separators=(",", ":")))
     return {
         "map": c.map_name, "agent": c.agent, "file": f"{name}.json",
         "maps": len(c.maps), "rounds": dict(rounds_per_side), "casts": len(casts),

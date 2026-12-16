@@ -79,6 +79,14 @@ export interface Round {
   firstDamage: FirstDamage | null
   firstContact: FirstContact | null
   damageEvents: number
+  /** per team: round type from the end-of-buy snapshot (pipeline/economy.py); missing in old files */
+  economy?: Record<string, RoundEconomy>
+}
+
+export interface RoundEconomy {
+  type: 'pistol' | 'eco' | 'force' | 'full' | null
+  avg: number | null // average loadout value per player at the end of the buy phase
+  bonus: boolean // round 2/14 after winning the pistol, on cheap guns
 }
 
 export interface Team {

@@ -1,6 +1,7 @@
 // Small shared UI pieces.
 
 import type { ReactNode } from 'react'
+import { CalloutLabels } from './callouts'
 import { AGENTS, MAPS, agentName } from './data'
 
 export function Stat({ k, v, sub, tone }: { k: string; v: string | number; sub?: ReactNode; tone?: 'accent' | 'warm' }) {
@@ -86,12 +87,7 @@ export function Minimap({ map, children, callouts = true }: { map: string; child
     <div className="minimap">
       {ref && <img className="base" src={ref.minimap} alt={`${ref.name} minimap`} />}
       {children}
-      {callouts &&
-        ref?.callouts.map((c) => (
-          <div key={c.name} className="callout" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}>
-            {c.name.toUpperCase()}
-          </div>
-        ))}
+      {callouts && ref && <CalloutLabels callouts={ref.callouts} />}
     </div>
   )
 }

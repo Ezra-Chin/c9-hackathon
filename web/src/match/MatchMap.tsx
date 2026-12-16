@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { layoutCallouts } from '../calloutLayout'
 import { agentColor, THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
 import { clock, type Cast, type GameFile, type Round, type XY } from './types'
@@ -167,8 +168,8 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     <div className="mv-minimap">
       <img className="mv-base" src={game.map.image} alt={`${game.map.name} minimap`} />
       <svg viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">
-        {game.map.callouts.map((c) => (
-          <text key={c.name} x={c.xy[0] * S} y={c.xy[1] * S} className="mv-callout" textAnchor="middle">
+        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 11).map((c) => (
+          <text key={c.name} x={c.x * S} y={c.y * S} className="mv-callout" textAnchor="middle" dominantBaseline="central">
             {c.name}
           </text>
         ))}

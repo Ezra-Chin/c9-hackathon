@@ -3,6 +3,9 @@
 
 import { useMemo, useState } from 'react'
 import { AGENTS, MAPS } from '../data'
+import { CalloutLabels } from '../callouts'
+import { ROUND_TYPE_LABEL, roundTypeNote, type RoundTypeFilter } from '../economy'
+import { RoundTypeSeg } from '../RoundTypeSeg'
 import { Heatmap } from '../Heatmap'
 import { href } from '../state'
 import { SampleWarn } from '../ui'
@@ -17,12 +20,14 @@ const BINS = 40
 interface Row extends Cast {
   round: number
   side: 'attacker' | 'defender' | null
+  rt: RoundTypeFilter | null
 }
 
 export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string }) {
   const [team, setTeam] = useState(game.teams.some((t) => t.id === teamId) ? teamId : game.teams[0].id)
   const [side, setSide] = useState<SideF>('all')
   const [phase, setPhase] = useState<Phase>('all')
+  const [roundType, setRoundType] = useState<RoundTypeFilter>('all')
   const [players, setPlayers] = useState<Set<string>>(new Set()) // empty = everyone
   const [ability, setAbility] = useState('')
   const last = game.rounds[game.rounds.length - 1]?.n ?? 1
@@ -35,8 +40,13 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
     .filter(([, p]) => p.team === team)
     .sort((a, b) => a[1].agentName.localeCompare(b[1].agentName))
 
-  // every cast of this team in the round range + side + timing (before the agent / ability filter)
-  const base: Row[] = useMemo(() => {
+  const hasEconomy = game.rounds.some((r) => r.economy)
+  // the caster's team's round type (pistol / eco / force / full buy)
+  const rtOf = (r: (typeof game.rounds)[number]) => r.economy?.[team]?.type ?? null
+  const inRange = (r: (typeof game.rounds)[number]) => r.n >= from && r.n <= to && (side === 'all' || r.sides[team] === side)
+
+  // every cast of this team in the round range + side + timing (before the round type / agent / ability filter)
+  const pre: Row[] = useMemo(() => {
     const out: Row[] = []
     for (const r of game.rounds) {
       if (r.n < from || r.n > to) continue
@@ -46,16 +56,18 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         if (game.players[c.p]?.team !== team) continue
         if (phase === 'setup' && c.t > SETUP_S) continue
         if (phase === 'later' && c.t <= SETUP_S) continue
-        out.push({ ...c, round: r.n, side: s })
+        out.push({ ...c, round: r.n, side: s, rt: r.economy?.[team]?.type ?? null })
       }
     }
     return out
   }, [game, team, side, phase, from, to])
+  const base = useMemo(() => (roundType === 'all' ? pre : pre.filter((c) => c.rt === roundType)), [pre, roundType])
 
   const byPlayer = useMemo(() => base.filter((c) => players.size === 0 || players.has(c.p)), [base, players])
   const abilities = countBy(byPlayer, (c) => `${c.p}|${c.ab}`)
   const shown = useMemo(() => byPlayer.filter((c) => !ability || `${c.p}|${c.ab}` === ability), [byPlayer, ability])
-  const rounds = game.rounds.filter((r) => r.n >= from && r.n <= to && (side === 'all' || r.sides[team] === side)).length
+  const rounds = game.rounds.filter((r) => inRange(r) && (roundType === 'all' || rtOf(r) === roundType)).length
+  const roundsOfType = (rt: RoundTypeFilter) => game.rounds.filter((r) => inRange(r) && (rt === 'all' || rtOf(r) === rt)).length
 
   // top spots: same player + ability + nearest callout
   const spots = [...groupBy(shown, (c) => `${c.p}|${c.ab}|${c.at}`).entries()]
@@ -126,6 +138,14 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div>
+          <div className="filter-label">ROUND TYPE (rounds)</div>
+          {hasEconomy ? (
+            <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOfType} />
+          ) : (
+            <div className="dim small">rebuild with pipeline/build_match.py</div>
+          )}
+        </div>
+        <div>
           <div className="filter-label">ROUNDS</div>
           <div className="mu-range">
             <input type="number" min={1} max={to} value={from} onChange={(e) => setFrom(clamp(Number(e.target.value), 1, to))} />
@@ -191,17 +211,14 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
               {game.teams.find((t) => t.id === team)?.name} utility · {game.map.name}
             </h2>
             <span>
+              {roundType !== 'all' && `${ROUND_TYPE_LABEL[roundType]}: `}
               {shown.length} casts · {rounds} rounds{rounds < 5 && <SampleWarn>few rounds</SampleWarn>}
             </span>
           </div>
           <div className="minimap">
             {mapRef && <img className="base" src={mapRef.minimap} alt={`${game.map.name} minimap`} />}
             {view === 'heatmap' && <Heatmap bins={BINS} cells={heat} />}
-            {mapRef?.callouts.map((c) => (
-              <div key={c.name} className="callout" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}>
-                {c.name.toUpperCase()}
-              </div>
-            ))}
+            {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
             {view === 'dots' &&
               shown.map((c, i) => {
                 const key = `${c.p}|${c.ab}|${c.at}`
@@ -258,8 +275,8 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
       </section>
       <p className="footnote">
         <b>How to read this:</b> every dot is one ability cast in this game, placed where the player was <b>standing</b> when they used it (the
-        data doesn't record where the utility landed). "Setup" = buy phase or the first {SETUP_S} s after the barriers drop. Source: GRID match
-        data + ability supplement, shown locally only.
+        data doesn't record where the utility landed). "Setup" = buy phase or the first {SETUP_S} s after the barriers drop. {roundTypeNote()}{' '}
+        The round type is the casting team's. Source: GRID match data + ability supplement, shown locally only.
       </p>
     </div>
   )

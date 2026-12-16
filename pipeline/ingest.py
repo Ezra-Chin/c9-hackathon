@@ -51,12 +51,14 @@ from pathlib import Path
 
 import zstandard
 
+from economy import team_buys
+
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_GRID = REPO.parent / "grid-data"   # sibling folder, never committed
 OUT = REPO / "pipeline" / "out"             # git-ignored local cache
 
 # Bump this when the cache format changes so old cache files get rebuilt.
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 
 # Only envelopes containing one of these event types get JSON-parsed. Everything else
 # (damage, item pickups, clock ticks...) is skipped with a cheap substring check, which
@@ -124,6 +126,7 @@ class MapState:
         self.players: dict[str, dict[str, dict]] = {}        # team id -> player id -> {name, agent}
         self.rounds: dict[int, dict] = {}                    # round no -> {"sides": {team: side}, "winner", "win_type"}
         self.buy_snapshots: set[int] = set()                 # rounds with a full state at end of buy phase
+        self.economy: dict[int, dict] = {}                   # round no -> economy.team_buys() at end of buy
         self.kills = 0
         self.winner: str | None = None
         self.final_score: dict[str, int] = {}
@@ -284,6 +287,9 @@ def ingest_series(events_path: Path, supplement_path: Path | None = None) -> dic
                     m.buy_end = t
                     if ev.get("includesFullState"):
                         m.buy_snapshots.add(m.current_round)
+                        buys = team_buys(find_game(state, m.game_id) or {})
+                        if buys:
+                            m.economy[m.current_round] = buys
             elif kind == "team-won-round":
                 m = game_of(ev)
                 n = (ev["target"].get("state") or {}).get("sequenceNumber")
@@ -373,6 +379,9 @@ def summarise_map(m: MapState, series: dict) -> dict:
         "teams": teams,
         # round-by-round winner and sides (local cache only, used for utility per-round stats)
         "round_log": [[n, r["winner"], r["sides"]] for n, r in sorted(m.rounds.items())],
+        # end-of-buy money per round: {round: {team: [loadout sum, money sum, players, inventory-fallback players]}}
+        # (local cache only; pipeline/economy.py turns it into pistol / eco / force / full buy)
+        "economy": {str(n): m.economy[n] for n in sorted(m.rounds) if n in m.economy},
     }
 
 

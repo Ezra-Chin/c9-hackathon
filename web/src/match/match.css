@@ -29,6 +29,15 @@
 .mv-rbtn.win { background: #0b3550; border-color: #13618c; color: #bfeaff; }
 .mv-rbtn.loss { background: #2a1210; border-color: #5c241c; color: #ffc4b8; }
 .mv-rbtn.unknown { opacity: .5; }
+.mv-rt { font: 700 8.5px var(--mono); font-style: normal; letter-spacing: .05em; padding: 0 3px; border-radius: 3px; line-height: 13px; }
+.mv-rbtn .mv-rt { font-size: 7.5px; line-height: 11px; }
+.mv-rt.rt-pistol { background: #3b3f52; color: #d9def5; }
+.mv-rt.rt-eco { background: #4a1f1a; color: #ffb4a6; }
+.mv-rt.rt-force { background: #4a3a12; color: #ffd98a; }
+.mv-rt.rt-full { background: #103e2f; color: #8ff0c4; }
+.mv-buys { margin-left: 12px; font: 500 12px var(--mono); }
+.mv-buys .mv-rt { font-size: 10px; padding: 1px 5px; }
+.mv-buy-team { color: #9fb2c6; }
 .mv-rbtn.half { margin-left: 12px; }
 .mv-rbtn.on { outline: 2px solid #fff; outline-offset: 1px; }
 .mv-rbtn.win.on { background: var(--accent); color: var(--accent-ink); }
