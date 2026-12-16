@@ -18,7 +18,11 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
 - **Utility**: where the team's sentinel or controller stands when using each ability, across all games
   (Map / Agent / Side / Ability filters; `?map=haven&agent=cypher` in the URL preselects).
 - **Operator**: Op kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), Op buy rate per
-  side and map, and a kill-position heatmap per map.
+  side and map, and a kill map per map. Filters: player, side, map, plus **"First kills only"** (only Op kills that
+  opened the round; the sample is always shown, e.g. "16 first kills of 55 Op kills"). The map toggles between
+  **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the Op player shot from, a
+  thin line, where the victim was; hover for agent, victim, round, time, side, first kill; click opens the round).
+  Pinpoints run locally only; the public site shows the heatmap.
 - **Counter-Strat**: coming soon.
 
 Every view has its own URL, so back/forward, reload and sharing a link all work:
@@ -30,6 +34,7 @@ Every view has its own URL, so back/forward, reload and sharing a link all work:
     #/team/3429/players/174466                   one player
     #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
     #/team/3429/operator?map=lotus               Operator tab on one map
+    #/team/3429/operator?fb=1&view=heat&pos=victim   first kills only, heatmap of where the victims were
 
 ## Layout
 - `pipeline/` Python scripts that read the GRID data and write small summary JSON files
@@ -67,7 +72,8 @@ What gets committed vs. not:
   centres and a coarse 40x40 heatmap grid. `teams/` = overview + match history, `utility/` = utility setups,
   `stats/` = players, first contact and Operator.
 - `pipeline/out/` (git-ignored): the ingest cache, the per-map summaries and the validation report.
-- `web/local-data/` (git-ignored): per-event data: the individual cast positions for the "Dots" view and the
+- `web/local-data/` (git-ignored): per-event data: the individual cast positions for the "Dots" view, the Op kill
+  positions for the Operator "Pinpoint" view (`operator/{teamId}.json`, written by `build_stats.py`) and the
   round-by-round Match Viewer files. They are served only by `npm run dev` and are never copied into
   `npm run build`, so the public site shows the heatmap / a "runs locally" message instead.
 
@@ -124,6 +130,9 @@ from `web/local-data/`. If that file is missing the page falls back to the heatm
   the spike or a fall aren't kill events).
 - ACS is an estimate (Riot's formula isn't public): damage + 150/130/110/90/70 per kill depending on how many enemies
   were alive + 50 per extra kill in a round + 25 per assist, divided by rounds.
+- Operator filters use small count tables in `public-data/stats/{team}.json` (`operator.cube`: kills per map x player
+  x side x first-kill x timing bucket, per callout, 40x40 heatmap cells for shooter and victim spots, rounds held).
+  "First kills only" doesn't change Op buy rates (holding an Op isn't a kill).
 - Op buy rate = rounds where the player held an Operator when the buy phase ended (there are no "bought" events).
   Cloud9: 55 Op kills (49 by OXY, 16 first bloods); Cloud9 GC: 75 (58 by marceline, 25 first bloods).
 - Overview "top habits" only make a claim when the numbers allow it: best/worst map needs 3+ games, a side lean needs a

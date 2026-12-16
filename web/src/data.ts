@@ -176,8 +176,46 @@ export interface StatsFile {
       string,
       { kills: number; rounds: number; op_rounds: number; op_buy_pct: number | null; by_side: Partial<Record<Side, number>>; heatmap: HeatmapBins; spots: Zone[] }
     >
+    /** Count cubes behind the page's filters (player / side / first kills only); missing in old files. */
+    cube?: OpCube
   }
   notes: Record<string, string>
+}
+
+/** 0/1 flag: was this Op kill the first kill of the round. */
+type Fb = 0 | 1
+export interface OpCube {
+  /** [map, player, side, first kill, timing bucket index (operator.timing), kills] */
+  kills: [string, string, Side, Fb, number, number][]
+  /** [map, player, side, first kill, callout where the Op player stood, kills] */
+  spots: [string, string, Side, Fb, string, number][]
+  /** map -> [player, side, first kill, 0 = shooter spot | 1 = victim spot, col, row, kills] on settings.heatmap_bins */
+  heat: Record<string, [string, Side, Fb, 0 | 1, number, number, number][]>
+  /** [map, player ('' = whole team), side, rounds played, rounds an Op was held after the buy phase] */
+  held: [string, string, Side, number, number][]
+}
+
+/** One Op kill with both positions; only exists locally (web/local-data/operator, git-ignored). */
+export interface LocalOpKill {
+  map: string
+  p: string
+  name: string
+  agent: string | null
+  v: string
+  vname: string
+  vagent: string | null
+  side: Side
+  fb: boolean
+  round: number
+  t: number // seconds after the buy phase ended
+  kxy: [number, number] | null // where the Op player stood (0-1 on the minimap)
+  vxy: [number, number] | null // where the victim was
+  kat: string
+  vat: string
+  series: string
+  game: number | null
+  date: string
+  opp: string
 }
 
 // ---------------------------------------------------------------- utility (pipeline/build_utility.py)
@@ -325,6 +363,17 @@ export async function loadLocalPoints(teamId: string, file: string): Promise<Loc
     const res = await fetch(`${import.meta.env.BASE_URL}local/utility/${teamId}/${file}`)
     if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
     return (await res.json()) as LocalPoints
+  } catch {
+    return null
+  }
+}
+
+/** Per-kill Op positions for the Pinpoint view; null on the public site (they're never deployed). */
+export async function loadLocalOperator(teamId: string): Promise<LocalOpKill[] | null> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}local/operator/${teamId}.json`)
+    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
+    return ((await res.json()) as { kills: LocalOpKill[] }).kills
   } catch {
     return null
   }
