@@ -286,7 +286,7 @@ a.primary:hover { text-decoration: none; filter: brightness(1.1); }
 
 /* matches: history table */
 .match-table { margin-top: 4px; overflow: hidden; }
-.mt-row { display: grid; grid-template-columns: 110px minmax(180px, 1.2fr) minmax(140px, 1fr) 90px minmax(260px, 1.6fr) 70px; gap: 14px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text); }
+.mt-row { display: grid; grid-template-columns: 110px 74px minmax(180px, 1.2fr) minmax(140px, 1fr) 90px minmax(260px, 1.6fr) 70px; gap: 14px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text); }
 .mt-row:hover { text-decoration: none; background: var(--panel-2); }
 .mt-head { border-top: none; font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .mt-head:hover { background: none; }
@@ -362,11 +362,12 @@ a.read.across h3 { color: var(--accent); }
 .op-sample b { font-size: 15px; }
 /* Custom match scope: one tidy row per game (checkbox, date, opponent, score, W/L), columns lined up */
 .scope-games { display: flex; flex-direction: column; gap: 2px; max-width: 620px; max-height: 232px; overflow-y: auto; margin-top: 6px; padding-right: 4px; }
-.scope-games label { display: grid; grid-template-columns: 16px 96px minmax(0, 1fr) 52px 14px; gap: 10px; align-items: center; min-height: 28px; font-size: 13px; padding: 3px 10px; border-radius: 6px; cursor: pointer; color: var(--dim); white-space: nowrap; }
+.scope-games label { display: grid; grid-template-columns: 16px 96px 44px minmax(0, 1fr) 52px 14px; gap: 10px; align-items: center; min-height: 28px; font-size: 13px; padding: 3px 10px; border-radius: 6px; cursor: pointer; color: var(--dim); white-space: nowrap; }
 .scope-games label:hover { background: rgba(255, 255, 255, .03); }
 .scope-games label.on { color: var(--text); background: var(--panel-2); }
 .scope-games input { margin: 0; }
-.scope-games .sg-date, .scope-games .sg-score { font: 500 11.5px var(--mono); }
+.scope-games .sg-date, .scope-games .sg-score, .scope-games .sg-patch { font: 500 11.5px var(--mono); }
+.scope-games .sg-patch { color: var(--muted); }
 .scope-games .sg-score { text-align: right; }
 .scope-games .sg-opp { overflow: hidden; text-overflow: ellipsis; }
 .scope-games .sg-w, .scope-games .sg-l { text-align: center; font: 700 11.5px var(--mono); }
@@ -399,3 +400,29 @@ a.read.across h3 { color: var(--accent); }
 .op-tip .accent { color: var(--accent); }
 .op-tip-grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 6px; }
 .op-tip-grid span { color: var(--muted); }
+
+/* ---------------------------------------------------------------- patch filter + patch labels */
+.patch-picker { position: relative; display: inline-block; align-self: center; }
+.patch-btn { font: 500 12px var(--mono); padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+.patch-btn:hover { border-color: #1b4a66; }
+.patch-btn.on { border-color: var(--accent); color: var(--accent); }
+.patch-btn .dim { color: var(--muted); }
+.patch-btn .caret { font-size: 10px; margin-left: 2px; }
+.patch-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 300px; max-height: 70vh; overflow-y: auto; padding: 10px 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .5); }
+.patch-pop-head { display: flex; gap: 8px; margin-bottom: 8px; }
+.patch-pop-head button { font: 500 12px var(--mono); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; }
+.patch-pop-head button.on { border-color: var(--accent); color: var(--accent); }
+.patch-group { padding: 6px 0; border-top: 1px solid var(--border); }
+.patch-major { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.patch-major .small { margin-left: auto; }
+.patch-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; padding: 4px 0 2px 22px; }
+.patch-list label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--dim); cursor: pointer; white-space: nowrap; }
+.patch-list label.on { color: var(--text); }
+.patch-foot { margin-top: 6px; }
+.patch-note { color: var(--accent); font-weight: 600; }
+.patch-cell { color: var(--muted); }
+.map-tab-patch { font: 500 10.5px var(--mono); color: var(--muted); }
+.mv-patch { font: 500 11px var(--mono); color: var(--muted); margin-left: 10px; }
+.mt-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mt-group { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); cursor: pointer; }
+.mt-group-head { padding: 8px 16px; border-top: 1px solid var(--border); background: var(--panel-2); font: 700 13px var(--display); }

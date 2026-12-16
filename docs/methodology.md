@@ -21,6 +21,10 @@ feature can call the same function.
 - Positions are where the player was **standing** when they used the ability, not where the utility ended up
   (the data doesn't record that). For controllers' smokes that can be far apart.
 - "Setup" = cast during the buy phase or in the first 15 seconds of the round.
+- Patch = the game version GRID reports for that map (`titleVersion` in the feed, e.g. 12.07; `meta/games.csv` as a
+  fallback). All 2,046 valid maps have one (big patches: 10.x 795, 11.x 521, 12.x 685, 13.x 45 maps). The patch filter
+  adds up per-patch counts, so a filtered page uses the same formulas as the full one; with every patch ticked the
+  numbers are identical (checked by `npm run check:patches`).
 - Spots = casts within about 3.5 m of each other, named after the nearest valorant-api.com callout.
 - Round win % = rounds won on that side / rounds played on that side. Pistols = rounds 1 and 13.
 - Fewer than 3 maps on a map card, or fewer than 5 rounds on a side in the Utility tab, gets a small-sample warning.

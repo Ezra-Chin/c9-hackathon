@@ -13,10 +13,11 @@ round. Built for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Catego
 | ![Operator tab](docs/screenshots/operator.png) | ![Map page](docs/screenshots/maps.png) |
 
 ## What a coach gets
-Pick any of the 160 teams in the data (the sidebar starts with Cloud9 and Cloud9 GC). Each team has six tabs:
+Pick any of the 160 teams in the data (the sidebar starts with Cloud9 and Cloud9 GC). A **patch filter** next to the
+team name (`Patches: All ▾`, grouped by 10.x / 11.x / 12.x / 13.x) narrows every tab to the patches you pick. Each team has six tabs:
 - **Overview**: record, attack/defense round win %, map pool with usual comps, roster, and 4 automatic **top habits**
   (each with its sample size and a link to the evidence).
-- **Matches**: full match history; open a match for the round-by-round **Match Viewer** and every ability cast in a game.
+- **Matches**: full match history with the patch of every map (sort by date or patch, group by big patch); open a match for the round-by-round **Match Viewer** and every ability cast in a game.
 - **Maps**: one page per map with pistols, comps, results and **first contact** (where first kills and deaths happen).
 - **Players**: agent first, then player: K/D/A, ADR, ACS estimate, first kills/deaths, Op kills and buy rate.
 - **Utility**: where a sentinel or controller stands for each ability, filtered by map, agent, side, ability,

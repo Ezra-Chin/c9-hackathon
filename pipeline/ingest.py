@@ -48,11 +48,11 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from common import DEFAULT_GRID, OUT, read_zst_lines, to_seconds
+from common import DEFAULT_GRID, OUT, patch_major, read_csv, read_zst_lines, to_seconds
 from economy import team_buys
 
 # Bump this when the cache format changes so old cache files get rebuilt.
-CACHE_VERSION = 5
+CACHE_VERSION = 6
 
 # Only envelopes containing one of these event types get JSON-parsed. Everything else
 # (damage, item pickups, clock ticks...) is skipped with a cheap substring check, which
@@ -106,6 +106,7 @@ class MapState:
         self.number: int | None = None
         self.map_name: str | None = None
         self.started_at: str | None = None
+        self.patch: str | None = None                       # game version, e.g. "12.07" (GRID titleVersion)
         self.teams: dict[str, str] = {}                     # team id -> name
         self.players: dict[str, dict[str, dict]] = {}        # team id -> player id -> {name, agent}
         self.rounds: dict[int, dict] = {}                    # round no -> {"sides": {team: side}, "winner", "win_type"}
@@ -123,6 +124,7 @@ class MapState:
         self.number = game.get("sequenceNumber", self.number)
         self.map_name = ((game.get("map") or {}).get("name")) or self.map_name
         self.started_at = game.get("startedAt") or self.started_at
+        self.patch = (game.get("titleVersion") or {}).get("name") or self.patch
         for team in game.get("teams") or []:
             tid = team.get("id")
             if not tid:
@@ -357,6 +359,8 @@ def summarise_map(m: MapState, series: dict) -> dict:
     return {
         "series_id": series["id"], "game_id": m.game_id, "game_number": m.number,
         "map": m.map_name, "date": m.started_at or series["started_at"],
+        # game patch from GRID's titleVersion ("12.07") and its big patch ("12"); see fill_patches()
+        "patch": m.patch, "patch_major": patch_major(m.patch),
         "tournament": series["tournament"], "event": series["event"], "league": series["league"],
         "region": series["region"], "series_valid": series["valid"], "has_supplement": series["has_supplement"],
         "winner": m.winner, "rounds_played": len(m.rounds), "kills": m.kills, "warnings": m.warnings,
@@ -427,11 +431,32 @@ def ingest_folder(folder: Path, supplements: Path | None, only: set[str] | None 
         for sid, r in sorted(results.items()):
             print(f"  {sid}: {len(r['maps'])} valid maps, skipped: {[(s['map'], s['reasons']) for s in r['skipped']]}")
         return {}
-    return write_outputs(results, errors)
+    return write_outputs(results, errors, folder.parent)
 
 
-def write_outputs(results: dict[str, dict], errors: dict[str, str]) -> dict:
+def fill_patches(all_maps: list[dict], grid: Path) -> dict:
+    """Every map gets its patch from the feed (titleVersion). If the feed had none, fall back to GRID's
+    meta/games.csv (column `patch`). Returns counts for the report, incl. feed vs. CSV disagreements."""
+    csv_path = grid / "meta" / "games.csv"
+    by_game = {r["game_id"]: r.get("patch") for r in read_csv(csv_path) if r.get("title") == "val"} if csv_path.exists() else {}
+    stats = Counter()
+    for m in all_maps:
+        meta = by_game.get(m["game_id"])
+        if m.get("patch"):
+            stats["from_feed"] += 1
+            if meta and meta != m["patch"]:
+                stats["feed_differs_from_games_csv"] += 1
+        elif meta:
+            m["patch"], stats["from_games_csv"] = meta, stats["from_games_csv"] + 1
+        else:
+            stats["unknown"] += 1
+        m["patch_major"] = patch_major(m.get("patch"))
+    return dict(stats)
+
+
+def write_outputs(results: dict[str, dict], errors: dict[str, str], grid: Path = DEFAULT_GRID) -> dict:
     all_maps = [m for sid in sorted(results) for m in results[sid]["maps"]]
+    patch_sources = fill_patches(all_maps, grid)
     skipped = [s for sid in sorted(results) for s in results[sid]["skipped"]]
     reasons = Counter(r for s in skipped for r in s["reasons"])
     by_main_reason = Counter(s["reasons"][0] for s in skipped)
@@ -446,6 +471,8 @@ def write_outputs(results: dict[str, dict], errors: dict[str, str]) -> dict:
         "maps_valid": len(all_maps),
         "maps_valid_from_grid_invalid_series": sum(1 for m in all_maps if m["series_valid"] is False),
         "maps_valid_with_ability_supplement": sum(1 for m in all_maps if m["has_supplement"]),
+        "patch_sources": patch_sources,
+        "maps_by_big_patch": dict(sorted(Counter(m["patch_major"] or "?" for m in all_maps).items())),
         "maps_valid_with_warnings": [{"series_id": m["series_id"], "map": m["map"], "warnings": m["warnings"]}
                                      for m in all_maps if m["warnings"]],
         "maps_skipped": len(skipped),
@@ -462,6 +489,7 @@ def write_outputs(results: dict[str, dict], errors: dict[str, str]) -> dict:
         f"Generated {report['generated']}. {report['match_definition']}.", "",
         f"- Matches (series) read: **{report['series_read']}** (failed to read: {len(errors)})",
         f"- Valid maps: **{report['maps_valid']}** ({report['maps_valid_with_ability_supplement']} with ability data)",
+        f"- Patch: {patch_sources}; valid maps per big patch: {report['maps_by_big_patch']}",
         f"- Skipped maps: **{report['maps_skipped']}**",
         f"- Valid maps kept with a warning (one unfinished round dropped): {len(report['maps_valid_with_warnings'])}",
         f"- Matches with no valid map at all: {len(no_valid_maps)}",

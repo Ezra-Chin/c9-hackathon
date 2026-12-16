@@ -10,6 +10,8 @@ import { Heatmap } from '../../components/Heatmap'
 import { agentName, loadLocalOperator, mapName, pctText, type LocalOpKill, type OpCube, type Side, type StatsFile, type TeamFile } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
+import { inSel } from '../../lib/patch'
+import { usePatch } from '../../lib/patchContext'
 
 type Query = Record<string, string>
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
@@ -44,6 +46,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
 
   // Per-kill positions exist only on a machine that ran the pipeline (licensed data, never deployed).
   const [local, setLocal] = useState<LocalOpKill[] | null | undefined>(undefined)
+  const { sel, note } = usePatch() // the numbers already come patch-filtered (TeamPage); pins are filtered here
   useEffect(() => {
     loadLocalOperator(id).then(setLocal)
   }, [id])
@@ -111,7 +114,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
   const bins = o.maps[map ?? '']?.heatmap.bins ?? 40
   const spots = topSpots(cube.spots, map ?? '', player, side, fbOnly)
 
-  const pins = (local ?? []).filter((k) => k.map === map && who(k.p) && onSide(k.side) && (!fbOnly || k.fb) && k.kxy && k.vxy)
+  const pins = (local ?? []).filter((k) => inSel(sel, k.patch) && k.map === map && who(k.p) && onSide(k.side) && (!fbOnly || k.fb) && k.kxy && k.vxy)
 
   const def = heldOn('defender')
   const atk = heldOn('attacker')
@@ -124,6 +127,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
           <div className="eyebrow">Operator profile · {team.team.name}</div>
           <h1>Who holds the Op, and where it hits</h1>
           <p className="lede">
+            {note && <b className="patch-note">{note}: </b>}
             {stats.sample.maps} maps, {rounds.toLocaleString()} rounds. An "Op round" = a player held an Operator when the buy phase ended.
           </p>
         </div>

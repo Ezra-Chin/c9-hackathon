@@ -4,6 +4,8 @@
 // Per-team files (overview, utility index, utility) are emitted as separate static JSON assets and fetched
 // only when a coach opens that team, so the site stays fast with 160 teams.
 
+import type { PatchInfo } from './patch'
+
 export type Side = 'defender' | 'attacker'
 
 // ---------------------------------------------------------------- teams (pipeline/build_teams.py)
@@ -49,7 +51,9 @@ export interface RecentSeries {
   opponent: { id: string; name: string }
   maps_won: number
   maps_lost: number
-  maps: { map: string; game?: number; score: number; opp_score: number; won: boolean; first_side?: Side }[]
+  /** newest patch among this match's maps ("12.07") */
+  patch?: string | null
+  maps: { map: string; game?: number; score: number; opp_score: number; won: boolean; first_side?: Side; patch?: string | null }[]
 }
 
 export interface TeamFile {
@@ -70,6 +74,25 @@ export interface TeamFile {
   recent: RecentSeries[]
   history: RecentSeries[]
   note: string
+  /** patches this team played (oldest first) and summable per-patch counts (pipeline/build_teams.py patch_slice) */
+  patches?: PatchInfo[]
+  by_patch?: Record<string, TeamPatchSlice>
+}
+
+/** [played, won] */
+export type PW = [number, number]
+export interface TeamPatchSlice {
+  maps: number
+  won: number
+  rounds: number
+  first: string
+  last: string
+  events: Record<string, number>
+  sides: { attack: PW; defense: PW; pistols: PW }
+  /** comps: [...5 agents, maps, won] */
+  pool: Record<string, { n: number; w: number; r: number; atk: PW; def: PW; pis: PW; last: string; comps: (string | number)[][] }>
+  roster: Record<string, { name: string; maps: number; last: string; agents: Record<string, number> }>
+  agents: Record<string, number>
 }
 
 // ---------------------------------------------------------------- stats (pipeline/build_stats.py)
@@ -180,6 +203,51 @@ export interface StatsFile {
     cube?: OpCube
   }
   notes: Record<string, string>
+  settings?: { heatmap_bins: number; op_timing: string[] }
+  /** summable per-patch counts (pipeline/build_stats.py patch_slice) */
+  by_patch?: Record<string, StatsPatchSlice>
+}
+
+type Counts = Record<string, number>
+export interface StatsPatchSlice {
+  maps: number
+  maps_with_events: number
+  rounds: number
+  players: Record<
+    string,
+    {
+      name: string
+      maps: number
+      rounds: number
+      k: number
+      d: number
+      a: number
+      dmg: number
+      cs: number
+      fk: number
+      fd: number
+      op_kills: number
+      op_rounds: number
+      agents: Counts
+      by_map: Record<string, { maps: number; rounds: number; k: number; d: number; a: number; dmg: number; fk: number; fd: number; agents: Counts }>
+    }
+  >
+  fc: Record<string, { maps: number; rounds: number } & Partial<Record<Side, FcSlice>>>
+  op: { cube: OpCube; agents: Record<string, Counts> }
+}
+export interface FcSlice {
+  rounds: number
+  contacts: number
+  fk: number
+  fd: number
+  wfk: number
+  wfd: number
+  /** [time in tenths of a second, first contacts] (first-kill time histogram, exact median) */
+  t: [number, number][]
+  fkh: [number, number, number][]
+  fdh: [number, number, number][]
+  /** [zone, first kills, x, y, first deaths, x, y] */
+  z: [string, number, number, number, number, number, number][]
 }
 
 /** 0/1 flag: was this Op kill the first kill of the round. */
@@ -215,6 +283,7 @@ export interface LocalOpKill {
   series: string
   game: number | null
   date: string
+  patch?: string | null
   opp: string
 }
 
@@ -284,6 +353,7 @@ export interface UtilityGame {
   key: string // `${seriesId}_${gameNumber}`
   date: string
   event: string
+  patch?: string | null
   opponent: string
   score: [number, number] // [this team, opponent]
   won: boolean
@@ -303,6 +373,8 @@ export interface UtilityEntry {
   casts: number
   players: string[]
   abilities: Record<string, Partial<Record<Side, number>>>
+  /** maps per patch */
+  patches?: Record<string, number>
 }
 
 /** Raw cast points ([x, y, inBuyPhase, roundType, gameKey]); only exists on a machine that ran the pipeline. */

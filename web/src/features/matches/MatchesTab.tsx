@@ -8,6 +8,8 @@ import { MatchUtility } from './MatchUtility'
 import { loadGame, loadMatchIndex, type GameFile, type MatchIndex } from './types'
 import { href, navigate } from '../../lib/state'
 import { Empty } from '../../components/ui'
+import { inSel, majorLabel, majorOf, patchKey, patchLabel } from '../../lib/patch'
+import { usePatch } from '../../lib/patchContext'
 
 // the local match index is ~1 MB with every team built; fetch it once per session
 let indexPromise: Promise<MatchIndex | null> | null = null
@@ -25,10 +27,11 @@ function useMatchIndex() {
   return ix
 }
 
-export function MatchesTab({ team, path, query }: { team: TeamFile; path: string[]; query: Record<string, string> }) {
+export function MatchesTab({ team, fullTeam, path, query }: { team: TeamFile; fullTeam: TeamFile; path: string[]; query: Record<string, string> }) {
   const [sid, game, view] = path
-  if (!sid) return <History team={team} />
-  const s = team.history.find((x) => x.series_id === sid)
+  if (!sid) return <History team={team} query={query} />
+  // a match page opens even if its patch is filtered out (links from elsewhere); the header says the patch
+  const s = fullTeam.history.find((x) => x.series_id === sid)
   if (!s) return <Empty title="That match isn't in this team's data">It may have no valid maps (see the validation report).</Empty>
   const g = game ? Number(game) : s.maps[0]?.game
   return <MatchPage key={`${sid}/${g}`} team={team} s={s} gameNo={g ?? 1} view={view === 'utility' ? 'utility' : 'viewer'} query={query} />
@@ -36,16 +39,28 @@ export function MatchesTab({ team, path, query }: { team: TeamFile; path: string
 
 // ---------------------------------------------------------------- history list
 
-function History({ team }: { team: TeamFile }) {
+function History({ team, query }: { team: TeamFile; query: Record<string, string> }) {
   const ix = useMatchIndex()
+  const { note } = usePatch()
   const [event, setEvent] = useState('')
   const local = useMemo(() => new Set(ix?.games.map((g) => g.seriesId) ?? []), [ix])
   const events = [...new Set(team.history.map((s) => s.event))]
-  const list = team.history.filter((s) => !event || s.event === event)
+  const filtered = team.history.filter((s) => !event || s.event === event)
+  // sort: date (newest first, default) or patch (newest patch first, then date); optional big-patch headers
+  const sort = query.sort === 'patch' ? 'patch' : 'date'
+  const grouped = query.group === 'patch'
+  const list = sort === 'patch' || grouped ? [...filtered].sort((a, b) => patchKey(b.patch) - patchKey(a.patch) || (a.date < b.date ? 1 : -1)) : filtered
   const maps = list.reduce((n, s) => n + s.maps.length, 0)
   const won = list.filter((s) => s.maps_won > s.maps_lost).length
   const lost = list.filter((s) => s.maps_won < s.maps_lost).length
   const id = team.team.id
+  const setQ = (patch: Record<string, string | undefined>) => navigate(href(id, 'matches', [], { ...query, ...patch }), true)
+  const groups: { major: string | null; rows: RecentSeries[] }[] = []
+  for (const s of list) {
+    const major = grouped ? majorOf(s.patch) : null
+    if (!groups.length || groups[groups.length - 1].major !== major) groups.push({ major, rows: [] })
+    groups[groups.length - 1].rows.push(s)
+  }
 
   return (
     <section className="section">
@@ -53,10 +68,24 @@ function History({ team }: { team: TeamFile }) {
         <div>
           <h2>Match history</h2>
           <div className="dim small">
+            {note && <b className="patch-note">{note}: </b>}
             {list.length} matches ({won} won, {lost} lost{list.length - won - lost ? `, ${list.length - won - lost} level` : ''}) · {maps} validated maps ·
             scores are from {team.team.name}'s side · click a match to open it round by round
           </div>
         </div>
+        <div className="mt-controls">
+          <span className="filter-label">SORT</span>
+          <div className="seg">
+            <button className={sort === 'date' ? 'on' : ''} onClick={() => setQ({ sort: undefined })}>
+              Date
+            </button>
+            <button className={sort === 'patch' ? 'on' : ''} onClick={() => setQ({ sort: 'patch' })}>
+              Patch
+            </button>
+          </div>
+          <label className="mt-group">
+            <input type="checkbox" checked={grouped} onChange={() => setQ({ group: grouped ? undefined : 'patch' })} /> Group by big patch
+          </label>
         <select value={event} onChange={(e) => setEvent(e.target.value)}>
           <option value="">All events ({team.history.length})</option>
           {events.map((e) => (
@@ -65,21 +94,33 @@ function History({ team }: { team: TeamFile }) {
             </option>
           ))}
         </select>
+        </div>
       </div>
       <div className="card match-table">
         <div className="mt-row mt-head">
           <span>Date</span>
+          <span>Patch</span>
           <span>Event · stage</span>
           <span>Opponent</span>
           <span>Series</span>
           <span>Maps ({team.team.name} score first)</span>
           <span />
         </div>
-        {list.map((s) => {
+        {groups.map((g) => [
+          g.major !== null && (
+            <div key={`h${g.major}`} className="mt-group-head">
+              {majorLabel(g.major)} <span className="dim small">
+                {g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'} · {g.rows.reduce((n, s) => n + s.maps.length, 0)} maps
+              </span>
+            </div>
+          ),
+          ...g.rows.map((s) => {
           const res = s.maps_won > s.maps_lost ? 'win' : s.maps_won < s.maps_lost ? 'loss' : 'draw'
+          const patches = [...new Set(s.maps.map((m) => m.patch ?? '?'))]
           return (
             <a key={s.series_id} className="mt-row" href={href(id, 'matches', [s.series_id, s.maps[0]?.game ?? 1])}>
               <span className="mono small">{shortDate(s.date)}</span>
+              <span className="mono small patch-cell">{patches.map(patchLabel).join(' / ')}</span>
               <span className="small">
                 {s.event}
                 {s.stage && <span className="dim"> · {s.stage}</span>}
@@ -95,6 +136,7 @@ function History({ team }: { team: TeamFile }) {
                 {s.maps.map((m) => (
                   <span
                     key={m.game}
+                    title={`Patch ${patchLabel(m.patch)}`}
                     className={m.won ? 'map-chip win' : 'map-chip loss'}
                     onClick={(e) => {
                       e.preventDefault()
@@ -108,7 +150,8 @@ function History({ team }: { team: TeamFile }) {
               <span className="dim small">{import.meta.env.DEV && local.has(s.series_id) ? '▶ replay' : ''}</span>
             </a>
           )
-        })}
+          }),
+        ])}
       </div>
       <p className="footnote">
         Only maps that passed Recon's validation are listed, so a best-of-3 can show fewer than 3 maps (see <code>pipeline/out/validation_report.md</code>
@@ -148,6 +191,7 @@ function MatchPage({
   }, [file, available])
 
   const m = s.maps.find((x) => x.game === gameNo)
+  const { sel } = usePatch()
   const res = s.maps_won > s.maps_lost ? 'Won' : s.maps_won < s.maps_lost ? 'Lost' : 'Drew'
   const round = query.r === 'all' ? 'all' : query.r ? Number(query.r) : 1
 
@@ -157,7 +201,8 @@ function MatchPage({
         <div>
           <div className="eyebrow">
             {s.event}
-            {s.stage && ` · ${s.stage}`} · {shortDate(s.date)}
+            {s.stage && ` · ${s.stage}`} · {shortDate(s.date)} · Patch {patchLabel(m?.patch ?? s.patch)}
+            {!inSel(sel, m?.patch) && <span className="tag">outside the patch filter</span>}
           </div>
           <h1>
             {team.team.name} vs {s.opponent.name}
@@ -196,6 +241,7 @@ function MatchPage({
             <span className="map-tab-score">
               {x.score}–{x.opp_score} {x.won ? 'W' : 'L'}
             </span>
+            <span className="map-tab-patch">{patchLabel(x.patch)}</span>
           </a>
         ))}
         <div className="map-tabs-views seg">

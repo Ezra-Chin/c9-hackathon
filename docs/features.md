@@ -5,10 +5,18 @@
 A coach keeps a list of teams in the left sidebar ("My teams", saved in the browser; starts with Cloud9 and
 Cloud9 GC) and can add any of the 160 teams in the data with "+ Add team". Clicking a team opens its page, with a
 top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 1: Abyss › Round 7`):
+- **Patch filter** (next to the team name: `Cloud9 GC  [Patches: All ▾]`): lists only the patches this team played,
+  grouped by big patch (10.x / 11.x / 12.x / 13.x), with a checkbox per patch (`12.07 · 5 maps`), one per big patch
+  (ticks all of its patches), **All patches** (default) and **Clear**. The button says what's picked (`All`, `12.x`,
+  `12.07, 12.08`, `3 patches`). It filters **every tab** (overview stats, habit cards, map pool, comps, roster,
+  match list, map pages incl. first contact, players, utility, Operator), and sample-size lines start with
+  e.g. "12.x only:". It lives in the URL (`?patches=12.07,12.08`, left out for all) and stays on when switching tabs.
+  A team with a single patch still gets the menu, with one option.
 - **Overview**: record, attack/defense round win %, 4 automatic **top habits** (best/worst map, side lean + pistols,
   first contact, the most predictable utility setup; each with its sample and a link), map pool, roster, recent results.
-- **Matches**: the full match history (date, event/stage, opponent, series score, every map's score from this team's
-  side). Click a match for its page: map tabs, the round-by-round **Match Viewer**, and a **Utility** view with every
+- **Matches**: the full match history (date, **patch**, event/stage, opponent, series score, every map's score from this
+  team's side). Sort by **Date** (default) or **Patch**, and optionally **group by big patch** (`?sort=patch&group=patch`).
+  The match page shows the patch in its header and on every map tab (and the Match Viewer shows the game's patch). Click a match for its page: map tabs, the round-by-round **Match Viewer**, and a **Utility** view with every
   ability cast in that game (team / opponent toggle, agent, ability, side, timing and round-range filters, dots or
   heatmap, top spots) plus a "see across all games" link into the Utility tab. Viewer + match utility run locally only.
 - **Maps**: one page per map: record, attack/defense %, pistols, comps, every result on that map, and **first contact**
@@ -17,10 +25,12 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   Op buy rate; click a player for a per-map table.
 - **Utility**: where the team's sentinel or controller stands when using each ability, across all games
   (Map / Agent / Side / Ability filters; `?map=haven&agent=cypher` in the URL preselects). Two more filters:
-  **Matches** = All matches | Last match on this map | Custom (tick games: date, opponent, score, W/L), and
+  **Matches** = All matches | Last match on this map | Custom (tick games: date, patch, opponent, score, W/L), and
   **Round type** = All | Pistol | Eco | Force | Full buy (see [Round types](methodology.md#round-types-pistol--eco--force--full-buy)). Every number, the heatmap and the
   top spots follow both, with the sample shown ("Full buy: 58 Trapwire casts over 24 defense rounds"). The match
-  scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`) and works on the public site too.
+  scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`) and works on the public site too. With the patch
+  filter on, only games on those patches count: "Last match" = the last one on the selected patches, the Custom list
+  only shows matching games, and map + agent options only show combos played on them.
 - **Operator**: Op kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), Op buy rate per
   side and map, and a kill map per map. Filters: player, side, map, plus **"First kills only"** (only Op kills that
   opened the round; the sample is always shown, e.g. "16 first kills of 55 Op kills"). The map toggles between
@@ -41,6 +51,8 @@ Every view has its own URL, so back/forward, reload and sharing a link all work:
     #/team/3429/utility?map=haven&agent=cypher&games=2972924_2,2972883_1   a custom pick of games
     #/team/3429/operator?map=lotus               Operator tab on one map
     #/team/3429/operator?fb=1&view=heat&pos=victim   first kills only, heatmap of where the victims were
+    #/team/3429/maps?patches=12.07,12.08         any team view, counting only those patches
+    #/team/79/matches?sort=patch&group=patch     match list sorted by patch, grouped by big patch
 
 ## Match Viewer and match utility (one game)
 Open a team → **Matches** → a match. Map tabs switch games (scores always from the scouted team's side).

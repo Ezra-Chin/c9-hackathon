@@ -21,7 +21,9 @@ import {
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { ROUND_TYPE_LABEL, roundTypeNote, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
-import { scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
+import { gamesOnPatches, scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
+import { countIn, patchLabel } from '../../lib/patch'
+import { usePatch } from '../../lib/patchContext'
 import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
 
@@ -44,7 +46,13 @@ export function UtilityTab({ teamId, teamName, initialMap, initialAgent }: { tea
 }
 
 /** Map + agent dropdowns (options = what the utility index says exists), then the view. */
-function UtilityPicker({ teamId, teamName, entries, initialMap, initialAgent }: { teamId: string; teamName: string; entries: UtilityEntry[]; initialMap?: string; initialAgent?: string }) {
+function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, initialAgent }: { teamId: string; teamName: string; entries: UtilityEntry[]; initialMap?: string; initialAgent?: string }) {
+  // patch filter: only map + agent combos played on the selected patches, with their map count on them
+  const { sel, note } = usePatch()
+  const entries = useMemo(
+    () => (sel ? allEntries.map((e) => ({ ...e, maps: countIn(e.patches, sel) })).filter((e) => e.maps > 0) : allEntries),
+    [allEntries, sel],
+  )
   const maps = useMemo(() => {
     // one option per map, most-played first
     const best = new Map<string, number>()
@@ -71,6 +79,14 @@ function UtilityPicker({ teamId, teamName, entries, initialMap, initialAgent }: 
       : null,
   )
 
+  if (entries.length === 0 && sel && allEntries.length) {
+    return (
+      <div className="card empty">
+        <h3>No utility data for {teamName} on {note.replace(/ only$/, '')}</h3>
+        <p>None of the sentinel or controller games with ability data are on the selected patches. Pick more patches next to the team name.</p>
+      </div>
+    )
+  }
   if (entries.length === 0) {
     return (
       <div className="card empty">
@@ -125,6 +141,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const [ability, setAbility] = useState('')
   const [roundType, setRoundType] = useState<RoundTypeFilter>('all')
   const [hoverSpot, setHoverSpot] = useState<number | null>(null)
+  const { sel, note: patchNote } = usePatch()
   // match scope: all games (default) | the last game on this map | a custom pick; kept in the URL
   const [{ scope, picked }, setScopeState] = useState(scopeFromUrl)
   const setScope = (next: Scope, nextPicked = picked) => setScopeState({ scope: next, picked: nextPicked })
@@ -154,9 +171,10 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   if (data === null) return <p className="lede">Couldn't load this utility file.</p>
 
   const mapRef = MAPS[data.map.name.toLowerCase()]
-  const games = data.games ?? []
-  // null = all matches (exact pipeline summaries); otherwise the selected games' per-game cells, summed here
-  const keys = scopeKeys(data, scope, picked)
+  // games on the selected patches (all games with no patch filter), newest first
+  const games = gamesOnPatches(data, sel)
+  // null = all matches on all patches (exact pipeline summaries); otherwise the selected games' per-game cells, summed here
+  const keys = scopeKeys(games, scope, picked, !!sel)
   // round-type filter: "all" = the original summaries, otherwise the per-round-type split
   const source = (rt: RoundTypeFilter) => (rt === 'all' ? data.abilities : (data.by_round_type?.[rt] ?? {}))
   const summaryOf = (rt: RoundTypeFilter) =>
@@ -168,9 +186,10 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     keys ? scopedRounds(games, keys, side, rt) : rt === 'all' ? (data.sample.rounds[side] ?? 0) : (data.sample.rounds_by_type?.[rt]?.[side] ?? 0)
   const castsOf = (rt: RoundTypeFilter) => summaryOf(rt)?.casts ?? 0
   const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
-  const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)}`
+  const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)} (patch ${patchLabel(g.patch)})`
   const scopeLabel =
-    scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${games.length} matches` : 'All matches'
+    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${games.length} matches` : 'All matches') +
+    (patchNote ? ` · ${patchNote}` : '')
   const togglePick = (k: string) => {
     const next = new Set(scope === 'custom' ? picked : scopeGames.map((g) => g.key))
     if (next.has(k)) next.delete(k)
@@ -234,12 +253,14 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
               All matches<span className="seg-n">{games.length}</span>
             </button>
             <button className={scope === 'last' ? 'on' : ''} onClick={() => setScope('last')} title={games[0] && gameLine(games[0])}>
-              Last match on this map
+              {sel ? 'Last match on these patches' : 'Last match on this map'}
             </button>
             <button className={scope === 'custom' ? 'on' : ''} onClick={() => setScope('custom', picked.size ? picked : new Set(games.map((g) => g.key)))}>
               Custom{scope === 'custom' && <span className="seg-n">{scopeGames.length}</span>}
             </button>
           </div>
+        ) : sel && data.games?.length ? (
+          <div className="dim small">no games on the selected patches</div>
         ) : (
           <div className="dim small">rebuild with pipeline/build_utility.py</div>
         )}
@@ -276,6 +297,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
               <label key={g.key} className={keys?.has(g.key) ? 'on' : ''}>
                 <input type="checkbox" checked={!!keys?.has(g.key)} onChange={() => togglePick(g.key)} />
                 <span className="sg-date">{shortDate(g.date)}</span>
+                <span className="sg-patch">{patchLabel(g.patch)}</span>
                 <span className="sg-opp">vs {g.opponent}</span>
                 <span className="sg-score">{g.score[0]}–{g.score[1]}</span>
                 <b className={g.won ? 'sg-w' : 'sg-l'}>{g.won ? 'W' : 'L'}</b>
@@ -319,7 +341,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           <>
             <section className="stats">
               {keys ? (
-                <Stat k="Maps" v={scopeGames.length} sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map`} />
+                <Stat
+                  k="Maps"
+                  v={scopeGames.length}
+                  sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
+                />
               ) : (
                 <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
               )}
@@ -425,7 +451,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           <div className="card empty">
             <h3>No {aName} casts on {sideWord}{roundType !== 'all' && ` in ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds`}</h3>
             <p>
-              {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {data.sample.maps} maps ({sideRounds}{rtWord} rounds).
+              {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {keys ? scopeGames.length : data.sample.maps} maps ({sideRounds}{rtWord} rounds).
               {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
             </p>
           </div>
@@ -435,7 +461,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           <b>How to read this:</b> each position is where {player} was <b>standing</b> when the ability was used, not
           where the utility ended up (the data doesn't record that; for trapwires and other placed utility the two are
           usually a few metres apart, for thrown or long-range utility they can be far apart). "Setup" = used in the
-          buy phase or the first {data.settings.setup_window_s} s of the round. Sample: {data.sample.maps} maps,{' '}
+          buy phase or the first {data.settings.setup_window_s} s of the round. Sample{sel ? ' (all patches)' : ''}: {data.sample.maps} maps,{' '}
           {data.sample.rounds.defender ?? 0} defense and {data.sample.rounds.attacker ?? 0} attack rounds (
           {data.sample.events.join(', ')}). {keys && `Match scope "${scopeLabel}": numbers are added up from per-game counts; top spots are grouped by nearest callout. `}{rtNote} Data: GRID; minimap and callouts: valorant-api.com.
         </p>

@@ -3,6 +3,7 @@
 
 import { agentName, mapName, pctText, type PlayerStats, type StatsFile, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
+import { usePatch } from '../../lib/patchContext'
 import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
 
 const SMALL_MAPS = 3
@@ -21,6 +22,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
         <div>
           <h2>Players</h2>
           <div className="dim small">
+            <PatchNote />
             {stats.players.length} players over {stats.sample.maps} maps ({stats.sample.rounds.toLocaleString()} rounds) · current five first · click a
             player for the per-map breakdown
           </div>
@@ -185,4 +187,10 @@ function Notes({ stats }: { stats: StatsFile }) {
       a fall aren't kill events). First kill / death = the round's first kill. {stats.notes.acs} {stats.notes.op_buy}
     </p>
   )
+}
+
+/** "12.x only: " in front of a sample-size line when the patch filter is on. */
+function PatchNote() {
+  const { note } = usePatch()
+  return note ? <b className="patch-note">{note}: </b> : null
 }

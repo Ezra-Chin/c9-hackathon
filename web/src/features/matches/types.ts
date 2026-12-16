@@ -109,6 +109,8 @@ export interface GameFile {
   event: string
   stage: string
   date: string
+  /** game version, e.g. "12.07" (null if GRID didn't say) */
+  patch?: string | null
   map: { name: string; image: string; callouts: { name: string; xy: XY }[] }
   teams: Team[]
   winner: string
@@ -127,6 +129,7 @@ export interface IndexEntry {
   winner: string
   rounds: number
   date: string
+  patch?: string | null
   event: string
   stage: string
 }

@@ -45,6 +45,14 @@ def to_seconds(iso: str) -> float:
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
 
 
+def patch_major(patch: str | None) -> str | None:
+    """Game patch -> its big patch (major version): '12.07' -> '12'. None if unknown."""
+    if not patch:
+        return None
+    head = str(patch).split(".")[0].strip()
+    return str(int(head)) if head.isdigit() else None
+
+
 def slug(s: str) -> str:
     """'Viper's Pit' -> 'vipers-pit' (the form GRID uses for ability ids)."""
     return re.sub(r"[^a-z0-9]+", "-", s.lower().replace("'", "")).strip("-")

@@ -122,6 +122,7 @@ export function GameView({
             <h2>
               {r ? `Round ${r.n} · ${r.sides[us] === 'attacker' ? 'attacking' : 'defending'}` : `All ${game.rounds.length} rounds`}
               {r?.economy && <BuyTags game={game} round={r} us={us} />}
+              {game.patch && <span className="mv-patch">patch {game.patch}</span>}
             </h2>
             <div className="mv-layers">
               {LAYERS.map((l) => (

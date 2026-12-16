@@ -36,6 +36,7 @@ export function useMyTeams() {
 //   #/team/3429/maps/haven                       one map
 //   #/team/3429/players/15253                    one player
 //   #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
+//   #/team/3429/maps?patches=12.07,12.08         any team view, counting only those patches (kept on every link)
 
 export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'operator' | 'counter'
 export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
@@ -70,9 +71,14 @@ type Q = Record<string, string | number | undefined | null>
 
 /** Build a link: href('3429', 'matches', ['2972936', 2], { r: 7 }) -> '#/team/3429/matches/2972936/2?r=7'. */
 export function href(teamId: string, tab: Tab = 'overview', path: (string | number)[] = [], query: Q = {}) {
+  // the team's patch filter (?patches=) follows every link within the same team unless the link sets it
+  if (!('patches' in query)) {
+    const cur = parseHash()
+    if (cur.teamId === teamId && cur.query.patches) query = { ...query, patches: cur.query.patches }
+  }
   const q = new URLSearchParams()
   for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v))
-  const qs = q.toString()
+  const qs = q.toString().replace(/%2C/g, ',')
   return `#/team/${[teamId, tab, ...path].map((s) => encodeURIComponent(String(s))).join('/')}${qs ? `?${qs}` : ''}`
 }
 

@@ -29,10 +29,15 @@ from `web/local-data/`. If that file is missing the page falls back to the heatm
 | Path | Written by | What's in it |
 |---|---|---|
 | `teams/index.json` | `build_teams.py` | the team list for the sidebar and "+ Add team" (id, name, league, region, maps, series, record) |
-| `teams/{teamId}.json` | `build_teams.py` | overview: record, attack/defense round win %, map pool + comps, roster, match history |
+| `teams/{teamId}.json` | `build_teams.py` | overview: record, attack/defense round win %, map pool + comps, roster, match history (patch per map), `patches` played and `by_patch` summable slices |
 | `maps.json`, `agents.json` | `build_teams.py` | slim copies of the valorant-api.com reference in `pipeline/ref/` (map art + minimap URLs and callouts; agent names, roles and icons) |
-| `utility/{teamId}/index.json` | `build_utility.py` | which map + agent combos exist for the team, with cast counts |
-| `utility/{teamId}/{map}_{agent}.json` | `build_utility.py` | per ability and side: counts, setup %, spots, 40x40 heatmap, per round type, and per-game cells for the match-scope filter |
-| `stats/{teamId}.json` | `build_stats.py` | players (K/D/A, ADR, ACS estimate, first kills/deaths, Op), first contact zones per map, Operator count cube |
+| `utility/{teamId}/index.json` | `build_utility.py` | which map + agent combos exist for the team, with cast counts and maps per patch |
+| `utility/{teamId}/{map}_{agent}.json` | `build_utility.py` | per ability and side: counts, setup %, spots, 40x40 heatmap, per round type, and per-game cells (with each game's patch) for the match-scope and patch filters |
+| `stats/{teamId}.json` | `build_stats.py` | players (K/D/A, ADR, ACS estimate, first kills/deaths, Op), first contact zones per map, Operator count cube, `by_patch` summable slices |
 
 Git-ignored, never published: `pipeline/out/` (ingest cache, validation report), `web/local-data/utility/` (cast positions for the Dots view), `web/local-data/operator/` (Op kill positions for Pinpoint) and `web/local-data/match/` (round-by-round Match Viewer files). Only `npm run dev` serves `web/local-data/`; `npm run build` never copies it.
+
+**Patch slices.** For the patch filter, `teams/` and `stats/` also hold `by_patch`: the same numbers split per game
+patch, as counts only (rounds, kills, heatmap bins, zone counts with coarse centres: a zone centre from fewer than 3
+events is snapped to a 5% grid, like every other zone). The website adds them up and works out the percentages.
+This added about 9 MB: `public-data/` is ~117 MB (stats 19.6, teams 3.2, utility 94.2) vs ~108 MB before.

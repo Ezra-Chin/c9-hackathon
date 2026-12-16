@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   AGENTS,
+  MAPS,
   abilityName,
   agentName,
   loadUtility,
@@ -17,6 +18,9 @@ import {
 } from '../../lib/data'
 import { href } from '../../lib/state'
 import { AgentIcon, SampleWarn } from '../../components/ui'
+import { countIn, type PatchSel } from '../../lib/patch'
+import { usePatch } from '../../lib/patchContext'
+import { gamesOnPatches, scopedSummary } from '../utility/utilityScope'
 
 const MIN_MAPS = 3 // a map needs this many games to be called best/worst
 const SIDE_LEAN_PTS = 5 // attack vs defense difference (points) before we call a lean
@@ -35,7 +39,8 @@ interface Card {
 
 export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
   const id = team.team.id
-  const util = useUtilityHabit(id)
+  const { sel, note } = usePatch()
+  const util = useUtilityHabit(id, sel)
   const cards: Card[] = [mapCard(team), sideCard(team)]
   const fc = stats ? firstContactCard(id, stats) : null
   if (fc) cards.push(fc)
@@ -49,7 +54,9 @@ export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | nul
     <section className="section">
       <div className="section-head">
         <h2>Top habits</h2>
-        <span className="dim">Worked out automatically from the numbers below · each card shows its sample</span>
+        <span className="dim">
+          Worked out automatically from the numbers below · each card shows its sample{note && <b className="patch-note"> · {note}</b>}
+        </span>
       </div>
       <div className="habit-grid">
         {cards.map((c, i) => (
@@ -202,31 +209,39 @@ function opCard(id: string, stats: StatsFile): Card | null {
 }
 
 /** Utility habit: the team's most-played sentinel (else controller); its most "set up" ability + side. */
-function useUtilityHabit(teamId: string): Card | null {
-  const [card, setCard] = useState<Card | null>(null)
+function useUtilityHabit(teamId: string, sel: PatchSel): Card | null {
+  const selKey = sel ? [...sel].join(',') : ''
+  // the card remembers which team + patch selection it was worked out for, so a stale one is never shown
+  const [card, setCard] = useState<{ key: string; card: Card | null }>({ key: '', card: null })
   useEffect(() => {
     let live = true
     loadUtilityIndex(teamId).then(async (entries) => {
       const rank = (a: string) => (AGENTS[a]?.role === 'Sentinel' ? 0 : 1)
-      const pick = [...entries].filter((e) => e.maps >= 2).sort((a, b) => rank(a.agent) - rank(b.agent) || b.maps - a.maps)[0]
+      // with a patch filter, an agent's map count = its maps on those patches
+      const maps = (e: (typeof entries)[number]) => (sel ? countIn(e.patches, sel) : e.maps)
+      const pick = [...entries].filter((e) => maps(e) >= 2).sort((a, b) => rank(a.agent) - rank(b.agent) || maps(b) - maps(a))[0]
       if (!pick) return
       const u = await loadUtility(teamId, pick.file)
       if (!u || !live) return
-      setCard(utilityCard(teamId, u))
+      setCard({ key: `${teamId}|${selKey}`, card: utilityCard(teamId, u, sel) })
     })
     return () => {
       live = false
     }
-  }, [teamId])
-  return card
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamId, selKey])
+  return card.key === `${teamId}|${selKey}` ? card.card : null
 }
 
-function utilityCard(teamId: string, u: UtilityFile): Card | null {
+function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel): Card | null {
+  // patch filter: add up the per-game cells of the games on the selected patches (as the Utility tab does)
+  const keys = sel ? new Set(gamesOnPatches(u, sel).map((g) => g.key)) : null
+  const nMaps = keys ? keys.size : u.sample.maps
   let best: { ab: string; side: 'attacker' | 'defender'; setup: number; casts: number; region: string; regionPct: number } | null = null
   for (const [ab, sides] of Object.entries(u.abilities)) {
     // defense setups are the readable habit; attack utility is often just used in spawn while walking out
     for (const side of ['defender'] as const) {
-      const s = sides[side]
+      const s = keys ? scopedSummary(u, keys, ab, side, 'all', MAPS[u.map.name.toLowerCase()]) : sides[side]
       const top = s?.regions.find((r) => !/side|spawn/i.test(r.region))
       if (!s || s.casts < MIN_CASTS || !top || s.setup_pct < 60) continue // only real setups
       const score = top.pct // the most concentrated habit = most predictable
@@ -254,8 +269,8 @@ function utilityCard(teamId: string, u: UtilityFile): Card | null {
         On {u.map.name}. {Math.round(best.setup)}% of their defense {abilityName(u.agent, best.ab)} casts are set up in the buy phase or the first 15 s.
       </>
     ),
-    sample: `${best.casts} casts · ${u.sample.maps} maps on ${u.map.name}`,
-    small: u.sample.maps < 3,
+    sample: `${best.casts} casts · ${nMaps} maps on ${u.map.name}`,
+    small: nMaps < 3,
     link: href(teamId, 'utility', [], { map, agent: u.agent }),
     linkLabel: 'Utility map',
   }

@@ -42,11 +42,28 @@ Every view has its own hash URL, so back/forward, reload and sharing a link all 
     #/team/3429/utility?map=haven&agent=cypher&games=2972924_2,2972883_1   a custom pick of games
     #/team/3429/operator?map=lotus               Operator tab on one map
     #/team/3429/operator?fb=1&view=heat&pos=victim   first kills only, heatmap of where the victims were
+    #/team/3429/maps?patches=12.07,12.08         any team view, counting only those patches (kept on every link)
 
 ## Code map (`web/src/`)
 | Folder | What's in it |
 |---|---|
-| `lib/` | data loading (`data.ts`), URL routing + saved teams (`state.ts`), round types (`economy.ts`), callout label layout |
-| `components/` | shared UI: sidebar, minimap, heatmap, map card, callout labels, round-type filter |
+| `lib/` | data loading (`data.ts`), URL routing + saved teams (`state.ts`), round types (`economy.ts`), callout label layout, patch filter (`patch.ts` selection + labels, `patchContext.ts` shared state, `patchViews.ts` adds up per-patch slices, `round.ts` Python-style rounding) |
+| `components/` | shared UI: sidebar, minimap, heatmap, map card, callout labels, round-type filter, patch picker |
 | `features/<tab>/` | one folder per top-nav tab: `team` (page shell, Overview, habits), `matches` (incl. Match Viewer), `maps`, `players`, `utility`, `operator` |
 | `styles/` | global styles |
+
+## Patch filter (how it works)
+Every map record carries its game patch (`patch` "12.07", `patch_major` "12"): `ingest.py` reads GRID's
+`titleVersion` from the feed and falls back to `meta/games.csv` (column `patch`). The public files then store, next
+to the usual numbers, **summable per-patch slices** (`by_patch` in `teams/{id}.json` and `stats/{id}.json`: only
+counts, rounds, heatmap bins, zone counts, time histograms) and every per-game utility cell has its game's patch.
+
+`TeamPage` reads `?patches=`, and `lib/patchViews.ts` rebuilds the team file and stats file for that selection by
+adding up the slices and working out every % / rate in the browser (Python-style rounding, `lib/round.ts`). With
+"All patches" the pipeline's own files are used unchanged. Tabs just receive the filtered `team` / `stats`;
+the Utility tab adds up per-game cells of games on the selected patches (`utilityScope.ts`). New stats tabs
+(e.g. a generic Weapons tab) get filtering for free if they read from `stats` (or add their own counts to
+`patch_slice()` in `build_stats.py` and sum them in `combineStats()`).
+
+Check: `cd web && npm run check:patches` adds up every patch for every team and compares with the All numbers
+(3.1 M values; must print OK).

@@ -2,6 +2,7 @@
 
 import { agentName, mapName, shortDate, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
+import { patchesText } from '../../lib/patch'
 import { MapCard } from '../../components/MapCard'
 import { AgentIcon, RoleLegend } from '../../components/ui'
 
@@ -75,7 +76,7 @@ export function Overview({ team }: { team: TeamFile }) {
                     </span>
                   </div>
                   <div className="dim small">
-                    {shortDate(s.date)} · {s.event}
+                    {shortDate(s.date)} · patch {patchesText(s.maps.map((m) => m.patch))} · {s.event}
                   </div>
                 </div>
                 <div className="result-maps">

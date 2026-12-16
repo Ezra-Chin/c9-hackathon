@@ -1,7 +1,7 @@
 // Full team page: top nav (Overview | Matches | Maps | Players | Utility | Operator | Counter-Strat),
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
@@ -12,6 +12,10 @@ import { OperatorTab } from '../operator/OperatorTab'
 import { TABS, href, type Route } from '../../lib/state'
 import { UtilityTab } from '../utility/UtilityTab'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
+import { PatchPicker } from '../../components/PatchPicker'
+import { parsePatches, selectionLabel } from '../../lib/patch'
+import { PatchCtx, usePatch, type PatchFilter } from '../../lib/patchContext'
+import { statsView, teamView } from '../../lib/patchViews'
 
 export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
   const summary = teamById(teamId)
@@ -30,13 +34,27 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
   if (!summary) return <p className="lede">That team isn't in the data.</p>
   if (team === undefined) return <p className="lede">Loading {summary.name}…</p>
   if (team === null) return <p className="lede">Couldn't load {summary.name}'s report.</p>
+  return <TeamBody teamId={teamId} fullTeam={team} fullStats={stats} route={route} />
+}
+
+/** The page once the team file is loaded: applies the patch filter (?patches=) to every tab. */
+function TeamBody({ teamId, fullTeam, fullStats, route }: { teamId: string; fullTeam: TeamFile; fullStats: StatsFile | null | undefined; route: Route }) {
+  const available = useMemo(() => fullTeam.patches ?? [], [fullTeam])
+  const raw = route.query.patches
+  const filter = useMemo<PatchFilter>(() => {
+    const sel = parsePatches(raw, available)
+    const label = selectionLabel(sel, available)
+    return { sel, available, label, note: !sel ? '' : sel.size ? `${label} only` : 'No patches picked' }
+  }, [raw, available])
+  const team = useMemo(() => teamView(fullTeam, filter.sel), [fullTeam, filter])
+  const stats = useMemo(() => (fullStats ? statsView(fullStats, filter.sel) : fullStats), [fullStats, filter])
 
   const { tab, path, query } = route
   const crumbs: { label: ReactNode; href?: string }[] = [{ label: team.team.name, href: href(teamId) }]
   const tabInfo = TABS.find((t) => t.id === tab)!
   if (tab !== 'overview') crumbs.push({ label: tabInfo.label, href: href(teamId, tab) })
   if (tab === 'matches' && path[0]) {
-    const s = team.history.find((x) => x.series_id === path[0])
+    const s = fullTeam.history.find((x) => x.series_id === path[0])
     crumbs.push({ label: s ? `vs ${s.opponent.name} · ${shortDate(s.date)}` : `Match ${path[0]}`, href: href(teamId, 'matches', [path[0]]) })
     const g = s?.maps.find((m) => String(m.game) === path[1])
     if (path[1]) crumbs.push({ label: g ? `Map ${g.game}: ${mapName(g.map)}` : `Map ${path[1]}`, href: href(teamId, 'matches', [path[0], path[1]]) })
@@ -51,13 +69,16 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
   }
   if (tab === 'utility' && (query.map || query.agent)) crumbs.push({ label: [query.map && mapName(query.map), query.agent && agentName(query.agent)].filter(Boolean).join(' · ') })
 
+  const empty = filter.sel !== null && team.sample.maps === 0
   return (
-    <>
+    <PatchCtx.Provider value={filter}>
       <div className="team-top">
         <div className="team-title">
           <span className="team-title-name">{team.team.name}</span>
+          <PatchPicker available={available} sel={filter.sel} label={filter.label} />
           <span className="dim small">
-            {team.team.league} · {team.sample.maps} maps · {team.record.won}-{team.record.lost}
+            {team.team.league} · {filter.note && <b className="patch-note">{filter.note}: </b>}
+            {team.sample.maps} maps · {team.record.won}-{team.record.lost}
           </span>
         </div>
         <nav className="topnav">
@@ -71,12 +92,32 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
       </div>
       {crumbs.length > 1 ? <Breadcrumbs items={crumbs} /> : <div className="crumbs-gap" />}
 
+      {empty ? (
+        <Empty title="No patches selected">Tick at least one patch in the Patches menu next to the team name, or pick All patches.</Empty>
+      ) : (
+        <TabBody teamId={teamId} team={team} fullTeam={fullTeam} stats={stats} route={route} />
+      )}
+    </PatchCtx.Provider>
+  )
+}
+
+function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; team: TeamFile; fullTeam: TeamFile; stats: StatsFile | null | undefined; route: Route }) {
+  const { tab, path, query } = route
+  const { sel } = usePatch()
+  return (
+    <>
       {tab === 'overview' && <OverviewPage team={team} stats={stats} />}
-      {tab === 'matches' && <MatchesTab team={team} path={path} query={query} />}
+      {tab === 'matches' && <MatchesTab team={team} fullTeam={fullTeam} path={path} query={query} />}
       {tab === 'maps' && <MapsTab team={team} stats={stats} map={path[0]} query={query} />}
       {tab === 'players' && <PlayersTab team={team} stats={stats} playerId={path[0]} />}
       {tab === 'utility' && (
-        <UtilityTab key={`${teamId}/${query.map ?? ''}/${query.agent ?? ''}`} teamId={teamId} teamName={team.team.name} initialMap={query.map} initialAgent={query.agent} />
+        <UtilityTab
+          key={`${teamId}/${query.map ?? ''}/${query.agent ?? ''}/${sel ? [...sel].join(',') : 'all'}`}
+          teamId={teamId}
+          teamName={team.team.name}
+          initialMap={query.map}
+          initialAgent={query.agent}
+        />
       )}
       {tab === 'operator' && <OperatorTab team={team} stats={stats} query={query} />}
       {tab === 'counter' && (
@@ -91,6 +132,7 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
 
 function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
   const best = [...team.map_pool].filter((m) => m.played >= 3).sort((a, b) => (b.win_pct ?? 0) - (a.win_pct ?? 0))[0]
+  const { note } = usePatch()
   const events = team.sample.events
   return (
     <>
@@ -101,6 +143,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           </div>
           <h1>{team.team.name}</h1>
           <p className="lede">
+            {note && <b className="patch-note">{note}: </b>}
             {team.sample.maps} maps ({team.sample.series} matches, {team.sample.rounds.toLocaleString()} rounds) from{' '}
             {events.slice(0, 2).join(' and ')}
             {events.length > 2 && ` and ${events.length - 2} more`}, {monthYear(team.sample.first)} –{' '}

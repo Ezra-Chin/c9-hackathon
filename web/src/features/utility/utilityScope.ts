@@ -5,18 +5,26 @@
 
 import type { MapRef, RoundType, Side, SideSummary, Spot, UtilityFile, UtilityGame } from '../../lib/data'
 import type { RoundTypeFilter } from '../../lib/economy'
+import { inSel, type PatchSel } from '../../lib/patch'
+import { pyPct, pyRound } from '../../lib/round'
 
 export type Scope = 'all' | 'last' | 'custom'
 
 const BINS = 40
-const pct = (part: number, whole: number) => (whole ? Math.round((1000 * part) / whole) / 10 : 0)
+// Python round() digits, like the pipeline, so a scope covering every game shows the All numbers exactly
+const pct = (part: number, whole: number) => pyPct(part, whole) ?? 0
 
-/** The games a scope covers (null = all, use the exact summaries). */
-export function scopeKeys(data: UtilityFile, scope: Scope, picked: Set<string>): Set<string> | null {
-  if (scope === 'all' || !data.games?.length) return null
-  if (scope === 'last') return new Set([data.games[0].key])
-  return new Set(data.games.filter((g) => picked.has(g.key)).map((g) => g.key))
+/** The games a scope covers (null = all, use the exact summaries). `games` = the file's games on the
+ *  selected patches (newest first); `filtered` = a patch filter is on, so even "All matches" is a sum. */
+export function scopeKeys(games: UtilityGame[], scope: Scope, picked: Set<string>, filtered = false): Set<string> | null {
+  if (!games.length) return filtered ? new Set() : null
+  if (scope === 'last') return new Set([games[0].key])
+  if (scope === 'custom') return new Set(games.filter((g) => picked.has(g.key)).map((g) => g.key))
+  return filtered ? new Set(games.map((g) => g.key)) : null
 }
+
+/** The file's games on the selected patches (all of them with no filter). */
+export const gamesOnPatches = (data: UtilityFile, sel: PatchSel) => (data.games ?? []).filter((g) => inSel(sel, g.patch))
 
 /** Rounds on one side in the selected games, for one round type (or all). */
 export function scopedRounds(games: UtilityGame[], keys: Set<string>, side: Side, rt: RoundTypeFilter): number {
@@ -79,7 +87,7 @@ export function scopedSummary(
     casts,
     rounds,
     rounds_with_cast: withCast,
-    per_round: rounds ? Math.round((100 * casts) / rounds) / 100 : 0,
+    per_round: rounds ? pyRound(casts / rounds, 2) : 0,
     buy_phase_pct: pct(buy, casts),
     setup_pct: pct(setup, casts),
     regions: [...regionCount.entries()].sort((a, b) => b[1] - a[1]).map(([region, count]) => ({ region, count, pct: pct(count, casts) })),

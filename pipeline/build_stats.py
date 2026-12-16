@@ -214,10 +214,10 @@ def zones(items: list[tuple[str, list[float], bool]], total: int) -> list[dict]:
 
 # ---------------------------------------------------------------- one team
 
-def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
-    """maps = ingest summaries this team played; scans = game_id -> scanned rounds."""
+def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
+    """Raw per-team counters (players, first contact, Operator) over the given maps. build_team() turns them
+    into the public summary; patch_slice() into summable per-patch counts."""
     maps = sorted(maps, key=lambda m: m["date"])
-    latest_players = {p["id"] for t in maps[-1]["teams"] if t["id"] == team_id for p in t["players"]}
 
     P: dict[str, dict] = {}
     def player(pid, name):
@@ -286,7 +286,7 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
                                             "vname": v.get("name", "?"), "vagent": v.get("agent"),
                                             "round": r["n"], "series": m["series_id"],
                                             "game": m.get("game_number"), "date": m["date"],
-                                            "opp": foe.get("name", "?")})
+                                            "patch": m.get("patch"), "opp": foe.get("name", "?")})
                     alive["them"] -= 1
                 elif k["v"] in ours:
                     alive["us"] -= 1
@@ -346,6 +346,21 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
                     if first["vxy"]:
                         f["fd_xy"].append(first["vxy"])
                     f["zone_items"].append((first["vat"], first["vxy"], False))
+
+    return {"P": P, "fc": fc, "op": op, "rounds_by_map": rounds_by_map, "maps_by_map": maps_by_map,
+            "scanned_maps": scanned_maps, "maps": len(maps)}
+
+
+def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
+    """maps = ingest summaries this team played; scans = game_id -> scanned rounds."""
+    maps = sorted(maps, key=lambda m: m["date"])
+    latest_players = {p["id"] for t in maps[-1]["teams"] if t["id"] == team_id for p in t["players"]}
+    acc = accumulate(team_id, maps, scans)
+    P, fc, op = acc["P"], acc["fc"], acc["op"]
+    rounds_by_map, maps_by_map, scanned_maps = acc["rounds_by_map"], acc["maps_by_map"], acc["scanned_maps"]
+    by_patch = defaultdict(list)
+    for m in maps:
+        by_patch[m.get("patch") or "?"].append(m)
 
     # ---- players
     players = []
@@ -445,7 +460,7 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
         "map": k["map"], "p": k["p"], "name": name_of.get(k["p"], "?"), "agent": k["agent"],
         "v": k["v"], "vname": k["vname"], "vagent": k["vagent"], "side": k["side"], "fb": k["fb"],
         "round": k["round"], "t": k["t"], "kxy": k["xy"], "vxy": k["vxy"], "kat": k["at"], "vat": k["vat"],
-        "series": k["series"], "game": k["game"], "date": k["date"], "opp": k["opp"],
+        "series": k["series"], "game": k["game"], "date": k["date"], "patch": k["patch"], "opp": k["opp"],
     } for k in K]
 
     return {
@@ -453,6 +468,10 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
         "team": {"id": team_id},
         "sample": {"maps": len(maps), "maps_with_events": scanned_maps, "rounds": sum(rounds_by_map.values())},
         "players": players, "maps": maps_out, "operator": operator,
+        # summable counts per patch ("12.07") behind every number above, for the website's patch filter;
+        # see patch_slice(). Adding every patch's slice gives exactly the numbers above.
+        "by_patch": {p: patch_slice(accumulate(team_id, ms, scans))
+                     for p, ms in sorted(by_patch.items(), key=lambda kv: patch_sort(kv[0]))},
         "settings": {"heatmap_bins": HEATMAP_BINS, "op_timing": [lab for *_, lab in OP_TIMING]},
         "notes": {
             "acs": "ACS is our estimate: damage + 150/130/110/90/70 per kill (by enemies alive) + 50 per extra "
@@ -462,6 +481,90 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
             "op_buy": "Op buy rate = rounds where the player held an Operator when the buy phase ended.",
         },
     }
+
+
+# ---------------------------------------------------------------- per-patch slices
+
+def patch_sort(p: str) -> tuple:
+    try:
+        return tuple(int(x) for x in p.split("."))
+    except ValueError:
+        return (10_000,)
+
+
+def cells(points: list[list[float]]) -> list[list[int]]:
+    """Sparse 40x40 heatmap cells [[col, row, n], ...] (same grid as bins())."""
+    return bins(points)["cells"]
+
+
+def zone_rows(items: list[tuple[str, list[float], bool]]) -> list[list]:
+    """First contact per nearest callout, split into first kills and first deaths, each with its own centre:
+    [[zone, first kills, x, y, first deaths, x, y], ...]. Centres follow the zones() licence rule (from fewer
+    than 3 events: snapped to a coarse 5% grid, else 1%); the website weights them by count when it adds
+    patches up (zone positions are only drawn as numbered markers)."""
+    by = defaultdict(lambda: ([], []))
+    for at, xy, won in items:
+        if at and xy:
+            by[at][0 if won else 1].append(xy)
+
+    def centre(xs):
+        if not xs:
+            return [0, 0, 0]
+        step = 0.05 if len(xs) < 3 else 0.01
+        snap = lambda v: round(round(v / step) * step, 4)  # noqa: E731
+        return [len(xs), snap(statistics.fmean(p[0] for p in xs)), snap(statistics.fmean(p[1] for p in xs))]
+    return [[at, *centre(fk), *centre(fd)] for at, (fk, fd) in sorted(by.items())]
+
+
+def patch_slice(acc: dict) -> dict:
+    """Summable counts for one patch (keys kept short; the files are per team x patch).
+
+    maps, maps_with_events, rounds
+    players  {id: {name, maps, rounds, agents: {agent: maps}, k, d, a, dmg, cs (combat score points), fk, fd,
+              op_kills, op_rounds, by_map: {map: {maps, rounds, k, d, a, dmg, fk, fd, agents}}}}
+    fc       first contact {map: {maps, rounds, attacker|defender: {rounds, contacts, fk, fd, wfk, wfd,
+              t: [[tenths of a second, n], ...] (first-kill time histogram; times are kept to 0.1 s,
+              so the website's median is exact),
+              fkh / fdh: heatmap cells, z: zone_rows()}}}  ("Both sides" = attacker + defender)
+    op       Operator: cube (same layout as operator.cube) + agents {player: {agent: Op kills}}
+    """
+    P, fc, op = acc["P"], acc["fc"], acc["op"]
+    K = op["kills"]
+    players = {}
+    for e in P.values():
+        players[e["id"]] = {
+            **{k: e[k] for k in ("name", "maps", "rounds", "k", "d", "a", "dmg", "cs", "fk", "fd", "op_kills", "op_rounds")},
+            "agents": dict(e["agents"]),
+            "by_map": {mk: {**{k: b[k] for k in ("maps", "rounds", "k", "d", "a", "dmg", "fk", "fd")},
+                            "agents": dict(b["agents"])} for mk, b in e["by_map"].items()},
+        }
+    fc_out = {}
+    for mk, sides in fc.items():
+        out = {"maps": acc["maps_by_map"][mk], "rounds": acc["rounds_by_map"][mk]}
+        for side, f in sides.items():
+            if side == "all":
+                continue
+            t = Counter(int(round(x * 10)) for x in f["times"])
+            out[side] = {"rounds": f["rounds"], "contacts": f["contacts"], "fk": f["fk"], "fd": f["fd"],
+                         "wfk": f["won_after_fk"], "wfd": f["won_after_fd"], "t": sorted([k, n] for k, n in t.items()),
+                         "fkh": cells(f["fk_xy"]), "fdh": cells(f["fd_xy"]), "z": zone_rows(f["zone_items"])}
+        fc_out[mk] = out
+    cube = {
+        "kills": [[*key, n] for key, n in sorted(Counter(
+            (k["map"], k["p"], k["side"], int(k["fb"]), timing_idx(k["t"])) for k in K).items())],
+        "spots": [[*key, n] for key, n in sorted(Counter(
+            (k["map"], k["p"], k["side"], int(k["fb"]), k["at"]) for k in K if k["at"]).items())],
+        "heat": {mk: [[*key, n] for key, n in sorted(Counter(
+            (k["p"], k["side"], int(k["fb"]), w, int(xy[0] * HEATMAP_BINS), int(xy[1] * HEATMAP_BINS))
+            for k in K if k["map"] == mk for w, xy in ((0, k["xy"]), (1, k["vxy"]))
+            if xy and 0 <= xy[0] < 1 and 0 <= xy[1] < 1).items())] for mk in sorted({k["map"] for k in K})},
+        "held": [[mk, pid, side, n, o] for (mk, pid, side), (n, o) in sorted(op["held"].items())],
+    }
+    agents = defaultdict(Counter)
+    for k in K:
+        agents[k["p"]][k["agent"]] += 1
+    return {"maps": acc["maps"], "maps_with_events": acc["scanned_maps"], "rounds": sum(acc["rounds_by_map"].values()),
+            "players": players, "fc": fc_out, "op": {"cube": cube, "agents": {p: dict(c) for p, c in agents.items()}}}
 
 
 # ---------------------------------------------------------------- main

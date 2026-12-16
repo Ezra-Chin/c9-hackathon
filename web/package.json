@@ -10,6 +10,7 @@
     "lint": "oxlint src",
     "typecheck": "tsc -b",
     "check": "tsc -b && oxlint src",
+    "check:patches": "rolldown scripts/patch-sum-check.ts --platform node --format esm -o node_modules/.cache/patch-sum-check.mjs && node node_modules/.cache/patch-sum-check.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

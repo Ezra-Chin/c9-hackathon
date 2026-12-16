@@ -6,17 +6,21 @@ import { MAPS, mapName, pctText, shortDate, type FirstContactSide, type StatsFil
 import { MapCard } from '../../components/MapCard'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, Empty, Minimap, RoleLegend, SampleWarn, Stat } from '../../components/ui'
+import { patchLabel } from '../../lib/patch'
+import { usePatch } from '../../lib/patchContext'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
 
 export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: StatsFile | null | undefined; map?: string; query: Record<string, string> }) {
+  const { note } = usePatch()
   if (!map) {
     return (
       <section className="section">
         <div className="section-head">
           <h2>Map pool</h2>
           <span className="dim">
+            {note && <b className="patch-note">{note}: </b>}
             {team.map_pool.length} maps · click one for sides, pistols, comps, results and first contact zones · <RoleLegend />
           </span>
         </div>
@@ -37,8 +41,9 @@ type Side = 'all' | 'attacker' | 'defender'
 
 function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile | null | undefined; map: string; side: Side }) {
   const id = team.team.id
+  const { note } = usePatch()
   const m = team.map_pool.find((x) => x.map === map)
-  if (!m) return <Empty title={`${team.team.name} hasn't played ${mapName(map)} in this data`} />
+  if (!m) return <Empty title={`${team.team.name} hasn't played ${mapName(map)} ${note ? `on ${note.replace(/ only$/, '')}` : 'in this data'}`} />
   const results = team.history.flatMap((s) => s.maps.filter((x) => x.map === map).map((x) => ({ s, x })))
   const fcAll = stats?.maps[map]
   const fc: FirstContactSide | undefined = fcAll?.[side]
@@ -52,6 +57,7 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
           <div className="eyebrow">Map report · {team.team.name}</div>
           <h1>{mapName(map)}</h1>
           <p className="lede">
+            {note && <b className="patch-note">{note}: </b>}
             {m.played} {m.played === 1 ? 'map' : 'maps'}, {m.rounds_played} rounds · last played {shortDate(m.last_played)}
             {small && <SampleWarn>small sample</SampleWarn>}
           </p>
@@ -119,7 +125,7 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
                   vs {s.opponent.name} <span className="score">{x.score}–{x.opp_score}</span>
                 </div>
                 <div className="dim small">
-                  {shortDate(s.date)} · {s.event}
+                  {shortDate(s.date)} · patch {patchLabel(x.patch)} · {s.event}
                   {x.first_side && ` · started on ${x.first_side === 'attacker' ? 'attack' : 'defense'}`}
                 </div>
               </div>

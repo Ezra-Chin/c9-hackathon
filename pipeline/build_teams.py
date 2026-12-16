@@ -4,7 +4,9 @@ Input:  pipeline/out/maps.json (made by ingest.py; local only)
 Output (committed, aggregates only, no per-event data):
     public-data/teams/index.json      every team: id, name, league/region, maps, series, date range
     public-data/teams/{teamId}.json   the team page "Overview": record, map pool with attack/defense
-                                      round win %, most-played comps per map, roster, recent results
+                                      round win %, most-played comps per map, roster, match history (with
+                                      each map's patch), plus `by_patch`: the same numbers as summable
+                                      counts per patch ("12.07") for the website's patch filter
     public-data/maps.json             minimap image + callouts for every map (public valorant-api.com data)
     public-data/agents.json           agent roles, icons and ability names (public valorant-api.com data)
 
@@ -16,7 +18,7 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 
-from common import OUT, PUBLIC
+from common import OUT, PUBLIC, patch_major
 from geometry import AGENTS_REF, MAPS_REF
 
 MAPS_IN = OUT / "maps.json"
@@ -100,14 +102,17 @@ def build_team(team_id: str, maps: list[dict]) -> dict:
     for m in maps:
         s = series.setdefault(m["series_id"], {
             "series_id": m["series_id"], "date": m["date"], "event": m["event"], "stage": stage_of(m["tournament"]),
+            "patch": m.get("patch"),
             "opponent": {"id": theirs(m)["id"], "name": theirs(m)["name"]},
             "maps_won": 0, "maps_lost": 0, "maps": []})
         won = m["winner"] == team_id
         s["maps_won" if won else "maps_lost"] += 1
         s["maps"].append({"map": m["map"], "game": m["game_number"], "score": mine(m)["score"],
-                          "opp_score": theirs(m)["score"], "won": won, "first_side": mine(m)["first_side"]})
+                          "opp_score": theirs(m)["score"], "won": won, "first_side": mine(m)["first_side"],
+                          "patch": m.get("patch")})
     for s in series.values():
         s["maps"].sort(key=lambda x: x["game"] or 0)
+        s["patch"] = max((x["patch"] for x in s["maps"] if x["patch"]), default=None)  # newest patch in the match
     history = sorted(series.values(), key=lambda s: s["date"], reverse=True)
     recent = history[:RECENT_SERIES]
 
@@ -132,8 +137,83 @@ def build_team(team_id: str, maps: list[dict]) -> dict:
         "roster": roster,
         "recent": recent,
         "history": history,   # every match (series) in the data, newest first; results only
+        # patches this team played, and summable per-patch slices of every number
+        # above, so the website can filter by patch: sum the chosen slices, then work out % (see patch_slice)
+        "patches": patch_list(maps),
+        "by_patch": {p: patch_slice(team_id, [m for m in maps if patch_key(m) == p])
+                     for p in sorted({patch_key(m) for m in maps}, key=patch_sort)},
         "note": "Only maps that passed Recon's validation are counted (see README: what counts as a match).",
     }
+
+
+def patch_key(m: dict) -> str:
+    """The patch a map was played on ("12.07"), "?" if GRID didn't say."""
+    return m.get("patch") or "?"
+
+
+def patch_sort(p: str) -> tuple:
+    """'9.10' < '10.02' < '12.07' (numeric), unknown last."""
+    try:
+        return tuple(int(x) for x in p.split("."))
+    except ValueError:
+        return (10_000,)
+
+
+def patch_list(maps: list[dict]) -> list[dict]:
+    """[{patch: "12.07", major: "12", maps: 5}] oldest patch first (only patches this team played)."""
+    n = Counter(patch_key(m) for m in maps)
+    return [{"patch": p, "major": patch_major(p) or "?", "maps": n[p]} for p in sorted(n, key=patch_sort)]
+
+
+def patch_slice(team_id: str, maps: list[dict]) -> dict:
+    """The overview's raw counts for one patch. Everything is a count (or a first / last date), so the
+    website can add slices for any set of big patches and derive the percentages itself.
+
+    maps/won/rounds   maps played, maps won, rounds played
+    first/last        first and last map date
+    events            {event: maps}
+    sides             {attack|defense|pistols: [played, won]}
+    pool              {map: {n: maps, w: won, r: rounds, atk/def/pis: [played, won], last: date,
+                             comps: [[agents..., maps, won], ...] (every comp, not just the top 3)}}
+    roster            {player id: {name, maps, last, agents: {agent: maps}}}
+    agents            {agent: picks}
+    """
+    maps = sorted(maps, key=lambda m: m["date"])
+    mine = lambda m: next(t for t in m["teams"] if t["id"] == team_id)      # noqa: E731
+    out = {"maps": len(maps), "won": sum(1 for m in maps if m["winner"] == team_id),
+           "rounds": sum(m["rounds_played"] for m in maps), "first": maps[0]["date"], "last": maps[-1]["date"],
+           "events": dict(Counter(m["event"] for m in maps)), "sides": {}, "pool": {}, "roster": {}, "agents": {}}
+    for key, side in (("attack", "attacker"), ("defense", "defender")):
+        out["sides"][key] = [sum(mine(m)["rounds"][side][k] for m in maps) for k in ("played", "won")]
+    out["sides"]["pistols"] = [sum(mine(m)["pistols"][k] for m in maps) for k in ("played", "won")]
+    for m in maps:
+        t, won = mine(m), m["winner"] == team_id
+        p = out["pool"].setdefault(m["map"], {"n": 0, "w": 0, "r": 0, "atk": [0, 0], "def": [0, 0], "pis": [0, 0],
+                                               "last": "", "comps": {}})
+        p["n"] += 1
+        p["w"] += won
+        p["r"] += m["rounds_played"]
+        for k, side in (("atk", "attacker"), ("def", "defender")):
+            p[k][0] += t["rounds"][side]["played"]
+            p[k][1] += t["rounds"][side]["won"]
+        p["pis"][0] += t["pistols"]["played"]
+        p["pis"][1] += t["pistols"]["won"]
+        p["last"] = m["date"]
+        comp = tuple(sorted(x["agent"] for x in t["players"]))
+        c = p["comps"].setdefault(comp, [0, 0])
+        c[0] += 1
+        c[1] += won
+        for x in t["players"]:
+            e = out["roster"].setdefault(x["id"], {"name": x["name"], "maps": 0, "last": "", "agents": Counter()})
+            e["name"], e["last"] = x["name"], m["date"]
+            e["maps"] += 1
+            e["agents"][x["agent"]] += 1
+            out["agents"][x["agent"]] = out["agents"].get(x["agent"], 0) + 1
+    for p in out["pool"].values():
+        p["comps"] = [[*comp, n, w] for comp, (n, w) in p["comps"].items()]
+    for e in out["roster"].values():
+        e["agents"] = dict(e["agents"])
+    return out
 
 
 def build_refs() -> None:

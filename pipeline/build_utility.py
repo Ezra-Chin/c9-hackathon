@@ -178,7 +178,7 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
 def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, game_key: dict):
     """Per-game aggregates the website can add up for any set of games (the Utility tab's match scope).
 
-    games    [{key, date, event, opponent, score: [us, them], won, rounds: {round type: {side: n}}}], newest first
+    games    [{key, date, event, patch, opponent, score: [us, them], won, rounds: {round type: {side: n}}}], newest first
     zones    [[callout name, region], ...]  (spots for a game selection are grouped by nearest callout, and
              drawn at the callout's own public position, so no cast position is published)
     per_game {game key: {ability: {side: {round type: [casts, buy phase casts, setup casts, rounds with a cast,
@@ -193,7 +193,7 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
         for n, _w, sides in m["round_log"]:
             if c.team_id in sides:
                 rounds[round_type.get((m["game_id"], n), "unknown")][sides[c.team_id]] += 1
-        games.append({"key": game_key[m["game_id"]], "date": m["date"], "event": m["event"],
+        games.append({"key": game_key[m["game_id"]], "date": m["date"], "event": m["event"], "patch": m.get("patch"),
                       "opponent": them["name"], "score": [us["score"], them["score"]],
                       "won": m["winner"] == c.team_id, "rounds": {rt: dict(v) for rt, v in rounds.items()}})
 
@@ -413,6 +413,8 @@ def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo) -> t
     return {
         "map": c.map_name, "agent": c.agent, "file": f"{name}.json",
         "maps": len(c.maps), "rounds": dict(rounds_per_side), "casts": len(casts),
+        # maps per patch ("12.07": 3), so the patch filter can hide map + agent combos not played on it
+        "patches": dict(sorted(Counter(m.get("patch") or "?" for m in c.maps).items())),
         "players": [p for p, _ in players.most_common()],
         "abilities": {a: {s: v["casts"] for s, v in sides.items()} for a, sides in abilities.items()},
     }, summary

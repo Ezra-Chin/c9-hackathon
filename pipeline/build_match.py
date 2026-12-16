@@ -303,6 +303,7 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
         "seriesId": game["series_id"], "gameId": gid, "gameNumber": int(game["game_number"]),
         "event": series_row.get("event", ""), "stage": series_row.get("stage", ""),
         "date": (game.get("started_at") or series_row.get("scheduled_start", ""))[:10],
+        "patch": game.get("patch") or None,   # game version from meta/games.csv, e.g. "12.07"
         "map": {"name": mp.name, "image": mp.image,
                 "callouts": [{"name": c["name"], "xy": uv(c)} for c in mp.callouts]},
         "teams": teams, "winner": game["winner_team_id"],
@@ -349,7 +350,7 @@ def build_series(grid: Path, series_id: str, ctx: dict) -> list[dict]:
         t = {x["id"]: x for x in data["teams"]}
         entries.append({"file": name, "seriesId": series_id, "gameNumber": data["gameNumber"],
                         "map": mp.name, "teams": data["teams"], "winner": data["winner"],
-                        "rounds": len(data["rounds"]), "date": data["date"],
+                        "rounds": len(data["rounds"]), "date": data["date"], "patch": data["patch"],
                         "event": data["event"], "stage": data["stage"]})
         casts = sum(len(r["casts"]) for r in data["rounds"])
         print(f"  {series_id} game {g['game_number']} {mp.name:8s} "
