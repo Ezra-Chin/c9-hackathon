@@ -13,9 +13,11 @@ finished VALORANT score. Restarted maps that GRID rolled back are skipped. (One 
 finished is dropped with a warning instead of losing the whole map.) Every skipped map and the reason is in
 `pipeline/out/validation_report.md`.
 
-`ingest.py` is built around `ingest_series(events_path, supplement_path=None)`, which only needs the match files
-themselves. The pre-loaded data is that function run over a folder of 857 files, so a later "upload a match"
-feature can call the same function.
+`ingest.py` is built around `read_series(events_path, supplement_path=None)`, which only needs the match files
+themselves and returns the database rows for that match. The pre-loaded data is that function run over a folder of
+857 files and loaded into DuckDB (`pipeline/out/recon.duckdb`, see [database.md](database.md)), so a later "upload a
+match" feature can call the same function. Skipped maps are kept in the database (`games.valid = false`) but no
+number on the site uses them.
 
 ## Notes on the numbers
 - Positions are where the player was **standing** when they used the ability, not where the utility ended up

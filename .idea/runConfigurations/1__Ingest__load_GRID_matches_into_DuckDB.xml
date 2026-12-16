@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="1. Ingest GRID matches" type="PythonConfigurationType" factoryName="Python" folderName="Pipeline">
+  <configuration default="false" name="1. Ingest: load GRID matches into DuckDB" type="PythonConfigurationType" factoryName="Python" folderName="Pipeline">
     <module name="recon" />
     <option name="ENV_FILES" value="" />
     <option name="INTERPRETER_OPTIONS" value="" />
@@ -12,6 +12,8 @@
     <option name="IS_MODULE_SDK" value="true" />
     <option name="ADD_CONTENT_ROOTS" value="true" />
     <option name="ADD_SOURCE_ROOTS" value="true" />
+    <option name="RUN_TOOL" value="" />
+    <option name="RUN_AS_SCRIPT" value="" />
     <option name="SCRIPT_NAME" value="$PROJECT_DIR$/pipeline/ingest.py" />
     <option name="PARAMETERS" value="" />
     <option name="SHOW_COMMAND_LINE" value="false" />

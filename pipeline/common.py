@@ -1,11 +1,10 @@
-"""Shared paths and small file helpers for the Recon pipeline scripts.
+"""Shared paths and small file helpers for the Recon pipeline scripts (zstd JSONL reading, timestamps).
 
 Every script is run as `python pipeline/<script>.py`, so this folder is on sys.path and
 `from common import ...` works (PyCharm: pipeline/ is marked as a source root in .idea/recon.iml).
 """
 from __future__ import annotations
 
-import csv
 import io
 import json
 import re
@@ -17,7 +16,7 @@ import zstandard
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_GRID = REPO.parent / "grid-data"   # sibling clone of the GRID starter repo, never committed
 REF = REPO / "pipeline" / "ref"            # public valorant-api.com data (maps, agents)
-OUT = REPO / "pipeline" / "out"            # git-ignored cache written by ingest.py / build_stats.py
+OUT = REPO / "pipeline" / "out"            # git-ignored: recon.duckdb + validation report (ingest.py)
 PUBLIC = REPO / "public-data"              # committed: aggregates only
 LOCAL = REPO / "web" / "local-data"        # git-ignored, served by the dev server only
 
@@ -33,11 +32,6 @@ def read_zst_jsonl(path: Path):
     for line in read_zst_lines(path):
         if line.strip():
             yield json.loads(line)
-
-
-def read_csv(path: Path) -> list[dict]:
-    with open(path, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
 
 
 def to_seconds(iso: str) -> float:

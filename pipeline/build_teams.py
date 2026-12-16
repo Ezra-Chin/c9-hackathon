@@ -1,6 +1,7 @@
-"""Recon pipeline, step 2: one overview file per team, built from the ingested maps.
+"""Recon pipeline, step 2: one overview file per team, built from the valid maps in the database.
 
-Input:  pipeline/out/maps.json (made by ingest.py; local only)
+Input:  pipeline/out/recon.duckdb (made by ingest.py; local only). The per-team side / pistol / score
+        counts of every map come straight from SQL (db.TEAM_MAP_SQL, via db.map_summaries).
 Output (committed, aggregates only, no per-event data):
     public-data/teams/index.json      every team: id, name, league/region, maps, series, date range
     public-data/teams/{teamId}.json   the team page "Overview": record, map pool with attack/defense
@@ -18,10 +19,10 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 
-from common import OUT, PUBLIC, patch_major
+import db
+from common import PUBLIC, patch_major
 from geometry import AGENTS_REF, MAPS_REF
 
-MAPS_IN = OUT / "maps.json"
 TEAMS_OUT = PUBLIC / "teams"
 
 RECENT_SERIES = 10   # how many recent matches to list on the team page
@@ -45,7 +46,7 @@ def side_block(played: int, won: int) -> dict:
 
 
 def build_team(team_id: str, maps: list[dict]) -> dict:
-    """Overview for one team from the maps it played (each map dict is an ingest summary)."""
+    """Overview for one team from the maps it played (each map dict is a db.map_summaries() entry)."""
     maps = sorted(maps, key=lambda m: m["date"])
     mine = lambda m: next(t for t in m["teams"] if t["id"] == team_id)      # noqa: E731
     theirs = lambda m: next(t for t in m["teams"] if t["id"] != team_id)    # noqa: E731
@@ -248,7 +249,8 @@ def build_refs() -> None:
 
 
 def main() -> None:
-    maps = json.loads(MAPS_IN.read_text())
+    with db.connect() as con:
+        maps = db.map_summaries(con)
     by_team: dict[str, list] = defaultdict(list)
     for m in maps:
         for t in m["teams"]:

@@ -33,8 +33,11 @@ Full tour: [docs/features.md](docs/features.md).
   web app (`web/`). The project files are committed in [`.idea/`](.idea), so it opens ready to go: the `.venv`
   interpreter, `pipeline/` marked as a source root, and the big generated folders excluded from indexing.
 - **Run configurations**, shared in [`.idea/runConfigurations/`](.idea/runConfigurations): one click for each pipeline
-  step (ingest, teams, utility, stats, Match Viewer files), the whole pipeline, and the web app's dev server,
+  step (ingest into DuckDB, teams, utility, stats, Match Viewer files), the whole pipeline, and the web app's dev server,
   type-check + lint and production build.
+- **Database tools** (DataGrip / PyCharm's Database tool window): the pipeline's DuckDB database opens as a data
+  source; [`docs/queries/examples.sql`](docs/queries/examples.sql) has ready-to-run scouting queries
+  ([how to connect](docs/database.md#open-it-in-datagrip)).
 - **Git integration**: the repo was published with *Share Project on GitHub* and is committed from the IDE's Git tools.
 - TODO (Ezra): how Junie / AI Assistant were used.
 
@@ -43,20 +46,22 @@ You need Python 3.10+, Node 20.19+ (or 22.12+) and, to rebuild the data, the GRI
 `git clone https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../grid-data`
 
 ```bash
-make setup        # .venv + Python packages + npm packages
-make data         # run the whole pipeline (needs ../grid-data)
+make setup        # .venv + Python packages (incl. DuckDB) + npm packages
+make data         # load the GRID data into DuckDB, then build everything (needs ../grid-data)
 make dev          # website on http://localhost:5173
 ```
 
 No GRID data? The committed aggregates are enough for the website: `cd web && npm install && npm run dev`.
 (Utility dots and Weapons pinpoints come from `make data`, the Match Viewer from `make match`; both stay on your machine.)
-Other targets: `make data-quick` (Cloud9 teams only), `make match`, `make build`, `make check`.
+Other targets: `make db` (only load / update the database), `make data-quick` (Cloud9 teams only), `make match`,
+`make build`, `make check`. All match data lives in one local DuckDB file, `pipeline/out/recon.duckdb`, which you can
+open and query in DataGrip or PyCharm: [docs/database.md](docs/database.md).
 In PyCharm, use the run configurations instead.
 
 ## Repo map
 ```
 recon/
-├── pipeline/        Python: GRID data -> summary JSON (ingest, build_teams, build_utility, build_stats, build_match)
+├── pipeline/        Python: GRID data -> DuckDB (ingest) -> summary JSON (build_teams, build_utility, build_stats, build_match)
 ├── public-data/     generated aggregates the website reads (committed; no raw data)
 ├── web/             the website: React + TypeScript + Vite
 │   └── src/         lib/ (data, routing), components/ (shared UI), features/<tab>/, styles/
@@ -65,6 +70,7 @@ recon/
 └── Makefile         setup / data / dev / build / check
 ```
 More: [pipeline/README.md](pipeline/README.md), [web/README.md](web/README.md), [docs/architecture.md](docs/architecture.md),
+[docs/database.md](docs/database.md) (the DuckDB schema + example SQL),
 [docs/design/](docs/design) (the original design mockup).
 
 ## Data & licence

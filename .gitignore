@@ -3,6 +3,9 @@ grid-data/
 *.jsonl
 *.jsonl.zst
 pipeline/out/
+# the DuckDB database holds per-event data derived from GRID: never commit it, wherever it lives
+*.duckdb
+*.duckdb.wal
 .venv/
 node_modules/
 web/dist/

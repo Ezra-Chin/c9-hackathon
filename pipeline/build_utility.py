@@ -1,6 +1,6 @@
 """Recon pipeline, step 3: where does a team's sentinel / controller set up their utility?
 
-Needs pipeline/ingest.py to have run first (it writes the local cache in pipeline/out/).
+Reads the DuckDB database (pipeline/ingest.py must have run first).
 Writes small summary JSON files that the website's Utility tab draws on the minimap.
 
 One team / map / agent (the original example):
@@ -11,16 +11,16 @@ Batch: every map and every sentinel + controller agent a team played:
     .venv/bin/python pipeline/build_utility.py --batch --all          # every team in the data
 
 What it does, step by step:
-  1. From the ingested maps (pipeline/out/maps.json) find every valid map the team played on the
-     chosen map with someone on the chosen agent, and count the rounds they played on each side.
-  2. From the ingest cache (pipeline/out/series/*.json) get, for every ability cast, which round it
-     was, which side the team was on, and whether it happened during the buy phase.
-  3. Join each cast to the ability supplement (via grid_event_id) to get the precise spot where the
-     player was STANDING when they cast it. (Nobody records where the utility itself lands.)
+  1. From the valid maps (db.map_summaries) find every map the team played on the chosen map with
+     someone on the chosen agent, and count the rounds they played on each side.
+  2. From the database's ability_casts table get every supplement cast of those players with its round,
+     the team's side and whether it happened during the buy phase (the supplement row is joined to its
+     main-feed event by GRID event id), and the precise spot where the player was STANDING when they
+     cast it. (Nobody records where the utility itself lands.)
   4. Group nearby casts into "spots", name each spot after the nearest callout from
      valorant-api.com, and build a coarse heatmap grid.
-  5. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy, from
-     pipeline/economy.py), so the Utility tab can filter by how much the team spent that round.
+  5. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy:
+     team_rounds.round_type, see economy.py), so the Utility tab can filter by how much the team spent.
 
 Data licence: the GRID data may not be redistributed. The files written to public-data/ (committed)
 only hold aggregates: counts, percentages, spot centres (snapped to a coarse 5% grid when a spot has
@@ -42,15 +42,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import time
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
 
-from common import DEFAULT_GRID, LOCAL, OUT as INGEST_OUT, PUBLIC, read_zst_jsonl
-from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES, classify_map
+import db
+from common import LOCAL, PUBLIC
+from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES
 from geometry import MapInfo, load_map
 
 PUBLIC_OUT = PUBLIC / "utility"      # committed: aggregates only
@@ -66,19 +64,6 @@ TOP_SPOTS = 8
 SENTINELS = ["cypher", "killjoy", "chamber", "vyse", "deadlock", "sage", "veto"]
 CONTROLLERS = ["omen", "viper", "brimstone", "astra", "harbor", "clove", "miks"]
 BATCH_AGENTS = SENTINELS + CONTROLLERS
-
-
-# ---------------------------------------------------------------- supplement positions
-
-def standing_position(cast: dict) -> dict | None:
-    """Best estimate of where the caster stood, following the supplement README."""
-    q = cast["quality"]
-    if q == "missing_both":
-        return None
-    if q == "gap_exceeded":  # one frame is far away (player probably died): use the closer frame
-        frames = [f for f in (cast["frame_before"], cast["frame_after"]) if f]
-        return min(frames, key=lambda f: abs(f["offset_ms"]))["position"]
-    return (cast.get("interpolated") or {}).get("position")
 
 
 # ---------------------------------------------------------------- clustering
@@ -254,13 +239,6 @@ class Combo:
         return f"{self.team_id}/{self.map_name}_{self.agent.replace('/', '')}"
 
 
-def load_ingested_maps() -> list[dict]:
-    path = INGEST_OUT / "maps.json"
-    if not path.exists():
-        raise SystemExit("pipeline/out/maps.json is missing: run `.venv/bin/python pipeline/ingest.py` first")
-    return sorted(json.loads(path.read_text()), key=lambda m: m["date"])
-
-
 def find_combos(maps: list[dict], teams: set[str] | None, map_filter: str | None,
                 agents: list[str]) -> list[Combo]:
     """Every (team, map, agent) with at least one valid map that has ability data."""
@@ -283,51 +261,60 @@ def find_combos(maps: list[dict], teams: set[str] | None, map_filter: str | None
     return list(combos.values())
 
 
-def collect_series(args: tuple[str, str, dict]) -> dict[str, list]:
-    """Process-pool worker: all wanted casts in one series, grouped by combo key.
+# Every ability-supplement row (in file order) with the round clock of its main-feed event. "ctx" = that
+# event in a valid map, with its round / side / buy-phase timing (NULL if GRID's feed has no round for it).
+SUPPLEMENT_CASTS_SQL = """
+    SELECT s.series_id, s.game_id, s.player_id, s.sup_in_grid, s.ability, s.x, s.y, s.quality,
+           ctx.game_id, ctx.round_number, ctx.side, ctx.in_buy_phase, ctx.secs_after_buy
+    FROM ability_casts s
+    LEFT JOIN (SELECT c.* FROM ability_casts c JOIN games g USING (game_id)
+               WHERE g.valid AND c.in_buy_phase IS NOT NULL) ctx ON ctx.cast_id = s.sup_event_id
+    WHERE s.in_supplement
+    ORDER BY s.series_id, s.sup_line
+"""
 
-    `wanted` maps "game_id|player_id" -> [combo keys]. Returns {combo key: [cast dicts]} plus
-    "_dropped": {combo key: {reason: count}} for casts we couldn't use.
-    """
-    series_id, grid, wanted = args
-    sup = Path(grid) / "val-ability-supplements" / f"{series_id}.jsonl.zst"
-    if not sup.exists():
-        return {}
-    cache = json.loads((INGEST_OUT / "series" / f"{series_id}.json").read_text())
-    context = cache["casts"]   # grid_event_id -> [game_id, round, side, team_id, player_id, in_buy, secs_after_buy]
+
+def collect_casts(con, per_series: dict[str, dict[str, list[str]]]) -> tuple[dict[str, list], dict[str, Counter]]:
+    """All wanted casts, grouped by combo key, plus {combo key: {reason: count}} for casts we couldn't use.
+
+    `per_series` = {series id: {"game_id|player_id": [combo keys]}}. Casts are appended series by series in
+    that order, each series in supplement-file order: the spot clustering depends on the order."""
+    by_series: dict[str, list] = defaultdict(list)
+    for row in con.execute(SUPPLEMENT_CASTS_SQL).fetchall():
+        by_series[row[0]].append(row)
     out: dict[str, list] = defaultdict(list)
     dropped: dict[str, Counter] = defaultdict(Counter)
-    for cast in read_zst_jsonl(sup):
-        keys = wanted.get(f'{cast["game_id"]}|{cast["player_id"]}')
-        if not keys:
-            continue
-        ctx = context.get(cast["grid_event_id"]) if cast["in_grid"] else None
-        pos = standing_position(cast) if ctx else None
-        if pos is None:
-            reason = ("not_in_grid_feed" if not cast["in_grid"]       # no round/side info
-                      else "no_round_context" if ctx is None else "no_position")
+    for sid, wanted in per_series.items():
+        for (_, gid, pid, in_grid, ability, x, y, quality,
+             ctx_game, rnd, side, in_buy, secs) in by_series.get(sid, []):
+            keys = wanted.get(f"{gid}|{pid}")
+            if not keys:
+                continue
+            has_ctx = in_grid and ctx_game is not None
+            if not has_ctx or x is None:
+                reason = ("not_in_grid_feed" if not in_grid       # no round/side info
+                          else "no_round_context" if not has_ctx else "no_position")
+                for k in keys:
+                    dropped[k][reason] += 1
+                continue
+            row = {"game_id": ctx_game, "round": rnd, "side": side, "player_id": pid,
+                   "in_buy_phase": in_buy, "secs_after_buy": secs, "ability": ability,
+                   "x": x, "y": y, "quality": quality}
             for k in keys:
-                dropped[k][reason] += 1
-            continue
-        row = {"game_id": ctx[0], "round": ctx[1], "side": ctx[2], "player_id": cast["player_id"],
-               "in_buy_phase": bool(ctx[5]), "secs_after_buy": ctx[6], "ability": cast["ability"],
-               "x": pos["x"], "y": pos["y"], "quality": cast["quality"]}
-        for k in keys:
-            out[k].append(row)
-    result: dict = dict(out)
-    result["_dropped"] = {k: dict(v) for k, v in dropped.items()}
-    return result
+                out[k].append(row)
+    return out, dropped
 
 
 # ---------------------------------------------------------------- writing one combo
 
-def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo) -> tuple[dict, dict]:
+def write_combo(c: Combo, casts: list[dict], dropped: Counter, mp: MapInfo,
+                round_types: dict[tuple[str, int, str], str | None]) -> tuple[dict, dict]:
     """Summarise one team/map/agent and write its public + local files. Returns (index entry, summary)."""
     # round type of THIS team in every round of these maps (pistol / eco / force / full, see economy.py)
     round_type: dict[tuple[str, int], str] = {}
     for m in c.maps:
-        for n, teams in classify_map(m).items():
-            round_type[(m["game_id"], n)] = (teams.get(c.team_id) or {}).get("type") or "unknown"
+        for n, _winner, _sides in m["round_log"]:
+            round_type[(m["game_id"], n)] = round_types.get((m["game_id"], n, c.team_id)) or "unknown"
     # casts from a round ingest.py dropped (a remade round GRID never finished) don't count: that round
     # isn't in the round totals either, and it has no round type
     kept = [x for x in casts if (x["game_id"], x["round"]) in round_type]
@@ -433,10 +420,10 @@ def write_team_index(team_id: str, team_name: str, entries: list[dict]) -> None:
 
 # ---------------------------------------------------------------- main
 
-def build(grid: Path, teams: set[str] | None, map_filter: str | None, agents: list[str],
-          workers: int | None = None, verbose: bool = False) -> None:
+def build(teams: set[str] | None, map_filter: str | None, agents: list[str], verbose: bool = False) -> None:
     t0 = time.time()
-    maps = load_ingested_maps()
+    con = db.connect()
+    maps = sorted(db.map_summaries(con), key=lambda m: m["date"])
     combos = [c for c in find_combos(maps, teams, map_filter, agents) if load_map(c.map_name)]
     if not combos:
         print("nothing to build (no valid maps with ability data for that team / map / agent)")
@@ -450,23 +437,20 @@ def build(grid: Path, teams: set[str] | None, map_filter: str | None, agents: li
         for (gid, pid) in c.players:
             per_series[game_series[gid]][f"{gid}|{pid}"].append(c.key)
 
-    casts: dict[str, list] = defaultdict(list)
-    dropped: dict[str, Counter] = defaultdict(Counter)
-    jobs = [(sid, str(grid), dict(w)) for sid, w in per_series.items()]
-    with ProcessPoolExecutor(max_workers=workers or max(1, (os.cpu_count() or 2) - 2)) as pool:
-        for result in pool.map(collect_series, jobs, chunksize=4):
-            for key, d in result.pop("_dropped", {}).items():
-                dropped[key].update(d)
-            for key, rows in result.items():
-                casts[key].extend(rows)
-    print(f"read {len(jobs)} ability supplements ({time.time() - t0:.0f} s)")
+    casts, dropped = collect_casts(con, per_series)
+    # each team's round type per counted round (team_rounds.round_type; None = no buy snapshot)
+    round_types = {(g, n, t): rt for g, n, t, rt in con.execute(
+        "SELECT game_id, round_number, team_id, round_type FROM team_rounds JOIN rounds USING (game_id, round_number) "
+        "WHERE counted").fetchall()}
+    con.close()
+    print(f"read the casts of {len(per_series)} matches from the database ({time.time() - t0:.0f} s)")
 
     map_cache: dict[str, MapInfo] = {}
     by_team: dict[str, list] = defaultdict(list)
     names: dict[str, str] = {}
     for c in sorted(combos, key=lambda c: c.key):
         mp = map_cache.setdefault(c.map_name, load_map(c.map_name))  # type: ignore[arg-type]
-        entry, summary = write_combo(c, casts[c.key], dropped[c.key], mp)
+        entry, summary = write_combo(c, casts[c.key], dropped[c.key], mp, round_types)
         by_team[c.team_id].append(entry)
         names[c.team_id] = c.team_name
         if verbose:
@@ -491,14 +475,11 @@ def main() -> None:
     ap.add_argument("--teams", nargs="*", default=["79", "3429"], help="team ids for --batch")
     ap.add_argument("--all", action="store_true", help="with --batch: every team in the data")
     ap.add_argument("--agents", nargs="*", default=BATCH_AGENTS, help="agents for --batch")
-    ap.add_argument("--grid", default=str(DEFAULT_GRID), help="path to the GRID data folder")
-    ap.add_argument("--workers", type=int, help="parallel processes (default: CPU cores - 2)")
     args = ap.parse_args()
     if args.batch:
-        build(Path(args.grid), None if args.all else set(args.teams), None,
-              [a.lower() for a in args.agents], args.workers)
+        build(None if args.all else set(args.teams), None, [a.lower() for a in args.agents])
     else:
-        build(Path(args.grid), {args.team}, args.map, [args.agent.lower()], args.workers, verbose=True)
+        build({args.team}, args.map, [args.agent.lower()], verbose=True)
 
 
 if __name__ == "__main__":

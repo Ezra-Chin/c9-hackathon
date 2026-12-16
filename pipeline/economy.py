@@ -1,7 +1,7 @@
 """Recon pipeline: round type (pistol / eco / force / full buy) for each team in each round.
 
-Reusable by any build script: ingest.py stores the raw numbers, everything else calls
-`classify_map(map_summary)` (or `classify(...)` directly) to get the label.
+ingest.py calls `classify_rounds(...)` for every map and stores the label in the database
+(team_rounds.round_type / avg_loadout / bonus); the build scripts read it from there.
 
 WHERE THE NUMBERS COME FROM
     GRID sends a full-state snapshot when the buy phase ends (`round-ended-freezetime`). It holds every
@@ -40,6 +40,8 @@ PRICES = {
     "marshal": 950, "outlaw": 2400, "operator": 4700, "ares": 1600, "odin": 3200,
     "lightshield": 400, "heavyshield": 1000, "regenshield": 650,
 }
+# Inventory items that are not guns (always there, or armour): left out of player_rounds.guns.
+NOT_GUNS = {"melee", "spike", "lightshield", "heavyshield", "regenshield"}
 
 
 def inventory_value(player: dict) -> int:
@@ -90,7 +92,7 @@ def classify_rounds(buys: dict[int, dict[str, list[int]]], winners: dict[int, st
     out: dict[int, dict[str, dict]] = {}
     for n in sorted(set(buys) | set(winners)):
         out[n] = {}
-        for tid in teams:
+        for tid in sorted(teams):  # sorted, not set order: keeps the Match Viewer files byte-identical run to run
             b = (buys.get(n) or {}).get(tid)
             avg = round(b[0] / b[2]) if b and b[2] else None
             rt = classify(n, avg)
@@ -98,9 +100,3 @@ def classify_rounds(buys: dict[int, dict[str, list[int]]], winners: dict[int, st
             out[n][tid] = {"type": rt, "avg": avg, "bonus": bonus}
     return out
 
-
-def classify_map(m: dict) -> dict[int, dict[str, dict]]:
-    """Round types for an ingested map summary (pipeline/out/maps.json entry, needs its "economy")."""
-    buys = {int(n): v for n, v in (m.get("economy") or {}).items()}
-    winners = {n: w for n, w, _sides in m.get("round_log") or []}
-    return classify_rounds(buys, winners)

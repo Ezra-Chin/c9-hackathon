@@ -76,7 +76,7 @@ Open a team → **Matches** → a match. Map tabs switch games (scores always fr
 `web/local-data/match/` (git-ignored) and only `npm run dev` serves it. The match history list works everywhere (it's
 results); on the public build the match page shows a "runs locally with the GRID data" message instead of the viewer.
 
-    .venv/bin/python pipeline/build_match.py --all              # every match (857 series, ~7 min on 14 cores, ~300 MB)
+    .venv/bin/python pipeline/build_match.py --all              # every match (857 series, ~20 s on 14 cores, ~300 MB)
     .venv/bin/python pipeline/build_match.py                    # just Cloud9 (79) + Cloud9 GC (3429)
     .venv/bin/python pipeline/build_match.py --team 1234        # one team
     .venv/bin/python pipeline/build_match.py 2972883 2972913    # specific series

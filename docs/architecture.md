@@ -2,12 +2,13 @@
 
 ```mermaid
 flowchart LR
-  G["GRID data<br/>../grid-data<br/>(.jsonl.zst, licensed, never committed)"] --> I["pipeline/ingest.py<br/>validate maps"]
-  I --> O["pipeline/out/<br/>cache + validation report<br/>(git-ignored)"]
-  O --> T["build_teams.py"]
-  O --> U["build_utility.py"]
-  O --> S["build_stats.py"]
-  G --> M["build_match.py"]
+  G["GRID data<br/>../grid-data<br/>(.jsonl.zst + meta CSVs, licensed, never committed)"] --> I["pipeline/ingest.py<br/>read once, validate maps"]
+  I --> D[("pipeline/out/recon.duckdb<br/>DuckDB: series, games, rounds,<br/>kills, damage, casts, economy...<br/>(git-ignored)")]
+  D --> T["build_teams.py"]
+  D --> U["build_utility.py"]
+  D --> S["build_stats.py"]
+  D --> M["build_match.py"]
+  D -. "SQL" .-> J["DataGrip / PyCharm<br/>Database tool window"]
   T --> P["public-data/<br/>aggregates (committed)"]
   U --> P
   S --> P
@@ -18,11 +19,17 @@ flowchart LR
   L -->|"/local/* - npm run dev only"| W
 ```
 
-1. **Ingest** (`pipeline/ingest.py`) reads every GRID series once, checks each map is complete (see
-   [methodology.md](methodology.md)) and caches a summary per series in `pipeline/out/`.
-2. **Build** scripts turn the cache into small JSON files: team overviews, utility setups, player / first contact /
-   weapon (Operator, Odin, ...) stats. Shared helpers: `common.py` (paths, zstd / CSV reading, timestamps), `geometry.py` (minimap
-   coordinate conversion, callouts, agent names), `grid_events.py` (positions, weapons, damage inside GRID events),
+1. **Ingest** (`pipeline/ingest.py`) reads every GRID match file once (in parallel), checks each map is complete
+   (see [methodology.md](methodology.md)) and loads everything into one DuckDB database,
+   `pipeline/out/recon.duckdb`: series, maps, teams, rosters, rounds, per-team economy, per-player loadouts and box
+   scores, every kill, damage event, ability cast (main feed + ability supplement) and spike event, plus the
+   validation log. Skipped maps stay in the database, flagged. Re-runs only read new or changed matches.
+   Schema, diagram and example SQL: [database.md](database.md). `feed.py` replays a feed round by round
+   (with GRID's undo events applied); `db.py` holds the schema.
+2. **Build** scripts query the database (SQL for the joins / counts, Python for the rest) and write small JSON
+   files: team overviews, utility setups, player / first contact / weapon (Operator, Odin, ...) stats, Match Viewer
+   files. Shared helpers: `common.py` (paths, zstd reading, timestamps), `geometry.py` (minimap coordinate
+   conversion, callouts, agent names), `grid_events.py` (positions, weapons, damage inside GRID events),
    `economy.py` (round types). `run_all.py` runs every step in order.
 3. **Website** (`web/`) bundles `public-data/` at build time and loads each team's files on demand. Per-event views
    (dots, pinpoints, Match Viewer) read `web/local-data/` through a dev-only server route, so they never reach the public

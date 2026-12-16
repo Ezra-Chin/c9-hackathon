@@ -6,6 +6,10 @@ the first contact (first kill + who was involved just before it), spike
 spike plant/defuse/explosion, the round result, and each team's round type (pistol / eco /
 force / full buy, from the end-of-buy money snapshot; see pipeline/economy.py).
 
+Everything comes from the DuckDB database (pipeline/ingest.py): the games GRID lists as finished in
+meta/games.csv (meta_games), their rounds and events (rounds, team_rounds, kills, damage_events,
+ability_casts, spike_events), and GRID's rosters (meta_rosters).
+
 Examples:
     # every Cloud9 (79) and Cloud9 GC (3429) match (the default)
     .venv/bin/python pipeline/build_match.py
@@ -13,7 +17,7 @@ Examples:
     .venv/bin/python pipeline/build_match.py 2972883 2972913
     # every match of some other team
     .venv/bin/python pipeline/build_match.py --team 52324
-    # every match in the data, in parallel (~7 min on 14 cores, ~300 MB)
+    # every match in the data, in parallel (~1-2 min on 14 cores, ~300 MB)
     .venv/bin/python pipeline/build_match.py --all
 
 Data licence: this is per-event match data (an "extracted copy" of the GRID
@@ -26,14 +30,12 @@ import argparse
 import json
 import math
 import os
-from collections import Counter, defaultdict
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
-from common import DEFAULT_GRID, LOCAL, read_csv, read_zst_jsonl, to_seconds
-from economy import classify_rounds, team_buys
+import db
+from common import LOCAL
 from geometry import MapInfo, load_agent_names, load_maps
-from grid_events import damage_source, kill_weapon, pos_of, standing
 
 LOCAL_OUT = LOCAL / "match"              # git-ignored, dev-server only
 
@@ -49,111 +51,74 @@ def r4(v: float) -> float:
     return round(v, 4)
 
 
-# ---------------------------------------------------------------- one series
-
-UNDO_LISTS = {"player-!used-ability": "casts", "player-!damaged-player": "damage",
-              "player-!killed-player": "kills", "player-!completed-plantBomb": "spike",
-              "player-!completed-defuseBomb": "spike", "player-!completed-explodeBomb": "spike"}
+def point(x, y, z) -> dict | None:
+    """A position from three columns (None if the event had none)."""
+    return None if x is None else {"x": x, "y": y, "z": z}
 
 
-def undo(game_rounds: dict[int, dict], current: dict[str, int], gid: str, kind: str, ev: dict) -> None:
-    """Reverse an earlier event (GRID marks these with '!'): drop the latest matching record."""
-    if kind == "game-!started-round":
-        n = (ev.get("target") or {}).get("state", {}).get("sequenceNumber") or current.get(gid)
-        game_rounds.pop(n, None)
-        if game_rounds:
-            current[gid] = max(game_rounds)
-        else:
-            current.pop(gid, None)
-        return
-    if gid not in current or current[gid] not in game_rounds:
-        return
-    rnd = game_rounds[current[gid]]
-    if kind == "team-!won-round":
-        rnd["winner"] = rnd["won_at"] = rnd["win_type"] = None
-    elif kind == "round-!ended-freezetime":
-        rnd["buy_end"] = None
-    elif kind == "game-!ended-round":
-        rnd["end"] = None
-    elif kind in UNDO_LISTS:
-        items = rnd[UNDO_LISTS[kind]]
-        actor = (ev.get("actor") or {}).get("id")
-        for i in range(len(items) - 1, -1, -1):
-            if items[i]["p" if "p" in items[i] else ("a" if "a" in items[i] else "k")] == actor:
-                del items[i]
-                break
+# ---------------------------------------------------------------- one game from the database
+
+def load_rounds(con, gid: str) -> dict[int, dict]:
+    """Every round of a game with its events, in feed order (times: Unix seconds; t = round time, 0.1 s)."""
+    rounds: dict[int, dict] = {}
+    for n, start, buy_end, end, won_at, winner, win_type, buy_phase, length in con.execute("""
+            SELECT round_number, started_at, buy_ended_at, ended_at, won_at, winner_team_id, win_type,
+                   buy_phase_s, length_s
+            FROM rounds WHERE game_id = ? ORDER BY round_number""", [gid]).fetchall():
+        rounds[n] = {"n": n, "start": db.epoch(start), "buy_end": db.epoch(buy_end), "end": db.epoch(end),
+                     "won_at": db.epoch(won_at), "winner": winner, "win_type": win_type,
+                     "buy_phase": buy_phase, "length": length, "sides": {}, "economy": {},
+                     "casts": [], "damage": [], "kills": [], "spike": []}
+    for n, tid, side_no, side, rt, avg, bonus in con.execute("""
+            SELECT round_number, team_id, side_no, side, round_type, avg_loadout, bonus
+            FROM team_rounds WHERE game_id = ? ORDER BY round_number, side_no NULLS LAST, team_id""", [gid]).fetchall():
+        if side_no is not None:                  # the teams GRID's round state lists, in its order
+            rounds[n]["sides"][tid] = side
+        if bonus is not None:                    # economy.classify_rounds() result
+            rounds[n]["economy"][tid] = {"type": rt, "avg": avg, "bonus": bonus}
+    for R in rounds.values():                    # teams sorted by id, like classify_rounds()
+        R["economy"] = dict(sorted(R["economy"].items()))
+    for n, *c in con.execute("""
+            SELECT round_number, cast_id, round_time_s, player_id, ability, feed_x, feed_y, feed_z
+            FROM ability_casts WHERE game_id = ? AND in_feed ORDER BY round_number, cast_no""", [gid]).fetchall():
+        rounds[n]["casts"].append({"eid": c[0], "t": c[1], "p": c[2], "ab": c[3], "pos": point(*c[4:])})
+    for n, *d in con.execute("""
+            SELECT round_number, occurred_at, round_time_s, attacker_id, victim_id, source, amount,
+                   attacker_x, attacker_y, attacker_z, victim_x, victim_y, victim_z
+            FROM damage_events WHERE game_id = ? ORDER BY round_number, damage_no""", [gid]).fetchall():
+        rounds[n]["damage"].append({"at": d[0], "t": d[1], "a": d[2], "v": d[3], "src": d[4], "amt": d[5],
+                                    "apos": point(*d[6:9]), "vpos": point(*d[9:12])})
+    for n, *k in con.execute("""
+            SELECT round_number, round_time_s, killer_id, victim_id, weapon, weapon_from_damage,
+                   killer_x, killer_y, killer_z, victim_x, victim_y, victim_z
+            FROM kills WHERE game_id = ? ORDER BY round_number, kill_no""", [gid]).fetchall():
+        rounds[n]["kills"].append({"t": k[0], "k": k[1], "v": k[2], "w": k[3], "w_from_damage": k[4],
+                                   "kpos": point(*k[5:8]), "vpos": point(*k[8:11])})
+    for n, *s in con.execute("""
+            SELECT round_number, round_time_s, event, player_id, x, y, z
+            FROM spike_events WHERE game_id = ? ORDER BY round_number, spike_no""", [gid]).fetchall():
+        rounds[n]["spike"].append({"t": s[0], "type": s[1], "p": s[2], "pos": point(*s[3:])})
+    return rounds
 
 
-def scan_feed(grid: Path, series_id: str, game_ids: set[str]):
-    """Walk the feed once and collect raw per-round events for each wanted game."""
-    rounds: dict[str, dict[int, dict]] = defaultdict(dict)   # game -> n -> round
-    current: dict[str, int] = {}
-    rolled_back: set[str] = set()
-    undone = Counter()
-    for env in read_zst_jsonl(grid / "val" / f"events_{series_id}_grid.jsonl.zst"):
-        t = to_seconds(env["occurredAt"])
-        for ev in env["events"]:
-            kind = ev["type"]
-            if kind == "series-!started-game":
-                rolled_back.add(ev["target"]["id"])
-                continue
-            games = (ev.get("seriesState") or {}).get("games") or []
-            gid = games[-1]["id"] if games else None
-            if gid not in game_ids:
-                continue
-            if "-!" in kind:            # GRID reversed an earlier event in a real game: undo it
-                undone[kind] += 1
-                undo(rounds[gid], current, gid, kind, ev)
-                continue
+def load_supplement(con, gid: str) -> list[dict]:
+    """The game's ability-supplement rows in file order: standing position + aim (grid_events.standing rules)."""
+    return [{"grid_event_id": eid, "in_grid": in_grid, "ts": db.epoch(ts), "player_id": pid, "ability": ab,
+             "slot": slot, "pos": point(x, y, z), "view": point(vx, vy, vz)}
+            for eid, in_grid, ts, pid, ab, slot, x, y, z, vx, vy, vz in con.execute("""
+                SELECT sup_event_id, sup_in_grid, sup_occurred_at, player_id, ability, slot, x, y, z,
+                       view_x, view_y, view_z
+                FROM ability_casts WHERE game_id = ? AND in_supplement ORDER BY sup_line""", [gid]).fetchall()]
 
-            if kind == "game-started-round":
-                st = ev["target"]["state"]
-                n = st["sequenceNumber"]
-                current[gid] = n
-                rounds[gid][n] = {"n": n, "start": t, "buy_end": None, "end": None, "won_at": None,
-                                  "sides": {tm["id"]: tm.get("side") for tm in st.get("teams", [])},
-                                  "winner": None, "win_type": None, "buys": None,
-                                  "casts": [], "damage": [], "kills": [], "spike": []}
-                continue
-            if gid not in current:
-                continue
-            rnd = rounds[gid][current[gid]]
-            a = ev.get("actor") or {}
-            ast = a.get("state") or {}
 
-            if kind == "round-ended-freezetime":
-                rnd["buy_end"] = t
-                if ev.get("includesFullState"):
-                    rnd["buys"] = team_buys(games[-1]) or None
-            elif kind == "team-won-round":
-                rnd["winner"] = a["id"]
-                rnd["won_at"] = t
-                rnd["win_type"] = ((a.get("stateDelta") or {}).get("round") or {}).get("winType")
-            elif kind == "game-ended-round":
-                rnd["end"] = t
-            elif kind == "player-used-ability":
-                rnd["casts"].append({"eid": ev["id"], "t": t, "p": a["id"], "ab": ev["target"]["id"],
-                                     "pos": pos_of(a)})
-            elif kind == "player-damaged-player":
-                src, amt = damage_source(ev)
-                rnd["damage"].append({"t": t, "a": a["id"], "v": ev["target"]["id"], "src": src, "amt": amt,
-                                      "apos": pos_of(a), "vpos": pos_of(ev["target"])})
-            elif kind == "player-killed-player":
-                rnd["kills"].append({"t": t, "k": a["id"], "v": ev["target"]["id"], "w": kill_weapon(ev),
-                                     "kpos": pos_of(a), "vpos": pos_of(ev["target"])})
-            elif kind in ("player-completed-plantBomb", "player-completed-defuseBomb", "player-completed-explodeBomb"):
-                what = {"player-completed-plantBomb": "plant", "player-completed-defuseBomb": "defuse",
-                        "player-completed-explodeBomb": "explode"}[kind]
-                rnd["spike"].append({"t": t, "type": what, "p": a["id"], "pos": pos_of(a),
-                                     "team": ast.get("teamId")})
-    return rounds, rolled_back, undone
-
+# ---------------------------------------------------------------- one game -> Match Viewer file
 
 def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dict[str, dict],
                mp: MapInfo, agent_names: dict, ability_names: dict, series_row: dict, stats: Counter) -> dict:
     gid = game["game_id"]
     by_eid = {c["grid_event_id"]: c for c in sup if c.get("grid_event_id")}
-    extra = sorted((c for c in sup if not c.get("in_grid")), key=lambda c: c["occurred_at"])
+    # supplement casts the main feed doesn't have, by time (placed into rounds below)
+    extra = sorted((c for c in sup if not c.get("in_grid")), key=lambda c: c["ts"])
 
     def team_of(pid: str) -> str | None:
         return (roster.get(pid) or {}).get("team")
@@ -180,21 +145,19 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
 
     used_extra: set[int] = set()
     out_rounds = []
-    economy = classify_rounds({n: R["buys"] for n, R in rounds.items() if R.get("buys")},
-                              {n: R["winner"] for n, R in rounds.items()})
     for n in sorted(rounds):
         R = rounds[n]
         t0 = R["buy_end"] or R["start"]                      # 0:00 = barriers drop
         t_end = R["end"] or R["won_at"] or t0
         rel = lambda t: round(t - t0, 1)  # noqa: E731
 
-        # ---- utility
+        # ---- utility (feed casts; t is already the round time)
         casts = []
         for c in R["casts"]:
             s = by_eid.get(c["eid"])
             pos, view, src = None, None, "grid"
             if s:
-                pos, view = standing(s)
+                pos, view = s["pos"], s["view"]
                 if pos:
                     src = "sup"
             if not pos:
@@ -203,16 +166,17 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
                 stats["cast_no_position"] += 1
                 continue
             stats[f"cast_pos_{src}"] += 1
-            casts.append({"t": rel(c["t"]), "p": c["p"], "ab": c["ab"], "slot": (s or {}).get("slot"),
+            casts.append({"t": c["t"], "p": c["p"], "ab": c["ab"], "slot": (s or {}).get("slot"),
                           "xy": uv(pos), "aim": aim(pos, view) if src == "sup" else None,
                           "src": src, "at": mp.callout(pos["x"], pos["y"])})
-        # casts the main feed doesn't have (mostly buy phase): place them in this round by time
+        # casts the main feed doesn't have (mostly buy phase): place them in this round by time (t from the
+        # supplement's own clock)
         for i, s in enumerate(extra):
             if i in used_extra or s.get("player_id") not in roster:
                 continue
-            ts = to_seconds(s["occurred_at"])
+            ts = s["ts"]
             if R["start"] <= ts <= t_end:
-                pos, view = standing(s)
+                pos, view = s["pos"], s["view"]
                 if not pos:
                     continue
                 used_extra.add(i)
@@ -224,15 +188,13 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
         for i, c in enumerate(casts):
             c["id"] = i
 
-        # ---- kills (weapon falls back to the killer's last damage source on the victim)
+        # ---- kills (the weapon already falls back to the killer's last damage source on the victim, see ingest)
         kills = []
         for k in R["kills"]:
             w = k["w"]
-            if not w:
-                prev = [d for d in R["damage"] if d["a"] == k["k"] and d["v"] == k["v"] and d["t"] <= k["t"] + 0.05]
-                w = prev[-1]["src"] if prev else None
+            if k["w_from_damage"] or not w:
                 stats["kill_weapon_from_damage" if w else "kill_weapon_unknown"] += 1
-            kills.append({"t": rel(k["t"]), "k": k["k"], "v": k["v"], "w": w,
+            kills.append({"t": k["t"], "k": k["k"], "v": k["v"], "w": w,
                           "kxy": uv(k["kpos"]), "vxy": uv(k["vpos"]),
                           "at": mp.callout(k["vpos"]["x"], k["vpos"]["y"]) if k["vpos"] else ""})
         kills.sort(key=lambda k: k["t"])
@@ -240,8 +202,8 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
         # ---- first damage (= first contact of the round, often before the first kill)
         first_damage = None
         if R["damage"]:
-            d = min(R["damage"], key=lambda d: d["t"])
-            first_damage = {"t": rel(d["t"]), "a": d["a"], "v": d["v"], "src": d["src"], "amt": d["amt"],
+            d = min(R["damage"], key=lambda d: d["at"])
+            first_damage = {"t": d["t"], "a": d["a"], "v": d["v"], "src": d["src"], "amt": d["amt"],
                             "axy": uv(d["apos"]), "vxy": uv(d["vpos"]),
                             "at": mp.callout(d["vpos"]["x"], d["vpos"]["y"]) if d["vpos"] else ""}
 
@@ -259,7 +221,7 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
                     involved[pid] = {"p": pid, "xy": xy, "t": t, "what": what}
 
             for d in R["damage"]:
-                t = rel(d["t"])
+                t = d["t"]
                 if t_fk - INVOLVED_WINDOW_S <= t <= t_fk:
                     touch(d["a"], uv(d["apos"]), t, "dealt damage")
                     touch(d["v"], uv(d["vpos"]), t, "took damage")
@@ -273,7 +235,7 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
                 "winner": team_of(fk["k"]),
             }
 
-        spike = [{"t": rel(s["t"]), "type": s["type"], "p": s["p"], "xy": uv(s["pos"]),
+        spike = [{"t": s["t"], "type": s["type"], "p": s["p"], "xy": uv(s["pos"]),
                   "at": mp.callout(s["pos"]["x"], s["pos"]["y"]) if s["pos"] else ""}
                  for s in R["spike"]]
         # the explode event's actor position is wherever that player happened to be; the spike
@@ -285,12 +247,12 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
 
         out_rounds.append({
             "n": n, "sides": R["sides"], "winner": R["winner"], "winType": R["win_type"],
-            "buyPhase": round(t0 - R["start"], 1), "length": round(((R["won_at"] or t_end) - t0), 1),
+            "buyPhase": R["buy_phase"], "length": R["length"],
             "casts": casts, "kills": kills, "spike": spike,
             "firstDamage": first_damage, "firstContact": first_contact,
             "damageEvents": len(R["damage"]),
             # {team id: {"type": pistol|eco|force|full|None, "avg": avg loadout per player, "bonus": bool}}
-            "economy": economy.get(n, {}),
+            "economy": R["economy"],
         })
 
     teams = [{"id": game["team1_id"], "name": game["team1_name"], "score": int(game["team1_score"] or 0)},
@@ -316,18 +278,13 @@ def build_game(game: dict, rounds: dict[int, dict], sup: list[dict], roster: dic
     }
 
 
-def build_series(grid: Path, series_id: str, ctx: dict) -> list[dict]:
-    games = [g for g in ctx["games"] if g["series_id"] == series_id and g["finished"] == "True"]
+def build_series(series_id: str, ctx: dict, con) -> list[dict]:
+    games = [g for g in ctx["games"] if g["series_id"] == series_id and g["finished"]]
     if not games:
         print(f"  {series_id}: no finished games in meta/games.csv, skipped")
         return []
-    game_ids = {g["game_id"] for g in games}
-    rounds, rolled_back, undone = scan_feed(grid, series_id, game_ids)
-    sup_path = grid / "val-ability-supplements" / f"{series_id}.jsonl.zst"
-    sup_by_game: dict[str, list] = defaultdict(list)
-    if sup_path.exists():
-        for c in read_zst_jsonl(sup_path):
-            sup_by_game[c["game_id"]].append(c)
+    rolled_back = {gid for (gid,) in con.execute(
+        "SELECT game_id FROM games WHERE series_id = ? AND rolled_back", [series_id]).fetchall()}
 
     LOCAL_OUT.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -337,13 +294,17 @@ def build_series(grid: Path, series_id: str, ctx: dict) -> list[dict]:
             print(f"  {series_id} game {g['game_number']}: rolled back (restarted map), skipped")
             continue
         mp = ctx["maps"].get(g["map"].lower())
-        if not mp or not rounds.get(gid):
+        rounds = load_rounds(con, gid)
+        if not mp or not rounds:
             print(f"  {series_id} game {g['game_number']} ({g['map']}): no map info or no rounds, skipped")
             continue
-        roster = {r["player_id"]: {"name": r["player_name"], "team": r["team_id"], "agent": r["character_id"]}
-                  for r in ctx["rosters"] if r["game_id"] == gid}
+        roster = {}
+        for pid, name, team, agent in con.execute(
+                "SELECT player_id, player_name, team_id, agent FROM meta_rosters WHERE game_id = ? ORDER BY row_no",
+                [gid]).fetchall():
+            roster[pid] = {"name": name or "", "team": team or "", "agent": agent or ""}
         stats = Counter()
-        data = build_game(g, rounds[gid], sup_by_game.get(gid, []), roster, mp,
+        data = build_game(g, rounds, load_supplement(con, gid), roster, mp,
                           ctx["agent_names"], ctx["ability_names"], ctx["series"].get(series_id, {}), stats)
         name = f"{series_id}_{g['game_number']}.json"
         (LOCAL_OUT / name).write_text(json.dumps(data, separators=(",", ":")))
@@ -355,33 +316,39 @@ def build_series(grid: Path, series_id: str, ctx: dict) -> list[dict]:
         casts = sum(len(r["casts"]) for r in data["rounds"])
         print(f"  {series_id} game {g['game_number']} {mp.name:8s} "
               f"{' vs '.join(f'{x['name']} {x['score']}' for x in t.values())}: "
-              f"{len(data['rounds'])} rounds, {casts} casts, {dict(stats)}"
-              + (f" undone events skipped: {dict(undone)}" if undone else ""))
+              f"{len(data['rounds'])} rounds, {casts} casts, {dict(stats)}")
     return entries
 
 
 _CTX: dict = {}
 
 
-def load_ctx(grid: Path) -> dict:
+def load_ctx(con) -> dict:
+    """GRID's game list, schedule and the public map / agent reference (shared by every series).
+    CSV text columns come back as "" rather than NULL, like the CSV itself."""
     agent_names, ability_names = load_agent_names()
-    return {
-        "games": [g for g in read_csv(grid / "meta" / "games.csv") if g["title"] == "val"],
-        "rosters": [r for r in read_csv(grid / "meta" / "rosters.csv") if r["title"] == "val"],
-        "series": {r["series_id"]: r for r in read_csv(grid / "val" / "series.csv")},
-        "maps": load_maps(), "agent_names": agent_names, "ability_names": ability_names,
-    }
+    games = []
+    for g in db.rows(con, "SELECT * EXCLUDE (row_no) FROM meta_games ORDER BY row_no"):
+        g = {k: ("" if v is None and k not in ("started_at", "team1_score", "team2_score") else v) for k, v in g.items()}
+        g["started_at"] = g["started_at"].strftime("%Y-%m-%d") if g["started_at"] else ""
+        games.append(g)
+    series = {}
+    for s in db.rows(con, "SELECT series_id, event, stage, scheduled_start FROM meta_series"):
+        series[s["series_id"]] = {"event": s["event"] or "", "stage": s["stage"] or "",
+                                  "scheduled_start": s["scheduled_start"].strftime("%Y-%m-%d") if s["scheduled_start"] else ""}
+    return {"games": games, "series": series, "maps": load_maps(),
+            "agent_names": agent_names, "ability_names": ability_names}
 
 
-def _init_worker(grid: str) -> None:
-    _CTX.update(load_ctx(Path(grid)))
+def _init_worker() -> None:
+    _CTX["con"] = db.connect()
+    _CTX.update(load_ctx(_CTX["con"]))
 
 
-def _work(args: tuple[str, str]) -> list[dict]:
-    grid, sid = args
+def _work(sid: str) -> list[dict]:
     try:
-        return build_series(Path(grid), sid, _CTX)
-    except Exception as exc:  # one broken file must not stop the rest
+        return build_series(sid, _CTX, _CTX["con"])
+    except Exception as exc:  # one broken match must not stop the rest
         print(f"  {sid}: FAILED {type(exc).__name__}: {exc}")
         return []
 
@@ -390,13 +357,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("series", nargs="*", help="GRID series ids (default: every match of --team)")
     ap.add_argument("--team", nargs="*", default=DEFAULT_TEAMS, help="team ids (3429 = Cloud9 GC, 79 = Cloud9)")
-    ap.add_argument("--all", action="store_true", help="every match in the data (~10 min on 14 cores, ~350 MB)")
+    ap.add_argument("--all", action="store_true", help="every match in the data (~1-2 min on 14 cores, ~300 MB)")
     ap.add_argument("--workers", type=int, help="parallel processes (default: CPU cores - 2)")
-    ap.add_argument("--grid", default=str(DEFAULT_GRID), help="path to the GRID data folder")
     args = ap.parse_args()
-    grid = Path(args.grid)
 
-    ctx = load_ctx(grid)
+    con = db.connect()
+    ctx = load_ctx(con)
     if args.all:
         series_ids = sorted({g["series_id"] for g in ctx["games"]})
     else:
@@ -410,12 +376,13 @@ def main() -> None:
     new = []
     if len(series_ids) <= 3:
         for sid in series_ids:
-            new += build_series(grid, sid, ctx)
+            new += build_series(sid, ctx, con)
     else:
+        con.close()   # the workers open their own read-only connections
         LOCAL_OUT.mkdir(parents=True, exist_ok=True)
         workers = args.workers or max(1, (os.cpu_count() or 2) - 2)
-        with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(str(grid),)) as pool:
-            for entries in pool.map(_work, [(str(grid), s) for s in series_ids], chunksize=1):
+        with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker) as pool:
+            for entries in pool.map(_work, series_ids, chunksize=1):
                 new += entries
     index = {"focusTeams": DEFAULT_TEAMS,
              "games": sorted(keep + new, key=lambda e: (e["date"], e["seriesId"], e["gameNumber"]), reverse=True)}

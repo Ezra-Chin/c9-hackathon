@@ -1,9 +1,8 @@
 """Recon pipeline, step 4: player stats, first contact zones and weapon habits (Operator, Odin, ...) per team.
 
-Needs pipeline/ingest.py to have run first (it decides which maps and rounds are valid).
-Reads every match's events file once more (in parallel) and pulls out, per valid round:
-kills (weapon, both positions, assists), damage per player, and which guns each player held when the buy
-phase ended. Then it aggregates per team.
+Reads the DuckDB database (pipeline/ingest.py must have run first; it decides which maps and rounds are
+valid): per counted round the kills (weapon, both positions, assists), damage per player (player_rounds) and
+which guns each player held when the buy phase ended (player_rounds.guns). Then it aggregates per team.
 
 Output (committed, aggregates only: counts, rates, coarse 40x40 heatmap bins, zone centres):
     public-data/stats/{teamId}.json
@@ -21,163 +20,77 @@ Local only (git-ignored, per-event, never committed or deployed):
     web/local-data/weapons/{weapon}/{teamId}.json   every kill with that gun: killer + victim position, agents,
                                                     round, time (the Weapons tab's "Pinpoint" view; `npm run dev` only)
 
-Local cache (git-ignored): pipeline/out/stats/{seriesId}.json, so a re-run only reads new matches.
-
-Run (~3-5 min the first time on all 857 matches, a few seconds after that):
+Run (about half a minute):
     .venv/bin/python pipeline/build_stats.py
-    .venv/bin/python pipeline/build_stats.py --force      # ignore the cache
+    .venv/bin/python pipeline/build_stats.py --teams 79 3429   # only write these teams
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import statistics
 import time
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
-from common import DEFAULT_GRID, LOCAL, OUT as INGEST_OUT, PUBLIC, read_zst_lines, to_seconds
+import db
+from common import LOCAL, PUBLIC
 from geometry import MapInfo, load_maps
-from grid_events import kill_weapon, pos_of
 
-CACHE = INGEST_OUT / "stats"           # git-ignored per-series cache
 PUBLIC_OUT = PUBLIC / "stats"          # committed aggregates
 LOCAL_WEAPONS_OUT = LOCAL / "weapons"  # git-ignored per-kill positions per gun (dev server only)
 
 # Guns on the Weapons tab. The id is GRID's name for it, the same in kill events (weaponKills) and in inventory
 # items. To add one (e.g. "outlaw", "marshal", "judge"): add it here and re-run; the web page picks it up.
 WEAPONS = ["operator", "odin", "outlaw", "marshal"]
-# inventory items we don't keep in the cache (not guns, or always there)
-NOT_GUNS = {"melee", "spike", "lightshield", "heavyshield", "regenshield"}
 
-CACHE_VERSION = 3
 HEATMAP_BINS = 40
 TOP_ZONES = 8
 OP_TIMING = [(0, 20, "0-20s"), (20, 40, "20-40s"), (40, 10_000, "40s+")]
 KILL_POINTS = {5: 150, 4: 130, 3: 110, 2: 90, 1: 70}   # Riot's combat score per kill by enemies alive
 
-WANTED = ("game-started-round", "round-ended-freezetime", "player-killed-player", "player-damaged-player",
-          "game-!started-round", "player-!killed-player", "player-!damaged-player", "series-!started-game")
-WANTED_QUOTED = tuple(f'"{t}"' for t in WANTED)
 
+# ---------------------------------------------------------------- reading the database
 
-# ---------------------------------------------------------------- one series (worker)
+def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str, dict]:
+    """Per valid map, per counted round: kills, damage per player and the guns each player held after the buy
+    phase, in the shape accumulate() works on: {game id: {"rounds": [{n, winner, sides, kills, dmg, inv}]}}.
 
-def scan_series(grid: Path, series_id: str, valid_maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict:
-    """Per valid map: per round, the kills / damage / Op holders we need for the aggregates."""
-    game_ids = {m["game_id"] for m in valid_maps}
-    rounds: dict[str, dict[int, dict]] = defaultdict(dict)
-    current: dict[str, int] = {}
-    path = grid / "val" / f"events_{series_id}_grid.jsonl.zst"
-    for line in read_zst_lines(path):
-        if not any(k in line for k in WANTED_QUOTED):
-            continue
-        env = json.loads(line)
-        t = to_seconds(env["occurredAt"])
-        for ev in env["events"]:
-            kind = ev["type"]
-            games = (ev.get("seriesState") or {}).get("games") or []
-            gid = games[-1]["id"] if games else None
-            if gid not in game_ids:
-                continue
-            if kind == "game-started-round":
-                n = ev["target"]["state"]["sequenceNumber"]
-                current[gid] = n
-                rounds[gid][n] = {"start": t, "buy_end": None, "kills": [], "dmg": Counter(), "inv": {},
-                                  "dlog": []}
-                continue
-            if kind == "game-!started-round":
-                n = ((ev.get("target") or {}).get("state") or {}).get("sequenceNumber") or current.get(gid)
-                rounds[gid].pop(n, None)
-                if rounds[gid]:
-                    current[gid] = max(rounds[gid])
-                else:
-                    current.pop(gid, None)
-                continue
-            if gid not in current or current[gid] not in rounds[gid]:
-                continue
-            R = rounds[gid][current[gid]]
-            a = ev.get("actor") or {}
-            if kind == "round-ended-freezetime":
-                R["buy_end"] = t
-                if ev.get("includesFullState"):
-                    g = next((x for x in games if x.get("id") == gid), games[-1])
-                    # every player's guns at the end of the buy phase (there are no "bought" events)
-                    R["inv"] = {p["id"]: sorted({i.get("id") for i in ((p.get("inventory") or {}).get("items") or [])
-                                                 if i.get("id") and i.get("id") not in NOT_GUNS})
-                                for tm in g.get("teams") or [] for p in tm.get("players") or []}
-            elif kind == "player-killed-player":
-                d = (a.get("stateDelta") or {}).get("round") or {}
-                assists = [x.get("playerId") for x in d.get("killAssistsReceivedFromPlayer") or [] if x.get("playerId")]
-                R["kills"].append({"t": t, "k": a["id"], "v": ev["target"]["id"], "w": kill_weapon(ev),
-                                   "kpos": pos_of(a), "vpos": pos_of(ev["target"]), "as": assists})
-            elif kind == "player-!killed-player":
-                for i in range(len(R["kills"]) - 1, -1, -1):
-                    if R["kills"][i]["k"] == a.get("id"):
-                        del R["kills"][i]
-                        break
-            elif kind == "player-damaged-player":
-                g = (a.get("stateDelta") or {}).get("game") or {}
-                amt = int(g.get("damageDealt") or 0)
-                srcs = g.get("damageDealtSources") or []
-                R["dlog"].append((t, a["id"], ev["target"]["id"], amt, srcs[0]["source"]["name"] if srcs else None))
-            elif kind == "player-!damaged-player":
-                for i in range(len(R["dlog"]) - 1, -1, -1):
-                    if R["dlog"][i][1] == a.get("id"):
-                        del R["dlog"][i]
-                        break
-
-    out_maps = []
-    for m in valid_maps:
-        gid = m["game_id"]
-        mp = maps_ref.get(m["map"])
-        team_of = {p["id"]: t["id"] for t in m["teams"] for p in t["players"]}
-        log = {n: (w, sides) for n, w, sides in m["round_log"]}
-        out_rounds = []
-        for n in sorted(log):
-            R = rounds.get(gid, {}).get(n)
-            if R is None:
-                continue
-            winner, sides = log[n]
-            t0 = R["buy_end"] or R["start"]
-            dmg = Counter()
-            for _, att, vic, amt, _src in R["dlog"]:
-                if team_of.get(att) and team_of.get(vic) and team_of[att] != team_of[vic]:
-                    dmg[att] += amt
-            kills = []
-            for k in sorted(R["kills"], key=lambda k: k["t"]):
-                if team_of.get(k["k"]) is None or team_of.get(k["v"]) is None:
-                    continue
-                w = k["w"]
-                if not w:  # fall back to the killer's last damage source on the victim
-                    prev = [d for d in R["dlog"] if d[1] == k["k"] and d[2] == k["v"] and d[0] <= k["t"] + 0.05]
-                    w = prev[-1][4] if prev else None
-                uvk = mp.uv(k["kpos"]["x"], k["kpos"]["y"]) if mp and k["kpos"] else None
-                uvv = mp.uv(k["vpos"]["x"], k["vpos"]["y"]) if mp and k["vpos"] else None
-                kills.append({
-                    "t": round(k["t"] - t0, 1), "k": k["k"], "v": k["v"], "w": w, "as": k["as"],
-                    "team_kill": team_of[k["k"]] == team_of[k["v"]],
-                    "kxy": [round(uvk[0], 4), round(uvk[1], 4)] if uvk else None,
-                    "vxy": [round(uvv[0], 4), round(uvv[1], 4)] if uvv else None,
-                    "kat": mp.callout(k["kpos"]["x"], k["kpos"]["y"]) if mp and k["kpos"] else "",
-                    "vat": mp.callout(k["vpos"]["x"], k["vpos"]["y"]) if mp and k["vpos"] else "",
-                })
-            out_rounds.append({"n": n, "winner": winner, "sides": sides, "kills": kills, "dmg": dict(dmg),
-                               "inv": {p: items for p, items in R["inv"].items() if p in team_of and items}})
-        out_maps.append({"game_id": gid, "rounds": out_rounds})
-    return {"cache_version": CACHE_VERSION, "maps": out_maps}
-
-
-def _work(args):
-    grid, sid, valid_maps = args
-    try:
-        res = scan_series(Path(grid), sid, valid_maps, load_maps())
-    except Exception as exc:  # one broken file must not stop the rest
-        return sid, None, f"{type(exc).__name__}: {exc}"
-    (CACHE / f"{sid}.json").write_text(json.dumps(res, separators=(",", ":")))
-    return sid, res, None
+    kills = kills between two rostered players, by time: {t, k, v, w, as, team_kill, kxy, vxy, kat, vat}
+            (t = round time, kxy / vxy = minimap position of killer / victim, kat / vat = nearest callout)"""
+    info = {m["game_id"]: m for m in maps}
+    kills: dict[tuple, list] = defaultdict(list)
+    for (gid, n, k, v, w, assists, team_kill, t, kx, ky, vx, vy) in con.execute("""
+            SELECT k.game_id, k.round_number, killer_id, victim_id, weapon, assister_ids, team_kill, round_time_s,
+                   killer_x, killer_y, victim_x, victim_y
+            FROM kills k JOIN rounds r USING (game_id, round_number) JOIN games g USING (game_id)
+            WHERE g.valid AND r.counted AND k.killer_team_id IS NOT NULL AND k.victim_team_id IS NOT NULL
+            ORDER BY k.game_id, k.round_number, k.occurred_at, k.kill_no""").fetchall():
+        mp = maps_ref.get(info[gid]["map"])
+        uvk = mp.uv(kx, ky) if mp and kx is not None else None
+        uvv = mp.uv(vx, vy) if mp and vx is not None else None
+        kills[(gid, n)].append({
+            "t": t, "k": k, "v": v, "w": w, "as": list(assists), "team_kill": team_kill,
+            "kxy": [round(uvk[0], 4), round(uvk[1], 4)] if uvk else None,
+            "vxy": [round(uvv[0], 4), round(uvv[1], 4)] if uvv else None,
+            "kat": mp.callout(kx, ky) if mp and kx is not None else "",
+            "vat": mp.callout(vx, vy) if mp and vx is not None else "",
+        })
+    # damage dealt to enemies, and guns held when the buy phase ended (rostered players only)
+    dmg: dict[tuple, dict] = defaultdict(dict)
+    inv: dict[tuple, dict] = defaultdict(dict)
+    for gid, n, pid, damage, guns in con.execute("""
+            SELECT pr.game_id, pr.round_number, pr.player_id, pr.damage, pr.guns
+            FROM player_rounds pr JOIN rounds r USING (game_id, round_number) JOIN games g USING (game_id)
+            JOIN game_players gp ON gp.game_id = pr.game_id AND gp.player_id = pr.player_id AND gp.agent IS NOT NULL
+            WHERE g.valid AND r.counted""").fetchall():
+        if damage:
+            dmg[(gid, n)][pid] = damage
+        if guns:
+            inv[(gid, n)][pid] = list(guns)
+    return {gid: {"rounds": [{"n": n, "winner": winner, "sides": sides, "kills": kills.get((gid, n), []),
+                              "dmg": dmg.get((gid, n), {}), "inv": inv.get((gid, n), {})}
+                             for n, winner, sides in m["round_log"]]}
+            for gid, m in info.items()}
 
 
 # ---------------------------------------------------------------- aggregation helpers
@@ -601,46 +514,14 @@ def patch_slice(acc: dict) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--grid", default=str(DEFAULT_GRID))
-    ap.add_argument("--force", action="store_true", help="ignore the per-series cache")
-    ap.add_argument("--workers", type=int)
-    ap.add_argument("--teams", nargs="*", help="only write these teams (still reads every match)")
+    ap.add_argument("--teams", nargs="*", help="only write these teams")
     args = ap.parse_args()
-    grid = Path(args.grid)
-    CACHE.mkdir(parents=True, exist_ok=True)
 
-    all_maps = json.loads((INGEST_OUT / "maps.json").read_text())
-    by_series = defaultdict(list)
-    for m in all_maps:
-        by_series[m["series_id"]].append(m)
-
-    scans: dict[str, dict] = {}
-    todo = []
-    for sid, ms in by_series.items():
-        cached = CACHE / f"{sid}.json"
-        src = grid / "val" / f"events_{sid}_grid.jsonl.zst"
-        if not args.force and cached.exists() and cached.stat().st_mtime > src.stat().st_mtime:
-            data = json.loads(cached.read_text())
-            if data.get("cache_version") == CACHE_VERSION and {x["game_id"] for x in data["maps"]} == {m["game_id"] for m in ms}:
-                for x in data["maps"]:
-                    scans[x["game_id"]] = x
-                continue
-        todo.append((str(grid), sid, ms))
-
-    print(f"{len(by_series)} matches with valid maps, {len(by_series) - len(todo)} cached, {len(todo)} to read")
     t0 = time.time()
-    errors = {}
-    with ProcessPoolExecutor(max_workers=args.workers or max(1, (os.cpu_count() or 2) - 2)) as pool:
-        for i, (sid, res, err) in enumerate(pool.map(_work, todo, chunksize=1), 1):
-            if err:
-                errors[sid] = err
-            else:
-                for x in res["maps"]:
-                    scans[x["game_id"]] = x
-            if i % 100 == 0 or i == len(todo):
-                print(f"  {i}/{len(todo)} read ({time.time() - t0:.0f} s)")
-    if errors:
-        print("errors:", errors)
+    with db.connect() as con:
+        all_maps = db.map_summaries(con)
+        scans = load_scans(con, all_maps, load_maps())
+    print(f"{len(all_maps)} valid maps read from the database ({time.time() - t0:.0f} s)")
 
     by_team = defaultdict(list)
     for m in all_maps:

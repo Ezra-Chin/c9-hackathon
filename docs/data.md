@@ -8,7 +8,8 @@ What gets committed vs. not:
 - `public-data/` (committed): only aggregates, i.e. counts, percentages, box-score stats, match results, spot / zone
   centres and a coarse 40x40 heatmap grid. `teams/` = overview + match history, `utility/` = utility setups,
   `stats/` = players, first contact and weapons (Operator, Odin, ...).
-- `pipeline/out/` (git-ignored): the ingest cache, the per-map summaries and the validation report.
+- `pipeline/out/` (git-ignored): the DuckDB database `recon.duckdb` (every validated match, round and event: see
+  [database.md](database.md)) and the validation report.
 - `web/local-data/` (git-ignored): per-event data: the individual cast positions for the "Dots" view, the kill
   positions per gun for the Weapons "Pinpoint" view (`weapons/{gun}/{teamId}.json`, written by `build_stats.py`) and the
   round-by-round Match Viewer files. They are served only by `npm run dev` and are never copied into
@@ -35,7 +36,7 @@ from `web/local-data/`. If that file is missing the page falls back to the heatm
 | `utility/{teamId}/{map}_{agent}.json` | `build_utility.py` | per ability and side: counts, setup %, spots, 40x40 heatmap, per round type, and per-game cells (with each game's patch) for the match-scope and patch filters |
 | `stats/{teamId}.json` | `build_stats.py` | players (K/D/A, ADR, ACS estimate, first kills/deaths, Op), first contact zones per map, `weapons.{gun}` blocks + count cubes (operator, odin, outlaw, marshal), `by_patch` summable slices (incl. each gun's cube as `w.{gun}`) |
 
-Git-ignored, never published: `pipeline/out/` (ingest cache, validation report), `web/local-data/utility/` (cast positions for the Dots view), `web/local-data/weapons/{gun}/` (kill positions per gun for Pinpoint, each with its patch) and `web/local-data/match/` (round-by-round Match Viewer files). Only `npm run dev` serves `web/local-data/`; `npm run build` never copies it.
+Git-ignored, never published: `pipeline/out/` (DuckDB database, validation report), `web/local-data/utility/` (cast positions for the Dots view), `web/local-data/weapons/{gun}/` (kill positions per gun for Pinpoint, each with its patch) and `web/local-data/match/` (round-by-round Match Viewer files). Only `npm run dev` serves `web/local-data/`; `npm run build` never copies it.
 
 **Patch slices.** For the patch filter, `teams/` and `stats/` also hold `by_patch`: the same numbers split per game
 patch, as counts only (rounds, kills, heatmap bins, zone counts with coarse centres: a zone centre from fewer than 3
