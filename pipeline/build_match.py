@@ -12,6 +12,8 @@ Examples:
     .venv/bin/python pipeline/build_match.py 2972883 2972913
     # every match of some other team
     .venv/bin/python pipeline/build_match.py --team 52324
+    # every match in the data, in parallel (~7 min on 14 cores, ~300 MB)
+    .venv/bin/python pipeline/build_match.py --all
 
 Data licence: this is per-event match data (an "extracted copy" of the GRID
 data), so it is ONLY written to web/local-data/match/, which is git-ignored and
@@ -24,8 +26,10 @@ import csv
 import io
 import json
 import math
+import os
 import re
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -452,31 +456,63 @@ def build_series(grid: Path, series_id: str, ctx: dict) -> list[dict]:
     return entries
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("series", nargs="*", help="GRID series ids (default: every match of --team)")
-    ap.add_argument("--team", nargs="*", default=DEFAULT_TEAMS, help="team ids (3429 = Cloud9 GC, 79 = Cloud9)")
-    ap.add_argument("--grid", default=str(DEFAULT_GRID), help="path to the GRID data folder")
-    args = ap.parse_args()
-    grid = Path(args.grid)
+_CTX: dict = {}
 
+
+def load_ctx(grid: Path) -> dict:
     agent_names, ability_names = load_agent_names()
-    ctx = {
+    return {
         "games": [g for g in read_csv(grid / "meta" / "games.csv") if g["title"] == "val"],
         "rosters": [r for r in read_csv(grid / "meta" / "rosters.csv") if r["title"] == "val"],
         "series": {r["series_id"]: r for r in read_csv(grid / "val" / "series.csv")},
         "maps": load_maps(), "agent_names": agent_names, "ability_names": ability_names,
     }
-    series_ids = args.series or sorted({g["series_id"] for g in ctx["games"]
-                                        if set(args.team) & {g["team1_id"], g["team2_id"]}})
+
+
+def _init_worker(grid: str) -> None:
+    _CTX.update(load_ctx(Path(grid)))
+
+
+def _work(args: tuple[str, str]) -> list[dict]:
+    grid, sid = args
+    try:
+        return build_series(Path(grid), sid, _CTX)
+    except Exception as exc:  # one broken file must not stop the rest
+        print(f"  {sid}: FAILED {type(exc).__name__}: {exc}")
+        return []
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("series", nargs="*", help="GRID series ids (default: every match of --team)")
+    ap.add_argument("--team", nargs="*", default=DEFAULT_TEAMS, help="team ids (3429 = Cloud9 GC, 79 = Cloud9)")
+    ap.add_argument("--all", action="store_true", help="every match in the data (~10 min on 14 cores, ~350 MB)")
+    ap.add_argument("--workers", type=int, help="parallel processes (default: CPU cores - 2)")
+    ap.add_argument("--grid", default=str(DEFAULT_GRID), help="path to the GRID data folder")
+    args = ap.parse_args()
+    grid = Path(args.grid)
+
+    ctx = load_ctx(grid)
+    if args.all:
+        series_ids = sorted({g["series_id"] for g in ctx["games"]})
+    else:
+        series_ids = args.series or sorted({g["series_id"] for g in ctx["games"]
+                                            if set(args.team) & {g["team1_id"], g["team2_id"]}})
     print(f"building {len(series_ids)} series -> {LOCAL_OUT}")
 
     index_path = LOCAL_OUT / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {"games": []}
     keep = [e for e in index["games"] if e["seriesId"] not in set(series_ids)]
     new = []
-    for sid in series_ids:
-        new += build_series(grid, sid, ctx)
+    if len(series_ids) <= 3:
+        for sid in series_ids:
+            new += build_series(grid, sid, ctx)
+    else:
+        LOCAL_OUT.mkdir(parents=True, exist_ok=True)
+        workers = args.workers or max(1, (os.cpu_count() or 2) - 2)
+        with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(str(grid),)) as pool:
+            for entries in pool.map(_work, [(str(grid), s) for s in series_ids], chunksize=1):
+                new += entries
     index = {"focusTeams": DEFAULT_TEAMS,
              "games": sorted(keep + new, key=lambda e: (e["date"], e["seriesId"], e["gameNumber"]), reverse=True)}
     LOCAL_OUT.mkdir(parents=True, exist_ok=True)

@@ -15,6 +15,12 @@ export default function App() {
     if (!route.teamId && ids.length) go(ids[0])
   }, [route.teamId, ids, go])
 
+  // a new page starts at the top
+  const pageKey = `${route.teamId}/${route.tab}/${route.path.join('/')}`
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pageKey])
+
   const removeTeam = (id: string) => {
     remove(id)
     if (route.teamId === id) go(ids.find((x) => x !== id) ?? null)
@@ -22,10 +28,11 @@ export default function App() {
 
   return (
     <div className="app">
+      {/* switching team keeps the tab, but not the sub-page (that match/map/player belongs to the old team) */}
       <Sidebar myTeams={ids} activeId={route.teamId} onOpen={(id) => go(id, route.tab)} onAdd={add} onRemove={removeTeam} />
       <main className="main">
         {route.teamId && teamById(route.teamId) ? (
-          <TeamPage key={route.teamId} teamId={route.teamId} tab={route.tab} onTab={(t) => go(route.teamId, t)} />
+          <TeamPage key={route.teamId} teamId={route.teamId} route={route} />
         ) : (
           <div className="card empty">
             <h3>Pick a team to scout</h3>

@@ -10,6 +10,7 @@ import {
   type SideStat,
   type TeamFile,
 } from './data'
+import { href } from './state'
 import { AgentIcon, RoleLegend, SampleWarn } from './ui'
 
 const SMALL_SAMPLE_MAPS = 3 // fewer maps than this on a map = flag it
@@ -26,7 +27,9 @@ export function Overview({ team }: { team: TeamFile }) {
         </div>
         <div className="pool-grid">
           {team.map_pool.map((m) => (
-            <MapCard key={m.map} m={m} />
+            <a key={m.map} href={href(team.team.id, 'maps', [m.map])} className="card-link">
+              <MapCard m={m} />
+            </a>
           ))}
         </div>
       </section>
@@ -64,12 +67,15 @@ export function Overview({ team }: { team: TeamFile }) {
 
         <div className="card list-card">
           <h2>Recent results</h2>
-          <div className="sub">Last {team.recent.length} matches in the data (only validated maps are counted)</div>
+          <div className="sub">
+            Last {team.recent.length} matches in the data (only validated maps are counted) ·{' '}
+            <a href={href(team.team.id, 'matches')}>all {team.history.length} matches →</a>
+          </div>
           {team.recent.map((s) => {
             const won = s.maps_won > s.maps_lost
             const draw = s.maps_won === s.maps_lost
             return (
-              <div key={s.series_id} className="result-row">
+              <a key={s.series_id} className="result-row link-row" href={href(team.team.id, 'matches', [s.series_id, s.maps[0]?.game ?? 1])}>
                 <span className={draw ? 'wl draw' : won ? 'wl win' : 'wl loss'}>{draw ? 'D' : won ? 'W' : 'L'}</span>
                 <div>
                   <div className="name">
@@ -89,7 +95,7 @@ export function Overview({ team }: { team: TeamFile }) {
                     </span>
                   ))}
                 </div>
-              </div>
+              </a>
             )
           })}
         </div>
@@ -104,7 +110,7 @@ export function Overview({ team }: { team: TeamFile }) {
   )
 }
 
-function MapCard({ m }: { m: MapPoolEntry }) {
+export function MapCard({ m }: { m: MapPoolEntry }) {
   const ref = MAPS[m.map]
   const small = m.played < SMALL_SAMPLE_MAPS
   return (

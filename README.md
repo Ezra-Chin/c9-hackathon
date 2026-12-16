@@ -3,18 +3,41 @@
 Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VALORANT).
 
 A coach keeps a list of teams in the left sidebar ("My teams", saved in the browser; starts with Cloud9 and
-Cloud9 GC) and can add any of the 160 teams in the data with "+ Add team". Clicking a team opens its full page:
-- **Overview**: record, attack/defense round win %, map pool (win %, attack/defense round win %, usual comps),
-  roster with most-played agents, recent results. Every number shows how many maps/rounds it rests on.
-- **Utility**: where the team's sentinel or controller stands when using each ability, drawn on the minimap,
-  with Map / Agent / Side / Ability filters.
-- **Operator**: coming soon.
+Cloud9 GC) and can add any of the 160 teams in the data with "+ Add team". Clicking a team opens its page, with a
+top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 1: Abyss › Round 7`):
+- **Overview**: record, attack/defense round win %, 4 automatic **top habits** (best/worst map, side lean + pistols,
+  first contact, the most predictable utility setup; each with its sample and a link), map pool, roster, recent results.
+- **Matches**: the full match history (date, event/stage, opponent, series score, every map's score from this team's
+  side). Click a match for its page: map tabs, the round-by-round **Match Viewer**, and a **Utility** view with every
+  ability cast in that game (team / opponent toggle, agent, ability, side, timing and round-range filters, dots or
+  heatmap, top spots) plus a "see across all games" link into the Utility tab. Viewer + match utility run locally only.
+- **Maps**: one page per map: record, attack/defense %, pistols, comps, every result on that map, and **first contact**
+  (where this team's first kills and first deaths happen, % won, round win % after winning/losing it).
+- **Players**: per player, agent first: maps, agents, K/D/A, KPR, ADR, ACS (estimate), first kills/deaths, Op kills and
+  Op buy rate; click a player for a per-map table.
+- **Utility**: where the team's sentinel or controller stands when using each ability, across all games
+  (Map / Agent / Side / Ability filters; `?map=haven&agent=cypher` in the URL preselects).
+- **Operator**: Op kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), Op buy rate per
+  side and map, and a kill-position heatmap per map.
+- **Counter-Strat**: coming soon.
+
+Every view has its own URL, so back/forward, reload and sharing a link all work:
+
+    #/team/3429/matches                          match history
+    #/team/3429/matches/2972936/2?r=7            match page, map 2, round 7
+    #/team/3429/matches/2972936/2/utility        all utility in that map
+    #/team/3429/maps/haven                       one map (add ?side=attacker / defender)
+    #/team/3429/players/174466                   one player
+    #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
+    #/team/3429/operator?map=lotus               Operator tab on one map
 
 ## Layout
 - `pipeline/` Python scripts that read the GRID data and write small summary JSON files
   - `ingest.py` reads every match file, checks which maps are valid (see below) and builds a local cache
   - `build_teams.py` one overview file per team + the team list
   - `build_utility.py` utility setups per team / map / agent (single combo or `--batch`)
+  - `build_stats.py` players, first contact zones and Operator aggregates per team
+  - `build_match.py` per-game round-by-round files for the Match Viewer (local only, see below)
   - `ref/` public valorant-api.com data (minimaps, coordinate conversion, callouts, agent roles and icons)
 - `public-data/` the summary JSON files the website reads (aggregates only, no raw data)
 - `web/` the website (React + TypeScript, Vite)
@@ -40,10 +63,13 @@ The GRID data is NOT in this repo (its license forbids sharing it). Clone it nex
 `git clone https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../grid-data`
 
 What gets committed vs. not:
-- `public-data/` (committed): only aggregates, i.e. counts, percentages, spot centres and a coarse 40x40 heatmap grid.
+- `public-data/` (committed): only aggregates, i.e. counts, percentages, box-score stats, match results, spot / zone
+  centres and a coarse 40x40 heatmap grid. `teams/` = overview + match history, `utility/` = utility setups,
+  `stats/` = players, first contact and Operator.
 - `pipeline/out/` (git-ignored): the ingest cache, the per-map summaries and the validation report.
-- `web/local-data/` (git-ignored): the individual cast positions for the "Dots" view. They are served only by
-  `npm run dev` and are never copied into `npm run build`, so the public site shows the heatmap instead.
+- `web/local-data/` (git-ignored): per-event data: the individual cast positions for the "Dots" view and the
+  round-by-round Match Viewer files. They are served only by `npm run dev` and are never copied into
+  `npm run build`, so the public site shows the heatmap / a "runs locally" message instead.
 
 ## Run
 One-time setup:
@@ -56,6 +82,8 @@ Build the data (from this folder):
     .venv/bin/python pipeline/ingest.py                         # all 857 matches, ~5 min the first time, then cached
     .venv/bin/python pipeline/build_teams.py                    # team list + overviews, a few seconds
     .venv/bin/python pipeline/build_utility.py --batch --all    # utility for every team, ~35 s
+    .venv/bin/python pipeline/build_stats.py                    # players / first contact / Operator, ~3.5 min first time, then ~10 s
+    .venv/bin/python pipeline/build_match.py --all              # Match Viewer files for every match, ~7 min, ~300 MB (local only)
 
 Smaller utility runs:
 
@@ -89,19 +117,36 @@ from `web/local-data/`. If that file is missing the page falls back to the heatm
 - Spots = casts within about 3.5 m of each other, named after the nearest valorant-api.com callout.
 - Round win % = rounds won on that side / rounds played on that side. Pistols = rounds 1 and 13.
 - Fewer than 3 maps on a map card, or fewer than 5 rounds on a side in the Utility tab, gets a small-sample warning.
+- First contact = the round's first kill. Its position is this team's player (the killer if they won it, the victim if
+  they lost it), grouped by nearest callout ("zones").
+- K / D / A, damage and first kills come from every kill and damage event. Checked against GRID's own end-of-map
+  scoreboard on 40 random matches: 896 of 911 player-maps match exactly; the others have 1-2 fewer deaths (deaths to
+  the spike or a fall aren't kill events).
+- ACS is an estimate (Riot's formula isn't public): damage + 150/130/110/90/70 per kill depending on how many enemies
+  were alive + 50 per extra kill in a round + 25 per assist, divided by rounds.
+- Op buy rate = rounds where the player held an Operator when the buy phase ended (there are no "bought" events).
+  Cloud9: 55 Op kills (49 by OXY, 16 first bloods); Cloud9 GC: 75 (58 by marceline, 25 first bloods).
+- Overview "top habits" only make a claim when the numbers allow it: best/worst map needs 3+ games, a side lean needs a
+  5-point gap and 48+ rounds per side, the utility habit needs 15+ defense casts that are mostly set up early.
 - Game position to minimap: `img_x = game_y * xMultiplier + xScalarToAdd`, `img_y = game_x * yMultiplier + yScalarToAdd`
   (x and y are swapped; checked by drawing callouts and casts on the real Haven minimap).
 
-## Match Viewer (one game, round by round)
-Open a team, then the **Match Viewer** tab. Pick a match and a map, then step through the rounds on the real minimap:
-- **Round strip**: every round, coloured won/lost for the team you're scouting from, with the side (ATK/DEF). "All rounds" puts the whole game on one map.
-- **Layers**: Utility (every ability cast, colour = agent, circle = your team, diamond = opponent, arrow = aim), First contact (first kill + who was involved in the 5 s before + utility in the 10 s before), All kills, Spike (plant/defuse/explosion).
-- **Agent toggles**, a **round story** timeline (click a line to highlight it on the map), a **time slider** with play button, and a details card for whatever you click.
-- Honest limits: positions are only known when something happens (no continuous tracking), and a utility dot is where the caster stood, not where it landed.
+## Match Viewer and match utility (one game)
+Open a team → **Matches** → a match. Map tabs switch games (scores always from the scouted team's side).
+- **Round by round**: round strip (won/lost for the point-of-view team, ATK/DEF), layers (Utility, First contact,
+  All kills, Spike), agent toggles, a round story timeline, a time slider with play button and a details card. The
+  round is in the URL (`?r=7`).
+- **Utility**: every ability cast in that game for one team (toggle to the opponent), filtered by agent, ability, side,
+  timing (setup = buy phase or first 15 s) and round range, as dots (colour = agent) or a heatmap, with the top spots.
+  "See … across all games →" opens the Utility tab for the same map and agent.
+- Honest limits: positions are only known when something happens (no continuous tracking), and a utility dot is where
+  the caster stood, not where it landed.
 
-**Licence:** this is per-event data, so it never goes in git or in the public site. The pipeline writes it to `web/local-data/match/` (git-ignored) and only `npm run dev` serves it. The public build shows a "Match Viewer runs locally with the GRID data" message instead.
+**Licence:** this is per-event data, so it never goes in git or in the public site. `build_match.py` writes it to
+`web/local-data/match/` (git-ignored) and only `npm run dev` serves it. The match history list works everywhere (it's
+results); on the public build the match page shows a "runs locally with the GRID data" message instead of the viewer.
 
-    # all Cloud9 (79) + Cloud9 GC (3429) matches (~3 min), or pass series ids
-    .venv/bin/python pipeline/build_match.py
-    .venv/bin/python pipeline/build_match.py 2972883 2972913
-    .venv/bin/python pipeline/build_match.py --team 1234     # any other team
+    .venv/bin/python pipeline/build_match.py --all              # every match (857 series, ~7 min on 14 cores, ~300 MB)
+    .venv/bin/python pipeline/build_match.py                    # just Cloud9 (79) + Cloud9 GC (3429)
+    .venv/bin/python pipeline/build_match.py --team 1234        # one team
+    .venv/bin/python pipeline/build_match.py 2972883 2972913    # specific series

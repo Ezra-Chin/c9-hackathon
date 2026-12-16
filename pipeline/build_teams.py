@@ -32,6 +32,14 @@ def pct(won: int, played: int) -> float | None:
     return round(100 * won / played, 1) if played else None
 
 
+def stage_of(tournament: str) -> str:
+    """'VCT Americas - Stage 1 2025 (Regular Season: Group B)' -> 'Regular Season · Group B'."""
+    if "(" not in tournament:
+        return ""
+    parts = [p.strip() for p in tournament.split("(", 1)[1].rstrip(")").split(":")]
+    return " · ".join(dict.fromkeys(p for p in parts if p))
+
+
 def side_block(played: int, won: int) -> dict:
     return {"played": played, "won": won, "pct": pct(won, played)}
 
@@ -68,6 +76,7 @@ def build_team(team_id: str, maps: list[dict]) -> dict:
         pool.append({
             "map": name, "played": len(ms), "won": won, "lost": len(ms) - won, "win_pct": pct(won, len(ms)),
             "attack": side_block(*atk), "defense": side_block(*dfn),
+            "pistols": side_block(sum(mine(m)["pistols"]["played"] for m in ms), sum(mine(m)["pistols"]["won"] for m in ms)),
             "rounds_played": sum(m["rounds_played"] for m in ms),
             "comps": [{"agents": list(c), "count": n, "won": comp_wins.get(c, 0)} for c, n in comps.most_common(TOP_COMPS)],
             "last_played": ms[-1]["date"],
@@ -92,13 +101,17 @@ def build_team(team_id: str, maps: list[dict]) -> dict:
     series: dict[str, dict] = {}
     for m in maps:
         s = series.setdefault(m["series_id"], {
-            "series_id": m["series_id"], "date": m["date"], "event": m["event"],
+            "series_id": m["series_id"], "date": m["date"], "event": m["event"], "stage": stage_of(m["tournament"]),
             "opponent": {"id": theirs(m)["id"], "name": theirs(m)["name"]},
             "maps_won": 0, "maps_lost": 0, "maps": []})
         won = m["winner"] == team_id
         s["maps_won" if won else "maps_lost"] += 1
-        s["maps"].append({"map": m["map"], "score": mine(m)["score"], "opp_score": theirs(m)["score"], "won": won})
-    recent = sorted(series.values(), key=lambda s: s["date"], reverse=True)[:RECENT_SERIES]
+        s["maps"].append({"map": m["map"], "game": m["game_number"], "score": mine(m)["score"],
+                          "opp_score": theirs(m)["score"], "won": won, "first_side": mine(m)["first_side"]})
+    for s in series.values():
+        s["maps"].sort(key=lambda x: x["game"] or 0)
+    history = sorted(series.values(), key=lambda s: s["date"], reverse=True)
+    recent = history[:RECENT_SERIES]
 
     agents = Counter(p["agent"] for m in maps for p in mine(m)["players"])
     events = Counter(m["event"] for m in maps)
@@ -120,6 +133,7 @@ def build_team(team_id: str, maps: list[dict]) -> dict:
         "agents": [{"agent": a, "picks": n} for a, n in agents.most_common()],
         "roster": roster,
         "recent": recent,
+        "history": history,   # every match (series) in the data, newest first; results only
         "note": "Only maps that passed Recon's validation are counted (see README: what counts as a match).",
     }
 

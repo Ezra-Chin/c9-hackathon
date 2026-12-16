@@ -27,28 +27,66 @@ export function useMyTeams() {
   return { ids, add, remove }
 }
 
-// ---------------------------------------------------------------- route: #/team/{id}/{tab}
+// ---------------------------------------------------------------- route
+//
+//   #/team/{id}/{tab}/{...path}?{query}
+//   #/team/3429/matches                          match history
+//   #/team/3429/matches/2972936/2?r=7            match page, game 2, round 7 in the viewer
+//   #/team/3429/matches/2972936/2/utility        all utility in that game
+//   #/team/3429/maps/haven                       one map
+//   #/team/3429/players/15253                    one player
+//   #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
 
-export type Tab = 'overview' | 'utility' | 'matches' | 'operator'
+export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'operator' | 'counter'
 export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'matches', label: 'Matches' },
+  { id: 'maps', label: 'Maps' },
+  { id: 'players', label: 'Players' },
   { id: 'utility', label: 'Utility' },
-  { id: 'matches', label: 'Match Viewer' },
-  { id: 'operator', label: 'Operator', soon: true },
+  { id: 'operator', label: 'Operator' },
+  { id: 'counter', label: 'Counter-Strat', soon: true },
 ]
 
 export interface Route {
   teamId: string | null
   tab: Tab
+  path: string[]
+  query: Record<string, string>
 }
 
 function parseHash(): Route {
-  const [, kind, id, tab] = window.location.hash.replace(/^#/, '').split('/')
+  const raw = window.location.hash.replace(/^#/, '')
+  const [pathPart, queryPart = ''] = raw.split('?')
+  const [, kind, id, tab, ...rest] = pathPart.split('/').map((s) => decodeURIComponent(s))
   const validTab = TABS.some((t) => t.id === tab) ? (tab as Tab) : 'overview'
-  return kind === 'team' && id ? { teamId: id, tab: validTab } : { teamId: null, tab: 'overview' }
+  const query = Object.fromEntries(new URLSearchParams(queryPart))
+  return kind === 'team' && id
+    ? { teamId: id, tab: validTab, path: validTab === tab ? rest.filter(Boolean) : [], query }
+    : { teamId: null, tab: 'overview', path: [], query: {} }
 }
 
-/** Tiny hash router: the URL says which team + tab is open, so reload / share keeps the page. */
+type Q = Record<string, string | number | undefined | null>
+
+/** Build a link: href('3429', 'matches', ['2972936', 2], { r: 7 }) -> '#/team/3429/matches/2972936/2?r=7'. */
+export function href(teamId: string, tab: Tab = 'overview', path: (string | number)[] = [], query: Q = {}) {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v))
+  const qs = q.toString()
+  return `#/team/${[teamId, tab, ...path].map((s) => encodeURIComponent(String(s))).join('/')}${qs ? `?${qs}` : ''}`
+}
+
+/** Go to a hash. replace=true swaps the current history entry (used for small steps like the round). */
+export function navigate(hash: string, replace = false) {
+  if (replace) {
+    history.replaceState(null, '', hash)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  } else {
+    window.location.hash = hash.replace(/^#/, '')
+  }
+}
+
+/** Tiny hash router: the URL says which team, tab and sub-page is open, so reload / back / share all work. */
 export function useRoute() {
   const [route, setRoute] = useState<Route>(parseHash)
   useEffect(() => {
@@ -57,7 +95,7 @@ export function useRoute() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const go = useCallback((teamId: string | null, tab: Tab = 'overview') => {
-    window.location.hash = teamId ? `/team/${teamId}/${tab}` : '/'
+    navigate(teamId ? href(teamId, tab) : '#/')
   }, [])
   return { route, go }
 }

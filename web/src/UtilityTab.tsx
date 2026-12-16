@@ -30,16 +30,16 @@ const LOW_SAMPLE_ROUNDS = 5 // fewer rounds than this on a side = warn the coach
 const roleRank = (agent: string) => (AGENTS[agent]?.role === 'Sentinel' ? 0 : 1)
 const regionName = (r: string) => (['A', 'B', 'C'].includes(r) ? `${r} site area` : r)
 
-export function UtilityTab({ teamId, teamName }: { teamId: string; teamName: string }) {
+export function UtilityTab({ teamId, teamName, initialMap, initialAgent }: { teamId: string; teamName: string; initialMap?: string; initialAgent?: string }) {
   const [entries, setEntries] = useState<UtilityEntry[] | undefined>(undefined)
   useEffect(() => {
     loadUtilityIndex(teamId).then(setEntries)
   }, [teamId])
-  return entries ? <UtilityPicker teamId={teamId} teamName={teamName} entries={entries} /> : null
+  return entries ? <UtilityPicker teamId={teamId} teamName={teamName} entries={entries} initialMap={initialMap} initialAgent={initialAgent} /> : null
 }
 
 /** Map + agent dropdowns (options = what the utility index says exists), then the view. */
-function UtilityPicker({ teamId, teamName, entries }: { teamId: string; teamName: string; entries: UtilityEntry[] }) {
+function UtilityPicker({ teamId, teamName, entries, initialMap, initialAgent }: { teamId: string; teamName: string; entries: UtilityEntry[]; initialMap?: string; initialAgent?: string }) {
   const maps = useMemo(() => {
     // one option per map, most-played first
     const best = new Map<string, number>()
@@ -47,15 +47,24 @@ function UtilityPicker({ teamId, teamName, entries }: { teamId: string; teamName
     return [...best.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m)
   }, [entries])
 
-  const [map, setMap] = useState(maps[0] ?? '')
+  // a link from another page (match utility, map page) can preselect map and/or agent
+  const [map, setMap] = useState(() => {
+    if (initialMap && maps.includes(initialMap)) return initialMap
+    if (initialAgent) return [...entries].filter((e) => e.agent === initialAgent).sort((a, b) => b.maps - a.maps)[0]?.map ?? maps[0] ?? ''
+    return maps[0] ?? ''
+  })
   // sentinels first (their setups are where they stand), then controllers; most-played first
   const agentsOnMap = entries
     .filter((e) => e.map === map)
     .sort((a, b) => roleRank(a.agent) - roleRank(b.agent) || b.maps - a.maps || b.casts - a.casts)
-  const [agent, setAgent] = useState(agentsOnMap[0]?.agent ?? '')
+  const [agent, setAgent] = useState(initialAgent && agentsOnMap.some((e) => e.agent === initialAgent) ? initialAgent : (agentsOnMap[0]?.agent ?? ''))
   // if the chosen agent wasn't played on this map, fall back to the most-played one
   const entry = agentsOnMap.find((e) => e.agent === agent) ?? agentsOnMap[0]
-
+  const [missed] = useState(() =>
+    (initialMap && !maps.includes(initialMap)) || (initialAgent && !entries.some((e) => e.agent === initialAgent && (!initialMap || e.map === initialMap)))
+      ? `No utility file for ${initialAgent ? agentName(initialAgent) : ''}${initialAgent && initialMap ? ' on ' : ''}${initialMap ? mapName(initialMap) : ''}. The Utility tab covers sentinels and controllers in games with ability data, so this shows the closest match.`
+      : null,
+  )
 
   if (entries.length === 0) {
     return (
@@ -93,7 +102,12 @@ function UtilityPicker({ teamId, teamName, entries }: { teamId: string; teamName
         </div>
     </>
   )
-  return entry ? <UtilityView key={`${teamId}/${entry.file}`} teamId={teamId} file={entry.file} selectors={selectors} /> : null
+  return entry ? (
+    <>
+      {missed && <div className="low-sample mild">{missed}</div>}
+      <UtilityView key={`${teamId}/${entry.file}`} teamId={teamId} file={entry.file} selectors={selectors} />
+    </>
+  ) : null
 }
 
 /** Everything below the map + agent dropdowns, for one utility file. */

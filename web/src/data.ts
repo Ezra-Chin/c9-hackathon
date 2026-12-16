@@ -35,6 +35,7 @@ export interface MapPoolEntry {
   win_pct: number | null
   attack: SideStat
   defense: SideStat
+  pistols?: SideStat
   rounds_played: number
   comps: { agents: string[]; count: number; won: number }[]
   last_played: string
@@ -44,10 +45,11 @@ export interface RecentSeries {
   series_id: string
   date: string
   event: string
+  stage?: string
   opponent: { id: string; name: string }
   maps_won: number
   maps_lost: number
-  maps: { map: string; score: number; opp_score: number; won: boolean }[]
+  maps: { map: string; game?: number; score: number; opp_score: number; won: boolean; first_side?: Side }[]
 }
 
 export interface TeamFile {
@@ -66,7 +68,116 @@ export interface TeamFile {
     agents: { agent: string; maps: number }[]
   }[]
   recent: RecentSeries[]
+  history: RecentSeries[]
   note: string
+}
+
+// ---------------------------------------------------------------- stats (pipeline/build_stats.py)
+
+export type HeatmapBins = { bins: number; cells: [number, number, number][] }
+
+export interface Zone {
+  zone: string
+  count: number
+  pct: number | null
+  won: number
+  won_pct: number | null
+  x: number
+  y: number
+}
+
+export interface FirstContactSide {
+  rounds: number
+  contacts: number
+  fk: number
+  fd: number
+  fk_pct: number | null
+  won_after_fk: number
+  won_after_fk_pct: number | null
+  won_after_fd: number
+  won_after_fd_pct: number | null
+  median_time: number | null
+  fk_heatmap: HeatmapBins
+  fd_heatmap: HeatmapBins
+  zones: Zone[]
+  fk_zones?: Zone[]
+  fd_zones?: Zone[]
+}
+
+export interface PlayerMapStats {
+  map: string
+  maps: number
+  rounds: number
+  k: number
+  d: number
+  a: number
+  dmg: number
+  fk: number
+  fd: number
+  agents: { agent: string; maps: number }[]
+  kpr: number | null
+  dpr: number | null
+  apr: number | null
+  adr: number | null
+}
+
+export interface PlayerStats {
+  id: string
+  name: string
+  current: boolean
+  maps: number
+  rounds: number
+  agents: { agent: string; maps: number }[]
+  k: number
+  d: number
+  a: number
+  kd: number | null
+  kpr: number | null
+  dpr: number | null
+  apr: number | null
+  adr: number | null
+  acs: number | null
+  fk: number
+  fd: number
+  fk_fd: number
+  op_kills: number
+  op_rounds: number
+  op_buy_pct: number | null
+  by_map: PlayerMapStats[]
+}
+
+export interface OpPlayer {
+  id: string
+  name: string
+  kills: number
+  agents: Record<string, number>
+  first_bloods: number
+  by_side: Record<Side, number>
+  op_rounds: number
+  rounds: number
+  op_buy_pct: number | null
+}
+
+export interface StatsFile {
+  team: { id: string }
+  sample: { maps: number; maps_with_events: number; rounds: number }
+  players: PlayerStats[]
+  maps: Record<string, { maps: number; rounds: number; all?: FirstContactSide } & Partial<Record<Side, FirstContactSide>>>
+  operator: {
+    kills: number
+    first_bloods: number
+    rounds: Partial<Record<Side, number>>
+    op_rounds: Record<Side, number>
+    op_buy_pct: Record<Side, number | null>
+    by_side: Record<Side, number>
+    timing: { label: string; kills: number }[]
+    players: OpPlayer[]
+    maps: Record<
+      string,
+      { kills: number; rounds: number; op_rounds: number; op_buy_pct: number | null; by_side: Partial<Record<Side, number>>; heatmap: HeatmapBins; spots: Zone[] }
+    >
+  }
+  notes: Record<string, string>
 }
 
 // ---------------------------------------------------------------- utility (pipeline/build_utility.py)
@@ -195,6 +306,10 @@ function fetchJson<T>(url: string | undefined): Promise<T | null> {
 }
 
 export const loadTeam = (id: string) => fetchJson<TeamFile>(byPathSuffix(teamUrls, `/teams/${id}.json`))
+
+const statsUrls = import.meta.glob<string>('@data/stats/*.json', { query: '?url', import: 'default', eager: true })
+/** Players, first contact and Operator aggregates for one team (null if the pipeline step hasn't run). */
+export const loadStats = (id: string) => fetchJson<StatsFile>(byPathSuffix(statsUrls, `/stats/${id}.json`))
 
 /** What utility data exists for a team (map x agent). Teams without any have no index file: []. */
 export const loadUtilityIndex = async (teamId: string): Promise<UtilityEntry[]> =>

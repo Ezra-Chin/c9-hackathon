@@ -1,20 +1,27 @@
-// Full team page: header with the headline numbers, then Overview / Utility / Operator tabs.
+// Full team page: top nav (Overview | Matches | Maps | Players | Utility | Operator | Counter-Strat),
+// breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
-import { useEffect, useState } from 'react'
-import { loadTeam, mapName, monthYear, pctText, teamById, type TeamFile } from './data'
+import { useEffect, useState, type ReactNode } from 'react'
+import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from './data'
 import { Overview } from './Overview'
-import { TABS, type Tab } from './state'
+import { Habits } from './Habits'
+import { MatchesTab } from './MatchesTab'
+import { MapsTab } from './MapsTab'
+import { PlayersTab } from './PlayersTab'
+import { OperatorTab } from './OperatorTab'
+import { TABS, href, type Route } from './state'
 import { UtilityTab } from './UtilityTab'
-import { MatchViewer } from './match/MatchViewer'
-import { Stat } from './ui'
+import { Breadcrumbs, Empty, Stat } from './ui'
 
-export function TeamPage({ teamId, tab, onTab }: { teamId: string; tab: Tab; onTab: (t: Tab) => void }) {
+export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
   const summary = teamById(teamId)
   const [team, setTeam] = useState<TeamFile | null | undefined>(undefined)
+  const [stats, setStats] = useState<StatsFile | null | undefined>(undefined)
   // App gives this component key={teamId}, so state starts fresh (undefined = loading) per team
   useEffect(() => {
     let live = true
     loadTeam(teamId).then((t) => live && setTeam(t))
+    loadStats(teamId).then((s) => live && setStats(s))
     return () => {
       live = false
     }
@@ -24,6 +31,65 @@ export function TeamPage({ teamId, tab, onTab }: { teamId: string; tab: Tab; onT
   if (team === undefined) return <p className="lede">Loading {summary.name}…</p>
   if (team === null) return <p className="lede">Couldn't load {summary.name}'s report.</p>
 
+  const { tab, path, query } = route
+  const crumbs: { label: ReactNode; href?: string }[] = [{ label: team.team.name, href: href(teamId) }]
+  const tabInfo = TABS.find((t) => t.id === tab)!
+  if (tab !== 'overview') crumbs.push({ label: tabInfo.label, href: href(teamId, tab) })
+  if (tab === 'matches' && path[0]) {
+    const s = team.history.find((x) => x.series_id === path[0])
+    crumbs.push({ label: s ? `vs ${s.opponent.name} · ${shortDate(s.date)}` : `Match ${path[0]}`, href: href(teamId, 'matches', [path[0]]) })
+    const g = s?.maps.find((m) => String(m.game) === path[1])
+    if (path[1]) crumbs.push({ label: g ? `Map ${g.game}: ${mapName(g.map)}` : `Map ${path[1]}`, href: href(teamId, 'matches', [path[0], path[1]]) })
+    if (path[2] === 'utility') crumbs.push({ label: 'Utility' })
+    else if (query.r && query.r !== 'all') crumbs.push({ label: `Round ${query.r}` })
+    else if (query.r === 'all') crumbs.push({ label: 'All rounds' })
+  }
+  if (tab === 'maps' && path[0]) crumbs.push({ label: mapName(path[0]) })
+  if (tab === 'players' && path[0]) {
+    const p = stats?.players.find((x) => x.id === path[0])
+    crumbs.push({ label: p ? (p.agents[0] ? `${agentName(p.agents[0].agent)} (${p.name})` : p.name) : 'Player' })
+  }
+  if (tab === 'utility' && (query.map || query.agent)) crumbs.push({ label: [query.map && mapName(query.map), query.agent && agentName(query.agent)].filter(Boolean).join(' · ') })
+
+  return (
+    <>
+      <div className="team-top">
+        <div className="team-title">
+          <span className="team-title-name">{team.team.name}</span>
+          <span className="dim small">
+            {team.team.league} · {team.sample.maps} maps · {team.record.won}-{team.record.lost}
+          </span>
+        </div>
+        <nav className="topnav">
+          {TABS.map((t) => (
+            <a key={t.id} href={href(teamId, t.id)} className={t.id === tab ? 'on' : ''}>
+              {t.label}
+              {t.soon && <span className="soon">soon</span>}
+            </a>
+          ))}
+        </nav>
+      </div>
+      {crumbs.length > 1 ? <Breadcrumbs items={crumbs} /> : <div className="crumbs-gap" />}
+
+      {tab === 'overview' && <OverviewPage team={team} stats={stats} />}
+      {tab === 'matches' && <MatchesTab team={team} path={path} query={query} />}
+      {tab === 'maps' && <MapsTab team={team} stats={stats} map={path[0]} query={query} />}
+      {tab === 'players' && <PlayersTab team={team} stats={stats} playerId={path[0]} />}
+      {tab === 'utility' && (
+        <UtilityTab key={`${teamId}/${query.map ?? ''}/${query.agent ?? ''}`} teamId={teamId} teamName={team.team.name} initialMap={query.map} initialAgent={query.agent} />
+      )}
+      {tab === 'operator' && <OperatorTab team={team} stats={stats} query={query} />}
+      {tab === 'counter' && (
+        <Empty title="Counter-Strat is coming soon">
+          A one-page game plan against this team: which maps to pick and ban, where to expect their first contact and
+          setups, and which habits to punish. It will be built from the numbers on the other tabs, each with its sample size.
+        </Empty>
+      )}
+    </>
+  )
+}
+
+function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
   const best = [...team.map_pool].filter((m) => m.played >= 3).sort((a, b) => (b.win_pct ?? 0) - (a.win_pct ?? 0))[0]
   const events = team.sample.events
   return (
@@ -42,17 +108,13 @@ export function TeamPage({ teamId, tab, onTab }: { teamId: string; tab: Tab; onT
             {team.team.other_names.length > 0 && ` Also played as ${team.team.other_names.join(', ')}.`}
           </p>
         </div>
-        <button className="primary" onClick={() => onTab('utility')}>
+        <a className="primary" href={href(team.team.id, 'utility')}>
           Open utility map
-        </button>
+        </a>
       </div>
 
       <section className="stats four">
-        <Stat
-          k="Maps played"
-          v={team.sample.maps}
-          sub={`${team.record.won} wins, ${team.record.lost} losses`}
-        />
+        <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />
         <Stat
           k="Map win rate"
           v={pctText(team.record.win_pct)}
@@ -64,34 +126,11 @@ export function TeamPage({ teamId, tab, onTab }: { teamId: string; tab: Tab; onT
           v={pctText(team.rounds.attack.pct)}
           sub={`${team.rounds.attack.won} of ${team.rounds.attack.played} · pistols ${team.rounds.pistols.won} of ${team.rounds.pistols.played}`}
         />
-        <Stat
-          k="Defense rounds won"
-          v={pctText(team.rounds.defense.pct)}
-          sub={`${team.rounds.defense.won} of ${team.rounds.defense.played} rounds`}
-        />
+        <Stat k="Defense rounds won" v={pctText(team.rounds.defense.pct)} sub={`${team.rounds.defense.won} of ${team.rounds.defense.played} rounds`} />
       </section>
 
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button key={t.id} className={t.id === tab ? 'tab on' : 'tab'} onClick={() => onTab(t.id)}>
-            {t.label}
-            {t.soon && <span className="soon">soon</span>}
-          </button>
-        ))}
-      </nav>
-
-      {tab === 'overview' && <Overview team={team} />}
-      {tab === 'utility' && <UtilityTab key={teamId} teamId={teamId} teamName={team.team.name} />}
-      {tab === 'matches' && <MatchViewer key={teamId} teamId={teamId} />}
-      {tab === 'operator' && (
-        <div className="card empty">
-          <h3>Operator profiler is coming soon</h3>
-          <p>
-            Who buys the Op, on which side and money, and where they get their kills from. The data is there (every
-            kill has the weapon and both players' positions); the page isn't built yet.
-          </p>
-        </div>
-      )}
+      <Habits team={team} stats={stats} />
+      <Overview team={team} />
     </>
   )
 }
