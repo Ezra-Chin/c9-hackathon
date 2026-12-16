@@ -1,8 +1,8 @@
-"""Recon pipeline, step 4: player stats, first contact zones and Operator habits per team.
+"""Recon pipeline, step 4: player stats, first contact zones and weapon habits (Operator, Odin, ...) per team.
 
 Needs pipeline/ingest.py to have run first (it decides which maps and rounds are valid).
 Reads every match's events file once more (in parallel) and pulls out, per valid round:
-kills (weapon, both positions, assists), damage per player, and who held an Operator when the buy
+kills (weapon, both positions, assists), damage per player, and which guns each player held when the buy
 phase ended. Then it aggregates per team.
 
 Output (committed, aggregates only: counts, rates, coarse 40x40 heatmap bins, zone centres):
@@ -11,13 +11,15 @@ Output (committed, aggregates only: counts, rates, coarse 40x40 heatmap bins, zo
                    Operator kills and Op buy rate, plus a per-map breakdown
         maps       per map and side: first contact (first kill of the round) won/lost, round win %
                    after winning / losing it, heatmap bins of where it happened, top zones by callout
-        operator   Op kills by player, side, map, timing; first-blood share; Op buy rate; kill heatmap,
-                   plus small count "cubes" (map x player x side x first-kill) so the web page can filter by
-                   player / side / "first kills only" and switch the heatmap between shooter and victim spots
+        weapons    one block per gun in WEAPONS (weapons.operator, weapons.odin, ...), all the same shape:
+                   kills by player, side, map, timing; first-blood share; hold rate (held it when the buy phase
+                   ended); kill heatmap, plus small count "cubes" (map x player x side x first-kill) so the web
+                   page can filter by player / side / "first kills only" and switch the heatmap between shooter
+                   and victim spots
 
 Local only (git-ignored, per-event, never committed or deployed):
-    web/local-data/operator/{teamId}.json   every Op kill: killer + victim position, agents, round, time
-                                            (the Operator tab's "Pinpoint" view; served by `npm run dev` only)
+    web/local-data/weapons/{weapon}/{teamId}.json   every kill with that gun: killer + victim position, agents,
+                                                    round, time (the Weapons tab's "Pinpoint" view; `npm run dev` only)
 
 Local cache (git-ignored): pipeline/out/stats/{seriesId}.json, so a re-run only reads new matches.
 
@@ -42,9 +44,15 @@ from grid_events import kill_weapon, pos_of
 
 CACHE = INGEST_OUT / "stats"           # git-ignored per-series cache
 PUBLIC_OUT = PUBLIC / "stats"          # committed aggregates
-LOCAL_OP_OUT = LOCAL / "operator"      # git-ignored per-kill Op positions (dev server only)
+LOCAL_WEAPONS_OUT = LOCAL / "weapons"  # git-ignored per-kill positions per gun (dev server only)
 
-CACHE_VERSION = 2
+# Guns on the Weapons tab. The id is GRID's name for it, the same in kill events (weaponKills) and in inventory
+# items. To add one (e.g. "outlaw", "marshal", "judge"): add it here and re-run; the web page picks it up.
+WEAPONS = ["operator", "odin", "outlaw", "marshal"]
+# inventory items we don't keep in the cache (not guns, or always there)
+NOT_GUNS = {"melee", "spike", "lightshield", "heavyshield", "regenshield"}
+
+CACHE_VERSION = 3
 HEATMAP_BINS = 40
 TOP_ZONES = 8
 OP_TIMING = [(0, 20, "0-20s"), (20, 40, "20-40s"), (40, 10_000, "40s+")]
@@ -77,7 +85,7 @@ def scan_series(grid: Path, series_id: str, valid_maps: list[dict], maps_ref: di
             if kind == "game-started-round":
                 n = ev["target"]["state"]["sequenceNumber"]
                 current[gid] = n
-                rounds[gid][n] = {"start": t, "buy_end": None, "kills": [], "dmg": Counter(), "ops": [],
+                rounds[gid][n] = {"start": t, "buy_end": None, "kills": [], "dmg": Counter(), "inv": {},
                                   "dlog": []}
                 continue
             if kind == "game-!started-round":
@@ -96,8 +104,10 @@ def scan_series(grid: Path, series_id: str, valid_maps: list[dict], maps_ref: di
                 R["buy_end"] = t
                 if ev.get("includesFullState"):
                     g = next((x for x in games if x.get("id") == gid), games[-1])
-                    R["ops"] = [p["id"] for tm in g.get("teams") or [] for p in tm.get("players") or []
-                                if any(i.get("id") == "operator" for i in ((p.get("inventory") or {}).get("items") or []))]
+                    # every player's guns at the end of the buy phase (there are no "bought" events)
+                    R["inv"] = {p["id"]: sorted({i.get("id") for i in ((p.get("inventory") or {}).get("items") or [])
+                                                 if i.get("id") and i.get("id") not in NOT_GUNS})
+                                for tm in g.get("teams") or [] for p in tm.get("players") or []}
             elif kind == "player-killed-player":
                 d = (a.get("stateDelta") or {}).get("round") or {}
                 assists = [x.get("playerId") for x in d.get("killAssistsReceivedFromPlayer") or [] if x.get("playerId")]
@@ -155,7 +165,7 @@ def scan_series(grid: Path, series_id: str, valid_maps: list[dict], maps_ref: di
                     "vat": mp.callout(k["vpos"]["x"], k["vpos"]["y"]) if mp and k["vpos"] else "",
                 })
             out_rounds.append({"n": n, "winner": winner, "sides": sides, "kills": kills, "dmg": dict(dmg),
-                               "ops": [p for p in R["ops"] if p in team_of]})
+                               "inv": {p: items for p, items in R["inv"].items() if p in team_of and items}})
         out_maps.append({"game_id": gid, "rounds": out_rounds})
     return {"cache_version": CACHE_VERSION, "maps": out_maps}
 
@@ -212,6 +222,76 @@ def zones(items: list[tuple[str, list[float], bool]], total: int) -> list[dict]:
     return sorted(out, key=lambda z: -z["count"])[:TOP_ZONES]
 
 
+def weapon_block(wd: dict, P: dict[str, dict], name_of: dict[str, str]) -> tuple[dict, list[dict]]:
+    """One gun's aggregates (public) + its per-kill list (local only). Same shape for every gun in WEAPONS.
+
+    wd = the per-gun accumulator from build_team: kills, rounds / held_rounds per side (+ "map:{mk}"),
+    rounds per map, held rounds per player, held cube cells.
+    """
+    K = wd["kills"]
+    by_player = Counter(k["p"] for k in K)
+    held_of = lambda pid: wd["p_held"][pid]  # noqa: E731
+    w_maps = {}
+    for mk in sorted({k["map"] for k in K} | {k[4:] for k in wd["held_rounds"] if k.startswith("map:")}):
+        mkills = [k for k in K if k["map"] == mk]
+        w_maps[mk] = {
+            "kills": len(mkills), "rounds": wd["maps"][mk], "held_rounds": wd["held_rounds"][f"map:{mk}"],
+            "held_pct": pct(wd["held_rounds"][f"map:{mk}"], wd["maps"][mk]),
+            "by_side": dict(Counter(k["side"] for k in mkills)),
+            "heatmap": bins([k["xy"] for k in mkills if k["xy"]]),
+            "spots": zones([(k["at"], k["xy"], k["fb"]) for k in mkills], len(mkills)),
+        }
+    block = {
+        "kills": len(K),
+        "first_bloods": sum(1 for k in K if k["fb"]),
+        "rounds": dict(wd["rounds"]),
+        "held_rounds": {s: wd["held_rounds"][s] for s in ("attacker", "defender")},
+        "held_pct": {s: pct(wd["held_rounds"][s], wd["rounds"][s]) for s in ("attacker", "defender")},
+        "by_side": {s: sum(1 for k in K if k["side"] == s) for s in ("attacker", "defender")},
+        "timing": [{"label": lab, "kills": sum(1 for k in K if lo <= k["t"] < hi)} for lo, hi, lab in OP_TIMING],
+        "players": [{
+            "id": pid, "name": name_of.get(pid, "?"), "kills": n,
+            "agents": dict(Counter(k["agent"] for k in K if k["p"] == pid)),
+            "first_bloods": sum(1 for k in K if k["p"] == pid and k["fb"]),
+            "by_side": {s: sum(1 for k in K if k["p"] == pid and k["side"] == s) for s in ("attacker", "defender")},
+            "held_rounds": held_of(pid), "rounds": P[pid]["rounds"],
+            "held_pct": pct(held_of(pid), P[pid]["rounds"]),
+        } for pid, n in by_player.most_common()],
+        "maps": w_maps,
+        # Count cubes for the page's filters (player / side / first kills only). Aggregates only: counts per
+        # group, heatmap cells on the same coarse 40x40 grid, callout names (no positions, rounds or matches).
+        "cube": {
+            # [map, player, side, first kill 0/1, timing bucket index, kills]
+            "kills": [[*key, n] for key, n in sorted(Counter(
+                (k["map"], k["p"], k["side"], int(k["fb"]), timing_idx(k["t"])) for k in K).items())],
+            # [map, player, side, first kill 0/1, callout where the shooter stood, kills]
+            "spots": [[*key, n] for key, n in sorted(Counter(
+                (k["map"], k["p"], k["side"], int(k["fb"]), k["at"]) for k in K if k["at"]).items())],
+            # map -> [player, side, first kill 0/1, 0 = shooter spot | 1 = victim spot, col, row, kills]
+            "heat": {mk: [[*key, n] for key, n in sorted(Counter(
+                (k["p"], k["side"], int(k["fb"]), w, int(xy[0] * HEATMAP_BINS), int(xy[1] * HEATMAP_BINS))
+                for k in K if k["map"] == mk for w, xy in ((0, k["xy"]), (1, k["vxy"]))
+                if xy and 0 <= xy[0] < 1 and 0 <= xy[1] < 1).items())] for mk in sorted({k["map"] for k in K})},
+            # [map, player ("" = whole team), side, rounds played, rounds with this gun held after the buy phase]
+            "held": [[mk, pid, side, n, o] for (mk, pid, side), (n, o) in sorted(wd["held"].items())],
+        },
+    }
+    # players who held the gun a lot but never got a kill with it still matter
+    for e in P.values():
+        if held_of(e["id"]) >= 5 and e["id"] not in by_player:
+            block["players"].append({"id": e["id"], "name": e["name"], "kills": 0, "agents": {}, "first_bloods": 0,
+                                     "by_side": {"attacker": 0, "defender": 0}, "held_rounds": held_of(e["id"]),
+                                     "rounds": e["rounds"], "held_pct": pct(held_of(e["id"]), e["rounds"])})
+
+    local_kills = [{
+        "map": k["map"], "p": k["p"], "name": name_of.get(k["p"], "?"), "agent": k["agent"],
+        "v": k["v"], "vname": k["vname"], "vagent": k["vagent"], "side": k["side"], "fb": k["fb"],
+        "round": k["round"], "t": k["t"], "kxy": k["xy"], "vxy": k["vxy"], "kat": k["at"], "vat": k["vat"],
+        "series": k["series"], "game": k["game"], "date": k["date"], "opp": k["opp"],
+    } for k in K]
+    return block, local_kills
+
+
 # ---------------------------------------------------------------- one team
 
 def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
@@ -230,8 +310,9 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
     fc = defaultdict(lambda: defaultdict(lambda: {"rounds": 0, "contacts": 0, "fk": 0, "fd": 0,
                                                   "won_after_fk": 0, "won_after_fd": 0, "times": [],
                                                   "fk_xy": [], "fd_xy": [], "zone_items": []}))
-    op = {"kills": [], "rounds": Counter(), "op_rounds": Counter(), "maps": Counter(),
-          "held": defaultdict(lambda: [0, 0])}
+    # per gun in WEAPONS: its kills + who held it after the buy phase (rounds / held rounds per map x player x side)
+    W = {w: {"kills": [], "rounds": Counter(), "held_rounds": Counter(), "maps": Counter(), "p_held": Counter(),
+             "held": defaultdict(lambda: [0, 0])} for w in WEAPONS}
     rounds_by_map = Counter()
     maps_by_map = Counter()
     scanned_maps = 0
@@ -279,8 +360,9 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
                         e["by_map"][mk]["fk"] += 1
                     if k["w"] == "operator":
                         e["op_kills"] += 1
+                    if k["w"] in W:
                         v = foe_of.get(k["v"], {})
-                        op["kills"].append({"p": k["k"], "side": side, "map": mk, "t": k["t"], "fb": i == 0,
+                        W[k["w"]]["kills"].append({"p": k["k"], "side": side, "map": mk, "t": k["t"], "fb": i == 0,
                                             "xy": k["kxy"], "at": k["kat"], "agent": agent_of.get(k["k"]),
                                             "vxy": k["vxy"], "vat": k["vat"], "v": k["v"],
                                             "vname": v.get("name", "?"), "vagent": v.get("agent"),
@@ -309,21 +391,25 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
                     P[pid]["dmg"] += amt
                     P[pid]["by_map"][mk]["dmg"] += amt
                     P[pid]["cs"] += amt
-            # Operator held at the end of the buy phase
-            for pid in r["ops"]:
-                if pid in ours:
-                    P[pid]["op_rounds"] += 1
-            # rounds / Op rounds per map x player x side ("" = the team), for the filtered buy rates
+            # guns held at the end of the buy phase
+            inv = r.get("inv") or {}
             for pid in ours:
-                op["held"][(mk, pid, side)][0] += 1
-                op["held"][(mk, pid, side)][1] += pid in r["ops"]
-            op["held"][(mk, "", side)][0] += 1
-            op["held"][(mk, "", side)][1] += any(pid in ours for pid in r["ops"])
-            op["rounds"][side] += 1
-            op["maps"][mk] += 1
-            if any(pid in ours for pid in r["ops"]):
-                op["op_rounds"][side] += 1
-                op["op_rounds"][f"map:{mk}"] += 1
+                if "operator" in inv.get(pid, ()):
+                    P[pid]["op_rounds"] += 1
+            for w, wd in W.items():
+                holders = {pid for pid in ours if w in inv.get(pid, ())}
+                # rounds / held rounds per map x player x side ("" = the team), for the filtered hold rates
+                for pid in ours:
+                    wd["held"][(mk, pid, side)][0] += 1
+                    wd["held"][(mk, pid, side)][1] += pid in holders
+                    wd["p_held"][pid] += pid in holders
+                wd["held"][(mk, "", side)][0] += 1
+                wd["held"][(mk, "", side)][1] += bool(holders)
+                wd["rounds"][side] += 1
+                wd["maps"][mk] += 1
+                if holders:
+                    wd["held_rounds"][side] += 1
+                    wd["held_rounds"][f"map:{mk}"] += 1
 
             # first contact = first kill of the round
             for key in (side, "all"):
@@ -385,74 +471,17 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
             }
         maps_out[mk] = out
 
-    # ---- operator
-    K = op["kills"]
-    by_player = Counter(k["p"] for k in K)
+    # ---- weapons (one block per gun, same shape)
     name_of = {e["id"]: e["name"] for e in P.values()}
-    op_maps = {}
-    for mk in sorted({k["map"] for k in K} | {k[4:] for k in op["op_rounds"] if k.startswith("map:")}):
-        mkills = [k for k in K if k["map"] == mk]
-        op_maps[mk] = {
-            "kills": len(mkills), "rounds": op["maps"][mk], "op_rounds": op["op_rounds"][f"map:{mk}"],
-            "op_buy_pct": pct(op["op_rounds"][f"map:{mk}"], op["maps"][mk]),
-            "by_side": dict(Counter(k["side"] for k in mkills)),
-            "heatmap": bins([k["xy"] for k in mkills if k["xy"]]),
-            "spots": zones([(k["at"], k["xy"], k["fb"]) for k in mkills], len(mkills)),
-        }
-    operator = {
-        "kills": len(K),
-        "first_bloods": sum(1 for k in K if k["fb"]),
-        "rounds": dict(op["rounds"]),
-        "op_rounds": {s: op["op_rounds"][s] for s in ("attacker", "defender")},
-        "op_buy_pct": {s: pct(op["op_rounds"][s], op["rounds"][s]) for s in ("attacker", "defender")},
-        "by_side": {s: sum(1 for k in K if k["side"] == s) for s in ("attacker", "defender")},
-        "timing": [{"label": lab, "kills": sum(1 for k in K if lo <= k["t"] < hi)} for lo, hi, lab in OP_TIMING],
-        "players": [{
-            "id": pid, "name": name_of.get(pid, "?"), "kills": n,
-            "agents": dict(Counter(k["agent"] for k in K if k["p"] == pid)),
-            "first_bloods": sum(1 for k in K if k["p"] == pid and k["fb"]),
-            "by_side": {s: sum(1 for k in K if k["p"] == pid and k["side"] == s) for s in ("attacker", "defender")},
-            "op_rounds": P[pid]["op_rounds"], "rounds": P[pid]["rounds"],
-            "op_buy_pct": pct(P[pid]["op_rounds"], P[pid]["rounds"]),
-        } for pid, n in by_player.most_common()],
-        "maps": op_maps,
-        # Count cubes for the page's filters (player / side / first kills only). Aggregates only: counts per
-        # group, heatmap cells on the same coarse 40x40 grid, callout names (no positions, rounds or matches).
-        "cube": {
-            # [map, player, side, first kill 0/1, timing bucket index, kills]
-            "kills": [[*key, n] for key, n in sorted(Counter(
-                (k["map"], k["p"], k["side"], int(k["fb"]), timing_idx(k["t"])) for k in K).items())],
-            # [map, player, side, first kill 0/1, callout where the Op player stood, kills]
-            "spots": [[*key, n] for key, n in sorted(Counter(
-                (k["map"], k["p"], k["side"], int(k["fb"]), k["at"]) for k in K if k["at"]).items())],
-            # map -> [player, side, first kill 0/1, 0 = shooter spot | 1 = victim spot, col, row, kills]
-            "heat": {mk: [[*key, n] for key, n in sorted(Counter(
-                (k["p"], k["side"], int(k["fb"]), w, int(xy[0] * HEATMAP_BINS), int(xy[1] * HEATMAP_BINS))
-                for k in K if k["map"] == mk for w, xy in ((0, k["xy"]), (1, k["vxy"]))
-                if xy and 0 <= xy[0] < 1 and 0 <= xy[1] < 1).items())] for mk in sorted({k["map"] for k in K})},
-            # [map, player ("" = whole team), side, rounds played, rounds with an Op held after the buy phase]
-            "held": [[mk, pid, side, n, o] for (mk, pid, side), (n, o) in sorted(op["held"].items())],
-        },
-    }
-    # players who bought the Op a lot but never got a kill with it still matter
-    for e in P.values():
-        if e["op_rounds"] >= 5 and e["id"] not in by_player:
-            operator["players"].append({"id": e["id"], "name": e["name"], "kills": 0, "agents": {}, "first_bloods": 0,
-                                        "by_side": {"attacker": 0, "defender": 0}, "op_rounds": e["op_rounds"],
-                                        "rounds": e["rounds"], "op_buy_pct": pct(e["op_rounds"], e["rounds"])})
-
-    local_kills = [{
-        "map": k["map"], "p": k["p"], "name": name_of.get(k["p"], "?"), "agent": k["agent"],
-        "v": k["v"], "vname": k["vname"], "vagent": k["vagent"], "side": k["side"], "fb": k["fb"],
-        "round": k["round"], "t": k["t"], "kxy": k["xy"], "vxy": k["vxy"], "kat": k["at"], "vat": k["vat"],
-        "series": k["series"], "game": k["game"], "date": k["date"], "opp": k["opp"],
-    } for k in K]
+    weapons, local = {}, {}
+    for w, wd in W.items():
+        weapons[w], local[w] = weapon_block(wd, P, name_of)
 
     return {
-        "_local_op": local_kills,
+        "_local_weapons": local,
         "team": {"id": team_id},
         "sample": {"maps": len(maps), "maps_with_events": scanned_maps, "rounds": sum(rounds_by_map.values())},
-        "players": players, "maps": maps_out, "operator": operator,
+        "players": players, "maps": maps_out, "weapons": weapons,
         "settings": {"heatmap_bins": HEATMAP_BINS, "op_timing": [lab for *_, lab in OP_TIMING]},
         "notes": {
             "acs": "ACS is our estimate: damage + 150/130/110/90/70 per kill (by enemies alive) + 50 per extra "
@@ -460,6 +489,8 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
             "first_contact": "First contact = the round's first kill. Positions are where this team's player was "
                              "(the killer if they won it, the victim if they lost it).",
             "op_buy": "Op buy rate = rounds where the player held an Operator when the buy phase ended.",
+            "held": "Hold rate = rounds where the player (or anyone on the team) held that gun when the buy phase "
+                    "ended (inventory snapshot; there are no \"bought\" events).",
         },
     }
 
@@ -515,29 +546,32 @@ def main() -> None:
             by_team[t["id"]].append(m)
     PUBLIC_OUT.mkdir(parents=True, exist_ok=True)
     if not args.teams:
-        for old in [*PUBLIC_OUT.glob("*.json"), *LOCAL_OP_OUT.glob("*.json")]:
+        for old in [*PUBLIC_OUT.glob("*.json"), *LOCAL_WEAPONS_OUT.glob("*/*.json")]:
             old.unlink()
     for tid, ms in by_team.items():
         if args.teams and tid not in args.teams:
             continue
         team = build_team(tid, ms, scans)
-        local = team.pop("_local_op")
+        local = team.pop("_local_weapons")
         (PUBLIC_OUT / f"{tid}.json").write_text(json.dumps(team, separators=(",", ":")))
         # per-kill positions are raw GRID data: git-ignored folder, served by the dev server only
-        LOCAL_OP_OUT.mkdir(parents=True, exist_ok=True)
-        (LOCAL_OP_OUT / f"{tid}.json").write_text(json.dumps({"team": tid, "kills": local}, separators=(",", ":")))
+        for w, kills in local.items():
+            (LOCAL_WEAPONS_OUT / w).mkdir(parents=True, exist_ok=True)
+            (LOCAL_WEAPONS_OUT / w / f"{tid}.json").write_text(
+                json.dumps({"team": tid, "weapon": w, "kills": kills}, separators=(",", ":")))
     print(f"wrote {len(by_team) if not args.teams else len(args.teams)} team stat files to {PUBLIC_OUT} (aggregates, safe to commit)")
-    print(f"wrote per-kill Op positions to {LOCAL_OP_OUT} (git-ignored, local only)")
+    print(f"wrote per-kill positions per gun to {LOCAL_WEAPONS_OUT} (git-ignored, local only)")
 
     for tid in ("79", "3429"):
         f = PUBLIC_OUT / f"{tid}.json"
         if not f.exists():
             continue
         s = json.loads(f.read_text())
-        o = s["operator"]
         print(f"  team {tid}: {s['sample']['maps']} maps ({s['sample']['maps_with_events']} scanned), "
-              f"{s['sample']['rounds']} rounds | Op kills {o['kills']} ({o['first_bloods']} first bloods) "
-              f"by {[(p['name'], p['kills']) for p in o['players'][:3]]} | op buy {o['op_buy_pct']}")
+              f"{s['sample']['rounds']} rounds")
+        for w, o in s["weapons"].items():
+            print(f"    {w}: {o['kills']} kills ({o['first_bloods']} first bloods) "
+                  f"by {[(p['name'], p['kills']) for p in o['players'][:3]]} | held {o['held_pct']}")
         for p in s["players"][:6]:
             print(f"    {p['name']:12s} {p['maps']:3d} maps K/D/A {p['k']}/{p['d']}/{p['a']} ADR {p['adr']} "
                   f"ACS {p['acs']} FK {p['fk']} FD {p['fd']} op {p['op_kills']} ({p['op_buy_pct']}%)")

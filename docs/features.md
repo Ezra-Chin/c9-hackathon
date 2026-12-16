@@ -21,10 +21,13 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   **Round type** = All | Pistol | Eco | Force | Full buy (see [Round types](methodology.md#round-types-pistol--eco--force--full-buy)). Every number, the heatmap and the
   top spots follow both, with the sample shown ("Full buy: 58 Trapwire casts over 24 defense rounds"). The match
   scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`) and works on the public site too.
-- **Operator**: Op kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), Op buy rate per
-  side and map, and a kill map per map. Filters: player, side, map, plus **"First kills only"** (only Op kills that
-  opened the round; the sample is always shown, e.g. "16 first kills of 55 Op kills"). The map toggles between
-  **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the Op player shot from, a
+- **Weapons** (was "Operator"): a **gun picker** at the top (Operator | Odin | Outlaw | Marshal, default Operator; the
+  list comes from `WEAPONS` in `pipeline/build_stats.py`, so adding the Judge is one line there + a re-run). Every gun
+  gets the same page: kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), hold rate per
+  side and map (who held that gun when the buy phase ended), and a kill map per map. Filters: player, side, map, plus
+  **"First kills only"** (only kills that opened the round; the sample is always shown, e.g. "16 first kills of 55
+  Operator kills"). The map toggles between
+  **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the shooter shot from, a
   thin line, where the victim was; hover for agent, victim, round, time, side, first kill; click opens the round).
   Pinpoints run locally only; the public site shows the heatmap.
 - **Counter-Strat**: coming soon.
@@ -39,8 +42,10 @@ Every view has its own URL, so back/forward, reload and sharing a link all work:
     #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
     #/team/3429/utility?map=haven&agent=cypher&scope=last            only the last game on Haven
     #/team/3429/utility?map=haven&agent=cypher&games=2972924_2,2972883_1   a custom pick of games
-    #/team/3429/operator?map=lotus               Operator tab on one map
-    #/team/3429/operator?fb=1&view=heat&pos=victim   first kills only, heatmap of where the victims were
+    #/team/3429/weapons?map=lotus                Weapons tab (Operator) on one map
+    #/team/3429/weapons?gun=odin&map=lotus       same for the Odin (gun=operator|odin|outlaw|marshal)
+    #/team/3429/weapons?fb=1&view=heat&pos=victim    first kills only, heatmap of where the victims were
+    #/team/3429/operator                         old link, still works (opens Weapons)
 
 ## Match Viewer and match utility (one game)
 Open a team → **Matches** → a match. Map tabs switch games (scores always from the scouted team's side).

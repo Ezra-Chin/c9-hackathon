@@ -1,4 +1,4 @@
-// Full team page: top nav (Overview | Matches | Maps | Players | Utility | Operator | Counter-Strat),
+// Full team page: top nav (Overview | Matches | Maps | Players | Utility | Weapons | Counter-Strat),
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
 import { useEffect, useState, type ReactNode } from 'react'
@@ -8,7 +8,7 @@ import { Habits } from './Habits'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
-import { OperatorTab } from '../operator/OperatorTab'
+import { WeaponsTab } from '../weapons/WeaponsTab'
 import { TABS, href, type Route } from '../../lib/state'
 import { UtilityTab } from '../utility/UtilityTab'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
@@ -78,7 +78,7 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
       {tab === 'utility' && (
         <UtilityTab key={`${teamId}/${query.map ?? ''}/${query.agent ?? ''}`} teamId={teamId} teamName={team.team.name} initialMap={query.map} initialAgent={query.agent} />
       )}
-      {tab === 'operator' && <OperatorTab team={team} stats={stats} query={query} />}
+      {tab === 'weapons' && <WeaponsTab team={team} stats={stats} query={query} />}
       {tab === 'counter' && (
         <Empty title="Counter-Strat is coming soon">
           A one-page game plan against this team: which maps to pick and ban, where to expect their first contact and

@@ -36,15 +36,17 @@ export function useMyTeams() {
 //   #/team/3429/maps/haven                       one map
 //   #/team/3429/players/15253                    one player
 //   #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
+//   #/team/3429/weapons?gun=odin&map=lotus       weapons tab, Odin (no gun = Operator)
+//   #/team/3429/operator                         old link: opens (and rewrites to) .../weapons
 
-export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'operator' | 'counter'
+export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'weapons' | 'counter'
 export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'matches', label: 'Matches' },
   { id: 'maps', label: 'Maps' },
   { id: 'players', label: 'Players' },
   { id: 'utility', label: 'Utility' },
-  { id: 'operator', label: 'Operator' },
+  { id: 'weapons', label: 'Weapons' },
   { id: 'counter', label: 'Counter-Strat', soon: true },
 ]
 
@@ -55,10 +57,18 @@ export interface Route {
   query: Record<string, string>
 }
 
+/** Old tab names that still work: an old link opens the new tab (and the URL is rewritten to it). */
+const TAB_ALIASES: Record<string, Tab> = { operator: 'weapons' }
+
 function parseHash(): Route {
   const raw = window.location.hash.replace(/^#/, '')
   const [pathPart, queryPart = ''] = raw.split('?')
-  const [, kind, id, tab, ...rest] = pathPart.split('/').map((s) => decodeURIComponent(s))
+  const [, kind, id, oldTab, ...rest] = pathPart.split('/').map((s) => decodeURIComponent(s))
+  const tab = (oldTab && TAB_ALIASES[oldTab]) || oldTab
+  if (tab !== oldTab && kind === 'team' && id) {
+    // #/team/79/operator?map=lotus -> #/team/79/weapons?map=lotus (no gun = Operator), without a new history entry
+    history.replaceState(null, '', `#/${[kind, id, tab, ...rest].map(encodeURIComponent).join('/')}${queryPart ? `?${queryPart}` : ''}`)
+  }
   const validTab = TABS.some((t) => t.id === tab) ? (tab as Tab) : 'overview'
   const query = Object.fromEntries(new URLSearchParams(queryPart))
   return kind === 'team' && id

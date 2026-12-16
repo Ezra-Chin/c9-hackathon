@@ -1,66 +1,92 @@
-// Operator tab: who buys the Op, on which side, how often it gets kills, when, and from where.
+// Weapons tab: pick a gun (Operator, Odin, ...), then who holds it, on which side, how often it gets kills,
+// when, and from where. Every gun gets the same page; the list of guns comes from the data (stats.weapons, in the
+// order of WEAPONS in pipeline/build_stats.py), so adding one is a one-line pipeline change.
 //
-// Filters live in the URL (?player=&side=&fb=1&map=&view=pin|heat&pos=victim) and work together:
-// player + side + "first kills only" narrow every number on the page; map picks the minimap.
+// Filters live in the URL (?gun=odin&player=&side=&fb=1&map=&view=pin|heat&pos=victim; no gun = Operator) and work
+// together: player + side + "first kills only" narrow every number on the page; map picks the minimap.
 // Numbers come from the count cubes in public-data/stats/{team}.json (aggregates). The Pinpoint view needs the
-// per-kill file in web/local-data/operator/ (git-ignored, dev server only); without it the page shows the heatmap.
+// per-kill file in web/local-data/weapons/{gun}/ (git-ignored, dev server only); without it the page shows the heatmap.
 
 import { useEffect, useMemo, useState } from 'react'
 import { Heatmap } from '../../components/Heatmap'
-import { agentName, loadLocalOperator, mapName, pctText, type LocalOpKill, type OpCube, type Side, type StatsFile, type TeamFile } from '../../lib/data'
+import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock, type WeaponCube } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
 
 type Query = Record<string, string>
+const DEFAULT_GUN = 'operator'
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const clock = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`
 
-export function OperatorTab({ team, stats, query }: { team: TeamFile; stats: StatsFile | null | undefined; query: Query }) {
+export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: StatsFile | null | undefined; query: Query }) {
   if (stats === undefined) return <p className="lede">Loading…</p>
-  if (stats === null) return <Empty title="No Operator data yet">Run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
-  const o = stats.operator
+  if (stats === null) return <Empty title="No weapon data yet">Run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
+  if (!stats.weapons || !Object.keys(stats.weapons).length)
+    return <Empty title="Weapon data is out of date">Re-run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
+  const weapons = stats.weapons
+  const guns = Object.keys(weapons)
+  const gun = query.gun && weapons[query.gun] ? query.gun : weapons[DEFAULT_GUN] ? DEFAULT_GUN : guns[0]
+  const o = weapons[gun]
+  const G = weaponName(gun)
   const rounds = (o.rounds.attacker ?? 0) + (o.rounds.defender ?? 0)
-  if (o.kills === 0 && o.players.length === 0)
-    return (
-      <Empty title={`${team.team.name} barely uses the Operator`}>
-        No Operator kills and no player held an Op in 5+ rounds across {stats.sample.maps} maps ({rounds} rounds).
-      </Empty>
-    )
-  if (!o.cube) return <Empty title="Operator data is out of date">Re-run <code>.venv/bin/python pipeline/build_stats.py</code>.</Empty>
-  return <OperatorView team={team} stats={stats} cube={o.cube} query={query} />
+  // switching gun keeps the other filters, except a player who never used the new gun
+  const pick = (g: string) =>
+    navigate(href(team.team.id, 'weapons', [], { ...query, gun: g === DEFAULT_GUN ? '' : g, player: weapons[g].players.some((p) => p.id === query.player) ? query.player : '' }), true)
+  return (
+    <>
+      <div className="gun-picker">
+        <div className="filter-label">GUN</div>
+        <div className="seg">
+          {guns.map((g) => (
+            <button key={g} className={g === gun ? 'on' : ''} onClick={() => pick(g)} title={`${weapons[g].kills} ${weaponName(g)} kills`}>
+              {weaponName(g)} <span className="seg-n">{weapons[g].kills}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {o.kills === 0 && o.players.length === 0 ? (
+        <Empty title={`${team.team.name} barely uses the ${G}`}>
+          No {G} kills and no player held one in 5+ rounds across {stats.sample.maps} maps ({rounds} rounds).
+        </Empty>
+      ) : (
+        <WeaponView key={gun} team={team} stats={stats} gun={gun} o={o} query={query} />
+      )}
+    </>
+  )
 }
 
-function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: StatsFile; cube: OpCube; query: Query }) {
-  const o = stats.operator
+function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: StatsFile; gun: string; o: WeaponBlock; query: Query }) {
+  const cube = o.cube
+  const G = weaponName(gun)
   const id = team.team.id
   const rounds = (o.rounds.attacker ?? 0) + (o.rounds.defender ?? 0)
   const player = o.players.some((p) => p.id === query.player) ? query.player : ''
   const side: Side | '' = query.side === 'defender' || query.side === 'attacker' ? query.side : ''
   const fbOnly = query.fb === '1'
   const shooter = query.pos !== 'victim'
-  const set = (patch: Query) => navigate(href(id, 'operator', [], { ...query, ...patch }), true)
+  const set = (patch: Query) => navigate(href(id, 'weapons', [], { ...query, ...patch }), true)
 
   // Per-kill positions exist only on a machine that ran the pipeline (licensed data, never deployed).
-  const [local, setLocal] = useState<LocalOpKill[] | null | undefined>(undefined)
+  const [local, setLocal] = useState<LocalWeaponKill[] | null | undefined>(undefined)
   useEffect(() => {
-    loadLocalOperator(id).then(setLocal)
-  }, [id])
+    loadLocalWeapon(gun, id).then(setLocal)
+  }, [gun, id])
   const view: 'pin' | 'heat' = local && query.view !== 'heat' ? 'pin' : 'heat'
 
   // ---- every number below goes through these: player + side filters, then "first kills only"
   const who = (p: string) => !player || p === player
   const onSide = (s: Side) => !side || s === side
-  const kRows = cube.kills.filter((r) => who(r[1]) && onSide(r[2])) // all Op kills under player + side
+  const kRows = cube.kills.filter((r) => who(r[1]) && onSide(r[2])) // all kills with this gun under player + side
   const rows = fbOnly ? kRows.filter((r) => r[3]) : kRows // what the page counts
   const opKills = sum(kRows, (r) => r[5])
   const firstKills = sum(kRows, (r) => (r[3] ? r[5] : 0))
   const kills = sum(rows, (r) => r[5])
-  const killWord = fbOnly ? 'first kills' : 'Op kills'
-  const sample = `${plural(firstKills, 'first kill')} of ${plural(opKills, 'Op kill')}`
+  const killWord = fbOnly ? 'first kills' : `${G} kills`
+  const sample = `${plural(firstKills, 'first kill')} of ${plural(opKills, `${G} kill`)}`
   const bySide = (s: Side) => sum(rows, (r) => (r[2] === s ? r[5] : 0))
-  // rounds + Op rounds: the team's ('' rows) or one player's; side filter applies, "first kills only" can't
+  // rounds + rounds holding the gun: the team's ('' rows) or one player's; side filter applies, "first kills only" can't
   const held = cube.held.filter((r) => r[1] === player && onSide(r[2]))
   const heldOn = (s: Side, map?: string) => {
     const hs = held.filter((r) => r[2] === s && (!map || r[0] === map))
@@ -69,7 +95,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
   const opRounds = sum(held, (r) => r[4])
   const timing = o.timing.map((t, i) => ({ label: t.label, kills: sum(rows, (r) => (r[4] === i ? r[5] : 0)) }))
   const maxT = Math.max(1, ...timing.map((t) => t.kills))
-  // the agent they get Op kills on (OXY: Jett), else their most-played agent
+  // the agent they get kills with this gun on (OXY: Jett for the Op), else their most-played agent
   const mainOf = (pid: string) => {
     const opAgents = Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1])
     return opAgents[0]?.[0] ?? stats.players.find((p) => p.id === pid)?.agents[0]?.agent
@@ -101,7 +127,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
     const hs = held.filter((r) => r[0] === mk)
     return { rounds: sum(hs, (r) => r[3]), op: sum(hs, (r) => r[4]) }
   }
-  const maps = Object.keys(o.maps).sort((a, b) => mapKills(b) - mapKills(a) || mapAll(b) - mapAll(a) || o.maps[b].op_rounds - o.maps[a].op_rounds)
+  const maps = Object.keys(o.maps).sort((a, b) => mapKills(b) - mapKills(a) || mapAll(b) - mapAll(a) || o.maps[b].held_rounds - o.maps[a].held_rounds)
   const map = query.map && o.maps[query.map] ? query.map : maps[0]
   const mk = map ? mapKills(map) : 0
   const mh = map ? mapHeld(map) : { rounds: 0, op: 0 }
@@ -121,10 +147,10 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Operator profile · {team.team.name}</div>
-          <h1>Who holds the Op, and where it hits</h1>
+          <div className="eyebrow">{G} profile · {team.team.name}</div>
+          <h1>Who holds the {G}, and where it hits</h1>
           <p className="lede">
-            {stats.sample.maps} maps, {rounds.toLocaleString()} rounds. An "Op round" = a player held an Operator when the buy phase ended.
+            {stats.sample.maps} maps, {rounds.toLocaleString()} rounds. {/^[AEIOU]/.test(G) ? 'An' : 'A'} "{G} round" = a player held the {G} when the buy phase ended.
           </p>
         </div>
       </div>
@@ -136,7 +162,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
             <option value="">Whole team</option>
             {o.players.map((p) => (
               <option key={p.id} value={p.id}>
-                {mainOf(p.id) ? `${agentName(mainOf(p.id)!)} (${p.name})` : p.name} · {p.kills} Op kills
+                {mainOf(p.id) ? `${agentName(mainOf(p.id)!)} (${p.name})` : p.name} · {p.kills} {G} kills
               </option>
             ))}
           </select>
@@ -152,12 +178,12 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
           </div>
         </div>
         <div>
-          <div className="filter-label">OP KILLS</div>
+          <div className="filter-label">{G.toUpperCase()} KILLS</div>
           <div className="seg">
             <button className={!fbOnly ? 'on' : ''} onClick={() => set({ fb: '' })}>
-              All Op kills <span className="seg-n">{opKills}</span>
+              All {G} kills <span className="seg-n">{opKills}</span>
             </button>
-            <button className={fbOnly ? 'on' : ''} onClick={() => set({ fb: '1' })} title="Only Op kills that were the first kill of the round">
+            <button className={fbOnly ? 'on' : ''} onClick={() => set({ fb: '1' })} title={`Only ${G} kills that were the first kill of the round`}>
               First kills only <span className="seg-n">{firstKills}</span>
             </button>
           </div>
@@ -166,28 +192,28 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
           <div className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</div>
           <div>
             <b>{sample}</b>
-            {fbOnly ? <span className="dim small"> · counting first kills only</span> : <span className="dim small"> · counting all Op kills</span>}
+            {fbOnly ? <span className="dim small"> · counting first kills only</span> : <span className="dim small"> · counting all {G} kills</span>}
           </div>
         </div>
       </section>
 
       <section className="stats">
-        <Stat k={fbOnly ? 'Op first kills' : 'Op kills'} v={kills} sub={`${bySide('defender')} on defense · ${bySide('attacker')} on attack`} tone="accent" />
-        <Stat k="First kills" v={firstKills} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${opKills} Op kills open the round` : 'no Op kills'} />
-        <Stat k="Op on defense" v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${def.op} of ${def.rounds} defense rounds${player ? ` (${nameOf(player)})` : ''}`} />
-        <Stat k="Op on attack" v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${atk.op} of ${atk.rounds} attack rounds${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={fbOnly ? `${G} first kills` : `${G} kills`} v={kills} sub={`${bySide('defender')} on defense · ${bySide('attacker')} on attack`} tone="accent" />
+        <Stat k="First kills" v={firstKills} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${plural(opKills, `${G} kill`)} open the round` : `no ${G} kills`} />
+        <Stat k={`${G} on defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${def.op} of ${def.rounds} defense rounds${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={`${G} on attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${atk.op} of ${atk.rounds} attack rounds${player ? ` (${nameOf(player)})` : ''}`} />
         <Stat
-          k={fbOnly ? 'First kills per Op round' : 'Kills per Op round'}
+          k={fbOnly ? `First kills per ${G} round` : `Kills per ${G} round`}
           v={opRounds ? (kills / opRounds).toFixed(2) : '–'}
-          sub={`${kills} ${killWord} ÷ ${opRounds} rounds an Op was held`}
+          sub={`${kills} ${killWord} ÷ ${opRounds} rounds the ${G} was held`}
         />
       </section>
 
       <section className="two-col">
         <div className="card list-card">
-          <h2>Op players</h2>
+          <h2>{G} players</h2>
           <div className="sub">
-            {fbOnly ? 'Op first kills (of all their Op kills)' : 'Op kills, first kills'} and how often they hold it at round start
+            {fbOnly ? `${G} first kills (of all their ${G} kills)` : `${G} kills, first kills`} and how often they hold it at round start
             {side && ` · ${SIDE_WORD[side].toLowerCase()} only`}
           </div>
           {players.map((p) => (
@@ -211,7 +237,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
                   </>
                 )}
                 <span>
-                  <b>{pctText(p.fRounds ? (100 * p.fOp) / p.fRounds : null)}</b> Op rounds <span className="dim small">({p.fOp}/{p.fRounds})</span>
+                  <b>{pctText(p.fRounds ? (100 * p.fOp) / p.fRounds : null)}</b> {G} rounds <span className="dim small">({p.fOp}/{p.fRounds})</span>
                 </span>
                 <span className="dim small">
                   DEF {p.def} · ATK {p.atk}
@@ -221,7 +247,7 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
           ))}
         </div>
         <div className="card list-card">
-          <h2>When the Op kills</h2>
+          <h2>When the {G} kills</h2>
           <div className="sub">
             Seconds after the barriers drop · {kills} {killWord}
             {scope && ` · ${scope}`}
@@ -247,13 +273,13 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
       {map && (
         <section className="section">
           <div className="section-head">
-            <h2>Where the Op kills come from</h2>
+            <h2>Where the {G} kills come from</h2>
             <select value={map} onChange={(e) => set({ map: e.target.value })}>
               {maps.map((k) => {
                 const h = mapHeld(k)
                 return (
                   <option key={k} value={k}>
-                    {mapName(k)} · {mapKills(k)} {killWord} · Op in {pctText(h.rounds ? (100 * h.op) / h.rounds : null)} of rounds
+                    {mapName(k)} · {mapKills(k)} {killWord} · {G} in {pctText(h.rounds ? (100 * h.op) / h.rounds : null)} of rounds
                   </option>
                 )
               })}
@@ -262,9 +288,11 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
           <section className="body">
             <div className="card map-card">
               <div className="map-head">
-                <h2>{mapName(map)}: Op {fbOnly ? 'first kills' : 'kills'}</h2>
+                <h2>
+                  {mapName(map)}: {G} {fbOnly ? 'first kills' : 'kills'}
+                </h2>
                 <span>
-                  {fbOnly ? `${mk} first kills of ${mapAll(map)} Op kills` : `${mk} Op kills`} · {mh.op} Op rounds of {mh.rounds}
+                  {fbOnly ? `${mk} first kills of ${mapAll(map)} ${G} kills` : `${mk} ${G} kills`} · {mh.op} {G} rounds of {mh.rounds}
                   {mk < 10 && <SampleWarn>few kills</SampleWarn>}
                 </span>
               </div>
@@ -295,13 +323,13 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
                 {view === 'heat' ? (
                   <span>
                     Fewer<span className="ramp" />
-                    More · position = where the {shooter ? 'Op player stood (shot from)' : 'victim was (where it hit)'}
+                    More · position = where the {shooter ? `${G} player stood (shot from)` : 'victim was (where it hit)'}
                   </span>
                 ) : (
                   <>
                     <span>
                       <i className="op-k" />
-                      Op player (shot from)
+                      {G} player (shot from)
                     </span>
                     <span>
                       <i className="op-v" />
@@ -321,8 +349,8 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
             </div>
             <div className="side-col">
               <div className="card spots">
-                <h3>Top Op spots</h3>
-                <div className="sub">Nearest callout to the Op player · share of {killWord} on this map · how many were first kills</div>
+                <h3>Top {G} spots</h3>
+                <div className="sub">Nearest callout to the {G} player · share of {killWord} on this map · how many were first kills</div>
                 {spots.length === 0 && <div className="dim small">No {killWord} on this map with these filters.</div>}
                 {spots.map((z, i) => (
                   <div key={z.zone} className="spot-row">
@@ -345,18 +373,18 @@ function OperatorView({ team, stats, cube, query }: { team: TeamFile; stats: Sta
         </section>
       )}
       <p className="footnote">
-        <b>How this is counted:</b> Op kills = kills where GRID's weapon is the Operator. "First kills only" keeps the Op kills that were the first
-        kill of the round (first blood). Op rounds come from every player's inventory at the end of the buy phase (there are no "bought" events), so a
-        picked-up or dropped Op counts for whoever held it then; the "first kills only" toggle doesn't change them. Heatmap and spots use where the
-        Op player stood unless you pick "Victim spot". Pinpoints (one line per kill, shooter → victim) are individual GRID events, so they only run
-        locally.
+        <b>How this is counted:</b> {G} kills = kills where GRID's weapon is the {G} (a few % of GRID kills have no weapon and aren't counted
+        for any gun). "First kills only" keeps the {G} kills that were the first kill of the round (first blood). {G} rounds come from every player's
+        inventory at the end of the buy phase (there are no "bought" events), so a picked-up or dropped {G} counts for whoever held it then; the
+        "first kills only" toggle doesn't change them. Heatmap and spots use where the {G} player stood unless you pick "Victim spot". Pinpoints (one
+        line per kill, shooter → victim) are individual GRID events, so they only run locally.
       </p>
     </>
   )
 }
 
 /** Sum the heatmap cells that match the filters (0 = shooter spot, 1 = victim spot). */
-function heatCells(rows: OpCube['heat'][string] | undefined, player: string, side: Side | '', fbOnly: boolean, shooter: boolean) {
+function heatCells(rows: WeaponCube['heat'][string] | undefined, player: string, side: Side | '', fbOnly: boolean, shooter: boolean) {
   const acc = new Map<string, [number, number, number]>()
   for (const [p, s, fb, w, i, j, n] of rows ?? []) {
     if ((player && p !== player) || (side && s !== side) || (fbOnly && !fb) || w !== (shooter ? 0 : 1)) continue
@@ -366,8 +394,8 @@ function heatCells(rows: OpCube['heat'][string] | undefined, player: string, sid
   return [...acc.values()]
 }
 
-/** Op kills per nearest callout (where the Op player stood) on one map, top 8. */
-function topSpots(rows: OpCube['spots'], map: string, player: string, side: Side | '', fbOnly: boolean) {
+/** Kills per nearest callout (where the shooter stood) on one map, top 8. */
+function topSpots(rows: WeaponCube['spots'], map: string, player: string, side: Side | '', fbOnly: boolean) {
   const by = new Map<string, { zone: string; count: number; fb: number }>()
   for (const [m, p, s, fb, at, n] of rows) {
     if (m !== map || (player && p !== player) || (side && s !== side) || (fbOnly && !fb)) continue
@@ -377,12 +405,12 @@ function topSpots(rows: OpCube['spots'], map: string, player: string, side: Side
   return [...by.values()].sort((a, b) => b.count - a.count).slice(0, 8)
 }
 
-/** One marker per Op kill: where the shot came from, where it hit, a thin line between. */
-function Pinpoints({ kills, teamId }: { kills: LocalOpKill[]; teamId: string }) {
+/** One marker per kill: where the shot came from, where it hit, a thin line between. */
+function Pinpoints({ kills, teamId }: { kills: LocalWeaponKill[]; teamId: string }) {
   const [hover, setHover] = useState<number | null>(null)
   const S = 1000
   const h = hover != null ? kills[hover] : undefined
-  const open = (k: LocalOpKill) => k.game && navigate(href(teamId, 'matches', [k.series, k.game], { r: k.round }))
+  const open = (k: LocalWeaponKill) => k.game && navigate(href(teamId, 'matches', [k.series, k.game], { r: k.round }))
   return (
     <>
       <svg className="op-pins" viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">

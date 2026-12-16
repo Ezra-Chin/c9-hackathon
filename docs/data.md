@@ -7,10 +7,10 @@ The GRID data is NOT in this repo (its license forbids sharing it). Clone it nex
 What gets committed vs. not:
 - `public-data/` (committed): only aggregates, i.e. counts, percentages, box-score stats, match results, spot / zone
   centres and a coarse 40x40 heatmap grid. `teams/` = overview + match history, `utility/` = utility setups,
-  `stats/` = players, first contact and Operator.
+  `stats/` = players, first contact and weapons (Operator, Odin, ...).
 - `pipeline/out/` (git-ignored): the ingest cache, the per-map summaries and the validation report.
-- `web/local-data/` (git-ignored): per-event data: the individual cast positions for the "Dots" view, the Op kill
-  positions for the Operator "Pinpoint" view (`operator/{teamId}.json`, written by `build_stats.py`) and the
+- `web/local-data/` (git-ignored): per-event data: the individual cast positions for the "Dots" view, the kill
+  positions per gun for the Weapons "Pinpoint" view (`weapons/{gun}/{teamId}.json`, written by `build_stats.py`) and the
   round-by-round Match Viewer files. They are served only by `npm run dev` and are never copied into
   `npm run build`, so the public site shows the heatmap / a "runs locally" message instead.
 
@@ -33,6 +33,6 @@ from `web/local-data/`. If that file is missing the page falls back to the heatm
 | `maps.json`, `agents.json` | `build_teams.py` | slim copies of the valorant-api.com reference in `pipeline/ref/` (map art + minimap URLs and callouts; agent names, roles and icons) |
 | `utility/{teamId}/index.json` | `build_utility.py` | which map + agent combos exist for the team, with cast counts |
 | `utility/{teamId}/{map}_{agent}.json` | `build_utility.py` | per ability and side: counts, setup %, spots, 40x40 heatmap, per round type, and per-game cells for the match-scope filter |
-| `stats/{teamId}.json` | `build_stats.py` | players (K/D/A, ADR, ACS estimate, first kills/deaths, Op), first contact zones per map, Operator count cube |
+| `stats/{teamId}.json` | `build_stats.py` | players (K/D/A, ADR, ACS estimate, first kills/deaths, Op), first contact zones per map, `weapons.{gun}` blocks + count cubes (operator, odin, outlaw, marshal) |
 
-Git-ignored, never published: `pipeline/out/` (ingest cache, validation report), `web/local-data/utility/` (cast positions for the Dots view), `web/local-data/operator/` (Op kill positions for Pinpoint) and `web/local-data/match/` (round-by-round Match Viewer files). Only `npm run dev` serves `web/local-data/`; `npm run build` never copies it.
+Git-ignored, never published: `pipeline/out/` (ingest cache, validation report), `web/local-data/utility/` (cast positions for the Dots view), `web/local-data/weapons/{gun}/` (kill positions per gun for Pinpoint) and `web/local-data/match/` (round-by-round Match Viewer files). Only `npm run dev` serves `web/local-data/`; `npm run build` never copies it.

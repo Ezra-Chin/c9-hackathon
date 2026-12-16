@@ -146,16 +146,35 @@ export interface PlayerStats {
   by_map: PlayerMapStats[]
 }
 
-export interface OpPlayer {
+/** One player's line in a gun block (stats.weapons[gun].players). */
+export interface WeaponPlayer {
   id: string
   name: string
   kills: number
   agents: Record<string, number>
   first_bloods: number
   by_side: Record<Side, number>
-  op_rounds: number
+  held_rounds: number
   rounds: number
-  op_buy_pct: number | null
+  held_pct: number | null
+}
+
+/** One gun on the Weapons tab (operator, odin, ...). Every gun in pipeline/build_stats.py WEAPONS has this shape. */
+export interface WeaponBlock {
+  kills: number
+  first_bloods: number
+  rounds: Partial<Record<Side, number>>
+  held_rounds: Record<Side, number>
+  held_pct: Record<Side, number | null>
+  by_side: Record<Side, number>
+  timing: { label: string; kills: number }[]
+  players: WeaponPlayer[]
+  maps: Record<
+    string,
+    { kills: number; rounds: number; held_rounds: number; held_pct: number | null; by_side: Partial<Record<Side, number>>; heatmap: HeatmapBins; spots: Zone[] }
+  >
+  /** Count cubes behind the page's filters (player / side / first kills only). */
+  cube: WeaponCube
 }
 
 export interface StatsFile {
@@ -163,40 +182,26 @@ export interface StatsFile {
   sample: { maps: number; maps_with_events: number; rounds: number }
   players: PlayerStats[]
   maps: Record<string, { maps: number; rounds: number; all?: FirstContactSide } & Partial<Record<Side, FirstContactSide>>>
-  operator: {
-    kills: number
-    first_bloods: number
-    rounds: Partial<Record<Side, number>>
-    op_rounds: Record<Side, number>
-    op_buy_pct: Record<Side, number | null>
-    by_side: Record<Side, number>
-    timing: { label: string; kills: number }[]
-    players: OpPlayer[]
-    maps: Record<
-      string,
-      { kills: number; rounds: number; op_rounds: number; op_buy_pct: number | null; by_side: Partial<Record<Side, number>>; heatmap: HeatmapBins; spots: Zone[] }
-    >
-    /** Count cubes behind the page's filters (player / side / first kills only); missing in old files. */
-    cube?: OpCube
-  }
+  /** gun id (GRID's weapon name: operator, odin, ...) -> its block, in the pipeline's WEAPONS order; missing in old files */
+  weapons?: Record<string, WeaponBlock>
   notes: Record<string, string>
 }
 
-/** 0/1 flag: was this Op kill the first kill of the round. */
+/** 0/1 flag: was this kill the first kill of the round. */
 type Fb = 0 | 1
-export interface OpCube {
-  /** [map, player, side, first kill, timing bucket index (operator.timing), kills] */
+export interface WeaponCube {
+  /** [map, player, side, first kill, timing bucket index (WeaponBlock.timing), kills] */
   kills: [string, string, Side, Fb, number, number][]
-  /** [map, player, side, first kill, callout where the Op player stood, kills] */
+  /** [map, player, side, first kill, callout where the shooter stood, kills] */
   spots: [string, string, Side, Fb, string, number][]
   /** map -> [player, side, first kill, 0 = shooter spot | 1 = victim spot, col, row, kills] on settings.heatmap_bins */
   heat: Record<string, [string, Side, Fb, 0 | 1, number, number, number][]>
-  /** [map, player ('' = whole team), side, rounds played, rounds an Op was held after the buy phase] */
+  /** [map, player ('' = whole team), side, rounds played, rounds the gun was held after the buy phase] */
   held: [string, string, Side, number, number][]
 }
 
-/** One Op kill with both positions; only exists locally (web/local-data/operator, git-ignored). */
-export interface LocalOpKill {
+/** One kill with a given gun, both positions; only exists locally (web/local-data/weapons/{gun}, git-ignored). */
+export interface LocalWeaponKill {
   map: string
   p: string
   name: string
@@ -208,7 +213,7 @@ export interface LocalOpKill {
   fb: boolean
   round: number
   t: number // seconds after the buy phase ended
-  kxy: [number, number] | null // where the Op player stood (0-1 on the minimap)
+  kxy: [number, number] | null // where the shooter stood (0-1 on the minimap)
   vxy: [number, number] | null // where the victim was
   kat: string
   vat: string
@@ -375,7 +380,7 @@ function fetchJson<T>(url: string | undefined): Promise<T | null> {
 export const loadTeam = (id: string) => fetchJson<TeamFile>(byPathSuffix(teamUrls, `/teams/${id}.json`))
 
 const statsUrls = import.meta.glob<string>('@data/stats/*.json', { query: '?url', import: 'default', eager: true })
-/** Players, first contact and Operator aggregates for one team (null if the pipeline step hasn't run). */
+/** Players, first contact and weapon (Operator, Odin, ...) aggregates for one team (null if the pipeline step hasn't run). */
 export const loadStats = (id: string) => fetchJson<StatsFile>(byPathSuffix(statsUrls, `/stats/${id}.json`))
 
 /** What utility data exists for a team (map x agent). Teams without any have no index file: []. */
@@ -397,12 +402,12 @@ export async function loadLocalPoints(teamId: string, file: string): Promise<Loc
   }
 }
 
-/** Per-kill Op positions for the Pinpoint view; null on the public site (they're never deployed). */
-export async function loadLocalOperator(teamId: string): Promise<LocalOpKill[] | null> {
+/** Per-kill positions with one gun for the Pinpoint view; null on the public site (they're never deployed). */
+export async function loadLocalWeapon(gun: string, teamId: string): Promise<LocalWeaponKill[] | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}local/operator/${teamId}.json`)
+    const res = await fetch(`${import.meta.env.BASE_URL}local/weapons/${encodeURIComponent(gun)}/${teamId}.json`)
     if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
-    return ((await res.json()) as { kills: LocalOpKill[] }).kills
+    return ((await res.json()) as { kills: LocalWeaponKill[] }).kills
   } catch {
     return null
   }
@@ -413,6 +418,8 @@ export async function loadLocalOperator(teamId: string): Promise<LocalOpKill[] |
 export const titleCase = (s: string) => s.replace(/(^|[-\s])(\w)/g, (_, sep, c) => (sep ? ' ' : '') + c.toUpperCase())
 export const agentName = (a: string) => AGENTS[a]?.name ?? titleCase(a)
 export const mapName = (m: string) => MAPS[m]?.name ?? titleCase(m)
+/** GRID weapon id -> display name ('operator' -> 'Operator', 'odin' -> 'Odin'). */
+export const weaponName = (w: string) => titleCase(w)
 export const abilityName = (agent: string, ability: string) => AGENTS[agent]?.abilities[ability] ?? titleCase(ability)
 export const pctText = (p: number | null | undefined) => (p == null ? '–' : `${Math.round(p)}%`)
 export const shortDate = (iso: string) =>
