@@ -9,7 +9,7 @@ flowchart LR
   D --> S["build_stats.py"]
   D --> M["build_match.py"]
   D -. "SQL" .-> J["DataGrip / PyCharm<br/>Database tool window"]
-  T --> P["public-data/<br/>aggregates (committed)"]
+  T --> P["public-data/<br/>aggregates (git-ignored,<br/>built by make data)"]
   U --> P
   S --> P
   U --> L["web/local-data/<br/>per-event points (git-ignored)"]
@@ -31,7 +31,8 @@ flowchart LR
    files. Shared helpers: `common.py` (paths, zstd reading, timestamps), `geometry.py` (minimap coordinate
    conversion, callouts, agent names), `grid_events.py` (positions, weapons, damage inside GRID events),
    `economy.py` (round types). `run_all.py` runs every step in order.
-3. **Website** (`web/`) bundles `public-data/` at build time and loads each team's files on demand. Per-event views
+3. **Website** (`web/`) bundles the locally built `public-data/` at build time (no data yet: it shows a "run make
+   data first" page) and loads each team's files on demand. Per-event views
    (dots, pinpoints, Match Viewer) read `web/local-data/` through a dev-only server route, so they never reach the public
    build.
 

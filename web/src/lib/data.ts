@@ -404,14 +404,18 @@ export interface AgentRef {
   abilities: Record<string, string>
 }
 
-export const TEAMS = one<TeamSummary[]>(import.meta.glob('@data/teams/index.json', { eager: true, import: 'default' }))
-export const MAPS = one<Record<string, MapRef>>(import.meta.glob('@data/maps.json', { eager: true, import: 'default' }))
-export const AGENTS = one<Record<string, AgentRef>>(import.meta.glob('@data/agents.json', { eager: true, import: 'default' }))
+// public-data/ is built locally by `make data` (it's derived from the licensed GRID data, so it's never committed).
+// On a fresh clone the folder doesn't exist yet: the globs then match nothing and HAS_DATA is false, so the app
+// shows a "run make data" message instead of crashing.
+export const TEAMS = one<TeamSummary[]>(import.meta.glob('@data/teams/index.json', { eager: true, import: 'default' }), [])
+export const MAPS = one<Record<string, MapRef>>(import.meta.glob('@data/maps.json', { eager: true, import: 'default' }), {})
+export const AGENTS = one<Record<string, AgentRef>>(import.meta.glob('@data/agents.json', { eager: true, import: 'default' }), {})
+export const HAS_DATA = TEAMS.length > 0
 export const teamById = (id: string) => TEAMS.find((t) => t.id === id)
 
-/** import.meta.glob of a single file -> its content (glob keeps the '@data' alias type-free). */
-function one<T>(mods: Record<string, unknown>): T {
-  return Object.values(mods)[0] as T
+/** import.meta.glob of a single file -> its content, or `fallback` if the file isn't there (glob keeps the '@data' alias type-free). */
+function one<T>(mods: Record<string, unknown>, fallback: T): T {
+  return (Object.values(mods)[0] as T | undefined) ?? fallback
 }
 
 // ---------------------------------------------------------------- loading

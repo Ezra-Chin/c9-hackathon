@@ -81,4 +81,4 @@ results); on the public build the match page shows a "runs locally with the GRID
     .venv/bin/python pipeline/build_match.py --team 1234        # one team
     .venv/bin/python pipeline/build_match.py 2972883 2972913    # specific series
 
-See [data.md](data.md) for what is committed vs. local only, and [methodology.md](methodology.md) for how each number is made.
+See [data.md](data.md) for what data is built locally and why none of it is committed, and [methodology.md](methodology.md) for how each number is made.

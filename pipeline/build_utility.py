@@ -22,8 +22,8 @@ What it does, step by step:
   5. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy:
      team_rounds.round_type, see economy.py), so the Utility tab can filter by how much the team spent.
 
-Data licence: the GRID data may not be redistributed. The files written to public-data/ (committed)
-only hold aggregates: counts, percentages, spot centres (snapped to a coarse 5% grid when a spot has
+Data licence: the GRID data may not be redistributed, and that covers anything derived from it. The files
+written to public-data/ (git-ignored, built locally by `make data`, never committed) only hold aggregates: counts, percentages, spot centres (snapped to a coarse 5% grid when a spot has
 fewer than 3 casts, so they never give away a single position) and a coarse heatmap grid. Individual cast
 positions (used by the "dots" view) go to web/local-data/, which is git-ignored and only served by
 `npm run dev` (never included in `npm run build`).
@@ -51,7 +51,7 @@ from common import LOCAL, PUBLIC
 from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES
 from geometry import MapInfo, load_map
 
-PUBLIC_OUT = PUBLIC / "utility"      # committed: aggregates only
+PUBLIC_OUT = PUBLIC / "utility"      # aggregates only (git-ignored, built locally)
 LOCAL_OUT = LOCAL / "utility"        # git-ignored, dev-server only: raw cast points
 
 SETUP_WINDOW_S = 15     # a cast within 15 s of the buy phase ending still counts as "setup"
@@ -462,7 +462,7 @@ def build(teams: set[str] | None, map_filter: str | None, agents: list[str], ver
                           f"{s['per_round']}/round, buy phase {s['buy_phase_pct']}%, setup {s['setup_pct']}% | {top}")
     for tid, entries in by_team.items():
         write_team_index(tid, names[tid], entries)
-    print(f"wrote {len(combos)} files to {PUBLIC_OUT} (aggregates, safe to commit) "
+    print(f"wrote {len(combos)} files to {PUBLIC_OUT} (aggregates, git-ignored) "
           f"and {LOCAL_OUT} (raw points, git-ignored) in {time.time() - t0:.0f} s")
 
 

@@ -1,7 +1,8 @@
 # Recon web app
 
 The Recon website: React + TypeScript, built with Vite. It reads the summary JSON in `../public-data/`
-(through the `@data` alias in `vite.config.ts`). See the [root README](../README.md) for what Recon is and
+(through the `@data` alias in `vite.config.ts`), which is built locally by `make data` and never committed; without
+it the site shows a "run make data first" page. See the [root README](../README.md) for what Recon is and
 how the data is made.
 
 ```bash

@@ -12,5 +12,9 @@ web/dist/
 __pycache__/
 .DS_Store
 
+# Everything the pipeline builds from the GRID data (aggregates included) is a derivative of it: the licence
+# forbids putting it in a shared or public repo, so it is built locally with `make data` and never committed.
+public-data/
+
 # Raw per-cast points for the dots view (generated locally from GRID data, never commit)
 web/local-data/

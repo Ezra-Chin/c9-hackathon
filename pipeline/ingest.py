@@ -49,6 +49,7 @@ import csv
 import json
 import os
 import shutil
+import sys
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -793,7 +794,10 @@ def main() -> None:
     ap.add_argument("--workers", type=int, help="parallel processes (default: CPU cores - 2)")
     ap.add_argument("--force", action="store_true", help="re-read files that are already in the database")
     args = ap.parse_args()
-    grid = Path(args.grid)
+    grid = Path(args.grid).expanduser()
+    if not args.folder and not (grid / "val").is_dir():
+        sys.exit(f"GRID data not found in {grid} (no val/ folder). Clone the starter repo there (see the README's "
+                 f"'Quick start for judges'), set GRID_DATA_DIR=/path/to/grid-data, or pass --grid PATH.")
     load(grid, Path(args.folder) if args.folder else grid / "val",
          Path(args.supplements) if args.supplements else grid / "val-ability-supplements",
          set(args.series) if args.series else None, args.workers, args.force)

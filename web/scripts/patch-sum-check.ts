@@ -14,6 +14,10 @@ import { scopedRounds, scopedSummary } from '../src/features/utility/utilityScop
 import type { StatsFile, TeamFile, UtilityEntry, UtilityFile, Side, WeaponBlock } from '../src/lib/data'
 
 const ROOT = process.env.PUBLIC_DATA ?? join(process.cwd(), '..', 'public-data') // run from web/
+if (!existsSync(join(ROOT, 'teams'))) {
+  console.error(`No data in ${ROOT}: run \`make data\` first (public-data/ is built locally, never committed; see README).`)
+  process.exit(1)
+}
 const read = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T
 
 let checked = 0

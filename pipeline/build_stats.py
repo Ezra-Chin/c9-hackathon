@@ -4,7 +4,7 @@ Reads the DuckDB database (pipeline/ingest.py must have run first; it decides wh
 valid): per counted round the kills (weapon, both positions, assists), damage per player (player_rounds) and
 which guns each player held when the buy phase ended (player_rounds.guns). Then it aggregates per team.
 
-Output (committed, aggregates only: counts, rates, coarse 40x40 heatmap bins, zone centres):
+Output (git-ignored like all generated data, aggregates only: counts, rates, coarse 40x40 heatmap bins, zone centres):
     public-data/stats/{teamId}.json
         players    per player: maps, rounds, agents, K/D/A, ADR, ACS (approx.), first kills / deaths,
                    Operator kills and Op buy rate, plus a per-map breakdown
@@ -36,7 +36,7 @@ import db
 from common import LOCAL, PUBLIC
 from geometry import MapInfo, load_maps
 
-PUBLIC_OUT = PUBLIC / "stats"          # committed aggregates
+PUBLIC_OUT = PUBLIC / "stats"          # aggregates (git-ignored, built locally)
 LOCAL_WEAPONS_OUT = LOCAL / "weapons"  # git-ignored per-kill positions per gun (dev server only)
 
 # Guns on the Weapons tab. The id is GRID's name for it, the same in kill events (weaponKills) and in inventory
@@ -542,7 +542,7 @@ def main() -> None:
             (LOCAL_WEAPONS_OUT / w).mkdir(parents=True, exist_ok=True)
             (LOCAL_WEAPONS_OUT / w / f"{tid}.json").write_text(
                 json.dumps({"team": tid, "weapon": w, "kills": kills}, separators=(",", ":")))
-    print(f"wrote {len(by_team) if not args.teams else len(args.teams)} team stat files to {PUBLIC_OUT} (aggregates, safe to commit)")
+    print(f"wrote {len(by_team) if not args.teams else len(args.teams)} team stat files to {PUBLIC_OUT} (aggregates, git-ignored)")
     print(f"wrote per-kill positions per gun to {LOCAL_WEAPONS_OUT} (git-ignored, local only)")
 
     for tid in ("79", "3429"):

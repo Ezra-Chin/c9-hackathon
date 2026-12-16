@@ -10,7 +10,7 @@ The file is **git-ignored** (`pipeline/out/`, `*.duckdb`): it holds per-event da
 GRID files and must never be committed or shared. Rebuild it any time with `make db` (or `make data`).
 
 ```
-GRID files (../grid-data)  --ingest.py-->  recon.duckdb  --build_*.py-->  public-data/ (aggregates, committed)
+GRID files (../grid-data)  --ingest.py-->  recon.duckdb  --build_*.py-->  public-data/ (aggregates, git-ignored)
                                                                         web/local-data/ (per event, local only)
 ```
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -14,10 +15,11 @@ from pathlib import Path
 import zstandard
 
 REPO = Path(__file__).resolve().parent.parent
-DEFAULT_GRID = REPO.parent / "grid-data"   # sibling clone of the GRID starter repo, never committed
+# sibling clone of the GRID starter repo (never committed); GRID_DATA_DIR=/path overrides it, --grid overrides both
+DEFAULT_GRID = Path(os.environ.get("GRID_DATA_DIR") or REPO.parent / "grid-data").expanduser()
 REF = REPO / "pipeline" / "ref"            # public valorant-api.com data (maps, agents)
 OUT = REPO / "pipeline" / "out"            # git-ignored: recon.duckdb + validation report (ingest.py)
-PUBLIC = REPO / "public-data"              # committed: aggregates only
+PUBLIC = REPO / "public-data"              # git-ignored: aggregates the website reads, built locally by `make data`
 LOCAL = REPO / "web" / "local-data"        # git-ignored, served by the dev server only
 
 

@@ -3,10 +3,10 @@
 
     .venv/bin/python pipeline/run_all.py                       # everything (public-data + local dots/pinpoints)
     .venv/bin/python pipeline/run_all.py --teams 79 3429       # quick: utility (+ match) only for these teams
-                                                               # (spot clusters differ slightly from a full run:
-                                                               #  do a full run before committing public-data/)
+                                                               # (spot clusters differ slightly from a full run,
+                                                               #  so do a full run before demoing / screenshots)
     .venv/bin/python pipeline/run_all.py --with-match          # also the local-only Match Viewer files (~1-2 min)
-    .venv/bin/python pipeline/run_all.py --grid /path/to/grid-data
+    .venv/bin/python pipeline/run_all.py --grid /path/to/grid-data   # or: GRID_DATA_DIR=/path/to/grid-data
 
 Each step is its own script, so any one of them can still be run on its own (see pipeline/README.md).
 """

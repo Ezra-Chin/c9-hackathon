@@ -2,7 +2,7 @@
 
 Input:  pipeline/out/recon.duckdb (made by ingest.py; local only). The per-team side / pistol / score
         counts of every map come straight from SQL (db.TEAM_MAP_SQL, via db.map_summaries).
-Output (committed, aggregates only, no per-event data):
+Output (git-ignored like all generated data, aggregates only, no per-event data):
     public-data/teams/index.json      every team: id, name, league/region, maps, series, date range
     public-data/teams/{teamId}.json   the team page "Overview": record, map pool with attack/defense
                                       round win %, most-played comps per map, roster, match history (with
@@ -269,7 +269,7 @@ def main() -> None:
     index.sort(key=lambda t: t["name"].lower())
     (TEAMS_OUT / "index.json").write_text(json.dumps(index, indent=1))
     build_refs()
-    print(f"{len(maps)} maps -> {len(index)} teams written to {TEAMS_OUT} (aggregates, safe to commit)")
+    print(f"{len(maps)} maps -> {len(index)} teams written to {TEAMS_OUT} (aggregates, git-ignored)")
     for tid in ("79", "3429"):
         t = next((x for x in index if x["id"] == tid), None)
         if t:
