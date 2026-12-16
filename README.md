@@ -9,8 +9,8 @@ round. Built for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Catego
 | Utility: where Cypher sets up on Haven | Match Viewer: round by round |
 |---|---|
 | ![Utility tab](docs/screenshots/utility.png) | ![Match Viewer](docs/screenshots/match-viewer.png) |
-| **Operator: every Op kill on Haven** | **Maps: first contact on Haven** |
-| ![Operator tab](docs/screenshots/operator.png) | ![Map page](docs/screenshots/maps.png) |
+| **Weapons: every Operator kill on Haven** | **Maps: first contact on Haven** |
+| ![Weapons tab](docs/screenshots/weapons.png) | ![Map page](docs/screenshots/maps.png) |
 
 ## What a coach gets
 Pick any of the 160 teams in the data (the sidebar starts with Cloud9 and Cloud9 GC). A **patch filter** next to the
@@ -22,7 +22,8 @@ team name (`Patches: All ▾`, grouped by 10.x / 11.x / 12.x / 13.x) narrows eve
 - **Players**: agent first, then player: K/D/A, ADR, ACS estimate, first kills/deaths, Op kills and buy rate.
 - **Utility**: where a sentinel or controller stands for each ability, filtered by map, agent, side, ability,
   **round type** (pistol / eco / force / full buy) and **which matches** (all, last, or a custom pick).
-- **Operator**: Op kills by player, side and timing, Op buy rate, and a heatmap or pinpoint map of every Op kill.
+- **Weapons**: pick a gun (Operator, Odin, Outlaw, Marshal): kills by player, side and timing, how often it's held,
+  and a heatmap or pinpoint map of every kill with it.
 
 Every view has its own URL, so a coach can share a link to exactly what they're looking at.
 Full tour: [docs/features.md](docs/features.md).
@@ -48,7 +49,7 @@ make dev          # website on http://localhost:5173
 ```
 
 No GRID data? The committed aggregates are enough for the website: `cd web && npm install && npm run dev`.
-(Utility dots and Operator pinpoints come from `make data`, the Match Viewer from `make match`; both stay on your machine.)
+(Utility dots and Weapons pinpoints come from `make data`, the Match Viewer from `make match`; both stay on your machine.)
 Other targets: `make data-quick` (Cloud9 teams only), `make match`, `make build`, `make check`.
 In PyCharm, use the run configurations instead.
 

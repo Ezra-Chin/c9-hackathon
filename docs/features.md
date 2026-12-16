@@ -9,7 +9,7 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   grouped by big patch (10.x / 11.x / 12.x / 13.x), with a checkbox per patch (`12.07 · 5 maps`), one per big patch
   (ticks all of its patches), **All patches** (default) and **Clear**. The button says what's picked (`All`, `12.x`,
   `12.07, 12.08`, `3 patches`). It filters **every tab** (overview stats, habit cards, map pool, comps, roster,
-  match list, map pages incl. first contact, players, utility, Operator), and sample-size lines start with
+  match list, map pages incl. first contact, players, utility, Weapons for every gun), and sample-size lines start with
   e.g. "12.x only:". It lives in the URL (`?patches=12.07,12.08`, left out for all) and stays on when switching tabs.
   A team with a single patch still gets the menu, with one option.
 - **Overview**: record, attack/defense round win %, 4 automatic **top habits** (best/worst map, side lean + pistols,
@@ -31,10 +31,14 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   scope is in the URL (`&scope=last` or `&games=2972883_1,2972913_1`) and works on the public site too. With the patch
   filter on, only games on those patches count: "Last match" = the last one on the selected patches, the Custom list
   only shows matching games, and map + agent options only show combos played on them.
-- **Operator**: Op kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), Op buy rate per
-  side and map, and a kill map per map. Filters: player, side, map, plus **"First kills only"** (only Op kills that
-  opened the round; the sample is always shown, e.g. "16 first kills of 55 Op kills"). The map toggles between
-  **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the Op player shot from, a
+- **Weapons** (was "Operator"): a **gun picker** at the top (Operator | Odin | Outlaw | Marshal, default Operator; the
+  list comes from `WEAPONS` in `pipeline/build_stats.py`, so adding the Judge is one line there + a re-run). Every gun
+  gets the same page: kills by player and side, first-blood share, timing (0-20 s / 20-40 s / 40 s+), hold rate per
+  side and map (who held that gun when the buy phase ended), and a kill map per map. Filters: player, side, map, plus
+  **"First kills only"** (only kills that opened the round; the sample is always shown, e.g. "16 first kills of 55
+  Operator kills"). The patch filter applies to every gun (numbers, gun picker counts, heatmaps and pinpoints; the
+  sample line then starts with e.g. "10.x only:"). The map toggles between
+  **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the shooter shot from, a
   thin line, where the victim was; hover for agent, victim, round, time, side, first kill; click opens the round).
   Pinpoints run locally only; the public site shows the heatmap.
 - **Counter-Strat**: coming soon.
@@ -49,8 +53,10 @@ Every view has its own URL, so back/forward, reload and sharing a link all work:
     #/team/3429/utility?map=haven&agent=cypher   utility tab, prefiltered
     #/team/3429/utility?map=haven&agent=cypher&scope=last            only the last game on Haven
     #/team/3429/utility?map=haven&agent=cypher&games=2972924_2,2972883_1   a custom pick of games
-    #/team/3429/operator?map=lotus               Operator tab on one map
-    #/team/3429/operator?fb=1&view=heat&pos=victim   first kills only, heatmap of where the victims were
+    #/team/3429/weapons?map=lotus                Weapons tab (Operator) on one map
+    #/team/3429/weapons?gun=odin&map=lotus       same for the Odin (gun=operator|odin|outlaw|marshal)
+    #/team/3429/weapons?fb=1&view=heat&pos=victim    first kills only, heatmap of where the victims were
+    #/team/3429/operator                         old link, still works (opens Weapons)
     #/team/3429/maps?patches=12.07,12.08         any team view, counting only those patches
     #/team/79/matches?sort=patch&group=patch     match list sorted by patch, grouped by big patch
 

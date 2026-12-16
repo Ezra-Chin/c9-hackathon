@@ -357,7 +357,10 @@ a.read.across h3 { color: var(--accent); }
 .op-time .side-label { white-space: nowrap; }
 .op-nums { display: flex; gap: 14px; align-items: baseline; font-size: 13px; flex-wrap: wrap; justify-content: flex-end; }
 
-/* operator: filters, heatmap / pinpoint toggle, pinpoints */
+/* weapons (op-* = the Operator tab's original classes, used for every gun): gun picker, filters, heatmap / pinpoint toggle, pinpoints */
+.gun-picker { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.gun-picker .filter-label { margin: 0; }
+.gun-picker .seg button { font-size: 14px; padding-inline: 16px; }
 .op-filters { grid-template-columns: auto auto auto 1fr; align-items: start; }
 .op-sample b { font-size: 15px; }
 /* Custom match scope: one tidy row per game (checkbox, date, opponent, score, W/L), columns lined up */

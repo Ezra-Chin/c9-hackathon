@@ -6,8 +6,6 @@
 import type {
   FcSlice,
   FirstContactSide,
-  OpCube,
-  OpPlayer,
   PlayerStats,
   RecentSeries,
   Side,
@@ -15,6 +13,9 @@ import type {
   StatsPatchSlice,
   TeamFile,
   TeamPatchSlice,
+  WeaponBlock,
+  WeaponCube,
+  WeaponPlayer,
   Zone,
 } from './data'
 import { inSel, type PatchSel } from './patch'
@@ -151,7 +152,7 @@ export function combineTeam(team: TeamFile, slices: TeamPatchSlice[], history: R
   }
 }
 
-// ---------------------------------------------------------------- stats (players, first contact, Operator)
+// ---------------------------------------------------------------- stats (players, first contact, every gun)
 
 export function statsView(stats: StatsFile, sel: PatchSel): StatsFile {
   if (!sel || !stats.by_patch) return stats
@@ -163,8 +164,8 @@ export function combineStats(stats: StatsFile, slices: StatsPatchSlice[]): Stats
   type P = StatsPatchSlice['players'][string]
   const P = new Map<string, P>()
   const fc = new Map<string, { maps: number; rounds: number; sides: Partial<Record<Side, FcSlice[]>> }>()
-  const opAgents: Record<string, Counts> = {}
-  const cubes: OpCube[] = []
+  // per gun: kills per player x agent, and the count cubes to add up
+  const W = new Map<string, { agents: Record<string, Counts>; cubes: WeaponCube[] }>()
   for (const s of slices) {
     sample.maps += s.maps
     sample.maps_with_events += s.maps_with_events
@@ -194,8 +195,12 @@ export function combineStats(stats: StatsFile, slices: StatsPatchSlice[]): Stats
       for (const sd of SIDES) if (f[sd]) e.sides[sd] = [...(e.sides[sd] ?? []), f[sd]!]
       fc.set(mk, e)
     }
-    for (const [pid, c] of Object.entries(s.op.agents)) addCounts((opAgents[pid] ??= {}), c)
-    cubes.push(s.op.cube)
+    for (const [g, ws] of Object.entries(s.w ?? {})) {
+      const e = W.get(g) ?? { agents: {}, cubes: [] }
+      for (const [pid, c] of Object.entries(ws.agents)) addCounts((e.agents[pid] ??= {}), c)
+      e.cubes.push(ws.cube)
+      W.set(g, e)
+    }
   }
 
   const original = new Map(stats.players.map((p) => [p.id, p]))
@@ -255,7 +260,15 @@ export function combineStats(stats: StatsFile, slices: StatsPatchSlice[]): Stats
     sample,
     players,
     maps,
-    operator: operatorFrom(stats, mergeCubes(cubes), opAgents, P),
+    // every gun the file has (same order), rebuilt from its summed cubes; a gun with no slice data sums to zero
+    weapons:
+      stats.weapons &&
+      Object.fromEntries(
+        Object.entries(stats.weapons).map(([g, block]) => {
+          const w = W.get(g)
+          return [g, weaponFrom(block, mergeCubes(w?.cubes ?? []), w?.agents ?? {}, P)]
+        }),
+      ),
   }
 }
 
@@ -330,7 +343,7 @@ function medianOf(h: Counts): number | null {
 }
 
 /** Add count cubes: rows with the same key are summed. */
-export function mergeCubes(cubes: OpCube[]): OpCube {
+export function mergeCubes(cubes: WeaponCube[]): WeaponCube {
   const add = <R extends (string | number)[]>(lists: R[][], nKeys: number): R[] => {
     const acc = new Map<string, R>()
     for (const l of lists)
@@ -342,7 +355,7 @@ export function mergeCubes(cubes: OpCube[]): OpCube {
       }
     return [...acc.values()]
   }
-  const heat: OpCube['heat'] = {}
+  const heat: WeaponCube['heat'] = {}
   for (const mk of new Set(cubes.flatMap((c) => Object.keys(c.heat)))) heat[mk] = add(cubes.map((c) => c.heat[mk] ?? []), 6)
   return {
     kills: add(cubes.map((c) => c.kills), 5),
@@ -352,40 +365,47 @@ export function mergeCubes(cubes: OpCube[]): OpCube {
   }
 }
 
-function operatorFrom(stats: StatsFile, cube: OpCube, opAgents: Record<string, Counts>, P: Map<string, { name: string; op_rounds: number; rounds: number }>): StatsFile['operator'] {
-  const labels = stats.operator.timing.map((t) => t.label)
+/** One gun's block (same shape as the pipeline's weapon_block) from its summed cube. `block` = the gun's All block
+ *  (only its timing labels are used). A player's held rounds = the sum of their cube.held rows. */
+function weaponFrom(block: WeaponBlock, cube: WeaponCube, gunAgents: Record<string, Counts>, P: Map<string, { name: string; rounds: number }>): WeaponBlock {
+  const labels = block.timing.map((t) => t.label)
   const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
   const team = cube.held.filter((r) => r[1] === '')
   const rounds: Partial<Record<Side, number>> = {}
-  const opRounds = { attacker: 0, defender: 0 }
+  const heldRounds = { attacker: 0, defender: 0 }
   for (const [, , sd, n, o] of team) {
     rounds[sd] = (rounds[sd] ?? 0) + n
-    opRounds[sd] += o
+    heldRounds[sd] += o
   }
+  const heldOf: Counts = {}
+  for (const [, pid, , , o] of cube.held) if (pid) heldOf[pid] = (heldOf[pid] ?? 0) + o
   const kills = sum(cube.kills, (r) => r[5])
   const byPlayer: Counts = {}
   for (const r of cube.kills) byPlayer[r[1]] = (byPlayer[r[1]] ?? 0) + r[5]
-  const players: OpPlayer[] = ranked(byPlayer).map(([id, n]) => {
+  const players: WeaponPlayer[] = ranked(byPlayer).map(([id, n]) => {
     const pr = cube.kills.filter((r) => r[1] === id)
     const p = P.get(id)
+    const held = heldOf[id] ?? 0
     return {
       id,
       name: p?.name ?? '?',
       kills: n,
-      agents: opAgents[id] ?? {},
+      agents: gunAgents[id] ?? {},
       first_bloods: sum(pr, (r) => (r[3] ? r[5] : 0)),
       by_side: { attacker: sum(pr, (r) => (r[2] === 'attacker' ? r[5] : 0)), defender: sum(pr, (r) => (r[2] === 'defender' ? r[5] : 0)) },
-      op_rounds: p?.op_rounds ?? 0,
+      held_rounds: held,
       rounds: p?.rounds ?? 0,
-      op_buy_pct: pct(p?.op_rounds ?? 0, p?.rounds ?? 0),
+      held_pct: pct(held, p?.rounds ?? 0),
     }
   })
+  // players who held the gun a lot but never got a kill with it (same rule as the pipeline)
   for (const [id, p] of P) {
-    if (p.op_rounds >= 5 && !byPlayer[id])
-      players.push({ id, name: p.name, kills: 0, agents: {}, first_bloods: 0, by_side: { attacker: 0, defender: 0 }, op_rounds: p.op_rounds, rounds: p.rounds, op_buy_pct: pct(p.op_rounds, p.rounds) })
+    const held = heldOf[id] ?? 0
+    if (held >= 5 && !byPlayer[id])
+      players.push({ id, name: p.name, kills: 0, agents: {}, first_bloods: 0, by_side: { attacker: 0, defender: 0 }, held_rounds: held, rounds: p.rounds, held_pct: pct(held, p.rounds) })
   }
   const mapKeys = new Set([...cube.kills.map((r) => r[0]), ...team.filter((r) => r[4] > 0).map((r) => r[0])])
-  const maps: StatsFile['operator']['maps'] = {}
+  const maps: WeaponBlock['maps'] = {}
   for (const mk of [...mapKeys].sort()) {
     const mr = cube.kills.filter((r) => r[0] === mk)
     const held = team.filter((r) => r[0] === mk)
@@ -396,19 +416,19 @@ function operatorFrom(stats: StatsFile, cube: OpCube, opAgents: Record<string, C
     maps[mk] = {
       kills: sum(mr, (x) => x[5]),
       rounds: r,
-      op_rounds: o,
-      op_buy_pct: pct(o, r),
+      held_rounds: o,
+      held_pct: pct(o, r),
       by_side: bySide,
       heatmap: { bins: BINS, cells: sumCells([(cube.heat[mk] ?? []).filter((x) => x[3] === 0).map((x) => [x[4], x[5], x[6]] as [number, number, number])]) },
-      spots: [], // the Operator tab builds its spots from cube.spots
+      spots: [], // the Weapons tab builds its spots from cube.spots
     }
   }
   return {
     kills,
     first_bloods: sum(cube.kills, (r) => (r[3] ? r[5] : 0)),
     rounds,
-    op_rounds: opRounds,
-    op_buy_pct: { attacker: pct(opRounds.attacker, rounds.attacker ?? 0), defender: pct(opRounds.defender, rounds.defender ?? 0) },
+    held_rounds: heldRounds,
+    held_pct: { attacker: pct(heldRounds.attacker, rounds.attacker ?? 0), defender: pct(heldRounds.defender, rounds.defender ?? 0) },
     by_side: { attacker: sum(cube.kills, (r) => (r[2] === 'attacker' ? r[5] : 0)), defender: sum(cube.kills, (r) => (r[2] === 'defender' ? r[5] : 0)) },
     timing: labels.map((label, i) => ({ label, kills: sum(cube.kills, (r) => (r[4] === i ? r[5] : 0)) })),
     players,

@@ -11,7 +11,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { combineStats, combineTeam, filterHistory } from '../src/lib/patchViews'
 import { scopedRounds, scopedSummary } from '../src/features/utility/utilityScope'
-import type { StatsFile, TeamFile, UtilityEntry, UtilityFile, Side } from '../src/lib/data'
+import type { StatsFile, TeamFile, UtilityEntry, UtilityFile, Side, WeaponBlock } from '../src/lib/data'
 
 const ROOT = process.env.PUBLIC_DATA ?? join(process.cwd(), '..', 'public-data') // run from web/
 const read = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T
@@ -46,6 +46,7 @@ function same(where: string, a: unknown, b: unknown, path = '', loose: [RegExp, 
 const teamIds = readdirSync(join(ROOT, 'teams')).filter((f) => /^\d+\.json$/.test(f)).map((f) => f.replace('.json', ''))
 const known: Record<string, string> = {}
 let utilFiles = 0
+let weaponBlocks = 0
 
 for (const id of teamIds) {
   // ---------------- overview
@@ -71,7 +72,7 @@ for (const id of teamIds) {
   })
   same(`${id} overview`, strip(sumTeam), strip(team))
 
-  // ---------------- stats: players, first contact, Operator
+  // ---------------- stats: players, first contact, every gun on the Weapons tab
   const sp = join(ROOT, 'stats', `${id}.json`)
   if (existsSync(sp)) {
     const stats = read<StatsFile>(sp)
@@ -111,28 +112,30 @@ for (const id of teamIds) {
               const s = sum.maps[mk]?.[sd]?.[key].find((x) => x.zone === z.zone)
               if (s) same(`${id} ${mk} ${sd} ${key}`, { c: s.count, x: s.x, y: s.y }, { c: z.count, x: z.x, y: z.y }, '', [[/\.(x|y)$/, 0.06]])
             }
-      const o = stats.operator
-      const so = sum.operator
-      same(`${id} operator`, {
-        kills: so.kills, first_bloods: so.first_bloods, rounds: so.rounds, op_rounds: so.op_rounds, by_side: so.by_side, timing: so.timing,
-        players: Object.fromEntries(so.players.map((p) => [p.id, { ...p }])),
-        maps: Object.fromEntries(Object.entries(so.maps).map(([k, m]) => [k, { kills: m.kills, rounds: m.rounds, op_rounds: m.op_rounds, op_buy_pct: m.op_buy_pct, by_side: m.by_side, heatmap: m.heatmap }])),
-      }, {
-        kills: o.kills, first_bloods: o.first_bloods, rounds: o.rounds, op_rounds: o.op_rounds, by_side: o.by_side, timing: o.timing,
-        players: Object.fromEntries(o.players.map((p) => [p.id, { ...p }])),
-        maps: Object.fromEntries(Object.entries(o.maps).map(([k, m]) => [k, { kills: m.kills, rounds: m.rounds, op_rounds: m.op_rounds, op_buy_pct: m.op_buy_pct, by_side: m.by_side, heatmap: m.heatmap }])),
+      // every gun on the Weapons tab: the block's numbers + the count cubes themselves (row order free)
+      const norm = (rows: (string | number)[][]) => Object.fromEntries(rows.map((r) => [JSON.stringify(r.slice(0, -1)), r[r.length - 1]]))
+      const normHeld = (rows: (string | number)[][]) => Object.fromEntries(rows.map((r) => [JSON.stringify(r.slice(0, 3)), r.slice(3)]))
+      const wStrip = (w: WeaponBlock) => ({
+        kills: w.kills, first_bloods: w.first_bloods, rounds: w.rounds, held_rounds: w.held_rounds, held_pct: w.held_pct, by_side: w.by_side, timing: w.timing,
+        players: Object.fromEntries(w.players.map((p) => [p.id, { ...p }])),
+        maps: Object.fromEntries(Object.entries(w.maps).map(([k, m]) => [k, { kills: m.kills, rounds: m.rounds, held_rounds: m.held_rounds, held_pct: m.held_pct, by_side: m.by_side, heatmap: m.heatmap }])),
       })
-      // the count cubes themselves (row order free)
-      if (o.cube) {
-        const norm = (rows: (string | number)[][]) => Object.fromEntries(rows.map((r) => [JSON.stringify(r.slice(0, -1)), r[r.length - 1]]))
-        const normHeld = (rows: (string | number)[][]) => Object.fromEntries(rows.map((r) => [JSON.stringify(r.slice(0, 3)), r.slice(3)]))
-        same(`${id} op cube`, { k: norm(so.cube!.kills), s: norm(so.cube!.spots), h: normHeld(so.cube!.held) }, { k: norm(o.cube.kills), s: norm(o.cube.spots), h: normHeld(o.cube.held) })
-        for (const mk of Object.keys(o.cube.heat)) same(`${id} op heat ${mk}`, norm(so.cube!.heat[mk] ?? []), norm(o.cube.heat[mk]))
-      }
-      if (id === '79' || id === '3429') {
-        known[`${id} Op kills`] = `${o.kills} (summed ${so.kills})`
-        const oxy = o.players.find((p) => p.name === 'OXY')
-        if (oxy) known[`${id} OXY Op kills`] = `${oxy.kills} (summed ${so.players.find((p) => p.id === oxy.id)?.kills})`
+      if (!stats.weapons) fail(id, 'no weapons in stats file')
+      for (const [gun, o] of Object.entries(stats.weapons ?? {})) {
+        const so = sum.weapons?.[gun]
+        if (!so) {
+          fail(id, `${gun}: missing after summing patches`)
+          continue
+        }
+        weaponBlocks++
+        same(`${id} ${gun}`, wStrip(so), wStrip(o))
+        same(`${id} ${gun} cube`, { k: norm(so.cube.kills), s: norm(so.cube.spots), h: normHeld(so.cube.held) }, { k: norm(o.cube.kills), s: norm(o.cube.spots), h: normHeld(o.cube.held) })
+        same(`${id} ${gun} heat maps`, Object.keys(so.cube.heat).sort(), Object.keys(o.cube.heat).sort())
+        for (const mk of Object.keys(o.cube.heat)) same(`${id} ${gun} heat ${mk}`, norm(so.cube.heat[mk] ?? []), norm(o.cube.heat[mk]))
+        if (id === '79' || id === '3429') {
+          const top = o.players[0]
+          known[`${id} ${gun}`] = `${o.kills} kills, ${o.first_bloods} FK, top ${top ? `${top.name} ${top.kills}` : '-'} (summed ${so.kills} kills, ${so.first_bloods} FK, top ${so.players[0] ? `${so.players[0].name} ${so.players[0].kills}` : '-'})`
+        }
       }
     }
   }
@@ -172,7 +175,7 @@ for (const id of teamIds) {
   }
 }
 
-console.log(`${teamIds.length} teams, ${utilFiles} utility files, ${checked.toLocaleString()} values compared`)
+console.log(`${teamIds.length} teams, ${weaponBlocks} weapon blocks (team x gun), ${utilFiles} utility files, ${checked.toLocaleString()} values compared`)
 for (const [k, v] of Object.entries(known)) console.log(`  ${k}: ${v}`)
 if (fails.length) {
   console.log(`\nFAILED (${fails.length}${fails.length > 60 ? '+' : ''}):`)

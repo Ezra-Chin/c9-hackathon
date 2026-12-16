@@ -186,24 +186,25 @@ function firstContactCard(id: string, stats: StatsFile): Card | null {
 }
 
 function opCard(id: string, stats: StatsFile): Card | null {
-  const p = [...stats.operator.players].sort((a, b) => b.op_rounds - a.op_rounds)[0]
-  if (!p || p.op_rounds < 5) return null
+  const op = stats.weapons?.operator
+  const p = op && [...op.players].sort((a, b) => b.held_rounds - a.held_rounds)[0]
+  if (!op || !p || p.held_rounds < 5) return null
   return {
     kicker: 'Operator',
     head: (
       <>
-        {p.name} holds the Op in {pctText(p.op_buy_pct)} of their rounds
+        {p.name} holds the Op in {pctText(p.held_pct)} of their rounds
       </>
     ),
     evidence: (
       <>
-        {p.kills} Op kills, {p.first_bloods} of them first bloods. Team Op buy rate: {pctText(stats.operator.op_buy_pct.defender)} on defense,{' '}
-        {pctText(stats.operator.op_buy_pct.attacker)} on attack.
+        {p.kills} Op kills, {p.first_bloods} of them first bloods. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
+        {pctText(op.held_pct.attacker)} on attack.
       </>
     ),
-    sample: `${p.op_rounds} Op rounds of ${p.rounds}`,
-    small: p.op_rounds < 20,
-    link: href(id, 'operator'),
+    sample: `${p.held_rounds} Op rounds of ${p.rounds}`,
+    small: p.held_rounds < 20,
+    link: href(id, 'weapons'),
     linkLabel: 'Operator',
   }
 }
