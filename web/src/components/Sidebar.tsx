@@ -1,6 +1,7 @@
 // Left sidebar: the coach's "My teams" list and the "+ Add team" picker.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 
 interface Props {
@@ -92,7 +93,9 @@ function AddTeamModal({
     }).sort((a, b) => b.maps - a.maps)
   }, [q])
 
-  return (
+  // Portal to <body>: the sidebar is sticky (its own stacking layer), so a modal
+  // rendered inside it would sit underneath the main page content.
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
@@ -137,7 +140,8 @@ function AddTeamModal({
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
