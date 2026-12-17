@@ -61,10 +61,12 @@
 /* ---------- editor */
 .pb-editor { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
 .pb-canvas-col { min-width: 0; }
-.pb-board-head { display: flex; gap: 18px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
+.pb-board-head { position: relative; display: flex; gap: 18px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; padding-right: 300px; }
 .pb-board-head .filter-label { margin-bottom: 5px; }
 .pb-board-head .seg button { padding: 6px 12px; }
-.pb-save { margin-left: auto; font: 500 11.5px var(--mono); color: var(--dim); align-self: center; }
+/* pinned to the top-right corner so changing text never reflows the header */
+.pb-save { position: absolute; top: 0; right: 0; max-width: 290px; white-space: nowrap; font: 500 11.5px var(--mono); color: var(--dim); text-align: right; pointer-events: none; }
+.pb-save.bad { pointer-events: auto; }
 .pb-save.saved { color: #52e6b6; transition: opacity .6s ease; }
 .pb-save.hide { opacity: 0; }
 .pb-save.saving, .pb-save.pending { color: #ffd27a; }
