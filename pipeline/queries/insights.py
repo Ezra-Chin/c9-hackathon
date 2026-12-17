@@ -299,6 +299,10 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
         base["maps"][mk] = e
 
     out.sort(key=lambda f: (CONF_RANK[f["stat"]["conf"]], -f["strength"]))
+    # Pinned: the Operator side habit ("Op kills only on defense") answers the category brief's own
+    # example directly, so a non-low-confidence one always leads the headline.
+    pinned = [f for f in out if f["kind"] == "gun_side" and f.get("gun") == "operator" and f["stat"]["conf"] != "low"]
+    out = pinned[:1] + [f for f in out if f not in pinned[:1]]
     # the headline: the strongest finding of each kind (3 different kinds, high / medium confidence first)
     hero: list[dict] = []
     for f in out:
