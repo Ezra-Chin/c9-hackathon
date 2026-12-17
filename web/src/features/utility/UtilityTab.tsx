@@ -28,6 +28,7 @@ import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
+import { placeRingBadges } from '../../lib/ringLayout'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -77,7 +78,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
   const entry = agentsOnMap.find((e) => e.agent === agent) ?? agentsOnMap[0]
   const [missed] = useState(() =>
     (initialMap && !maps.includes(initialMap)) || (initialAgent && !entries.some((e) => e.agent === initialAgent && (!initialMap || e.map === initialMap)))
-      ? `No utility file for ${initialAgent ? agentName(initialAgent) : ''}${initialAgent && initialMap ? ' on ' : ''}${initialMap ? mapName(initialMap) : ''}. The Utility tab covers sentinels and controllers in games with ability data, so this shows the closest match.`
+      ? `No utility data for ${initialAgent ? agentName(initialAgent) : ''}${initialAgent && initialMap ? ' on ' : ''}${initialMap ? mapName(initialMap) : ''}. The Utility tab covers sentinels and controllers in games with ability data, so this shows the closest match.`
       : null,
   )
 
@@ -408,9 +409,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                         style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                       />
                     ))}
-                  {s.spots.slice(0, 5).map((sp, i) => (
-                    <SpotMarker key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} />
-                  ))}
+                  {(() => {
+                    const top = s.spots.slice(0, 5)
+                    const at = placeRingBadges(top.map((sp) => ({ x: sp.x, y: sp.y, size: ringSize(sp.pct) }))) // no stacked numbers
+                    return top.map((sp, i) => <SpotMarker key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} badge={at[i]} />)
+                  })()}
                 </div>
                 <div className="map-legend">
                   {view === 'dots' ? (
@@ -509,19 +512,21 @@ function urlParam(key: string): string {
 function writeRead(s: SideSummary, player: string, sideWord: string, ability: string) {
   const top = s.regions[0]
   return (
-    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability.toLowerCase()} a round, ${Math.round(s.setup_pct)}% before the round really starts. ` +
+    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${s.rounds_with_cast} of ${s.rounds} ${sideWord} rounds), ${Math.round(s.setup_pct)}% before the round really starts. ` +
     (top ? `${Math.round(top.pct)}% are used from the ${top.region} side of the map` : '') +
     (s.spots[0] ? `, most often near ${s.spots[0].label} (${Math.round(s.spots[0].pct)}%).` : '.')
   )
 }
 
-function SpotMarker({ n, x, y, pct, hl }: { n: number; x: number; y: number; pct: number; hl: boolean }) {
-  const size = 26 + pct * 1.6 // bigger ring = bigger share of casts
+const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
+
+function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: { dx: number; dy: number } }) {
+  const size = ringSize(pct)
   const pos = { left: `${x * 100}%`, top: `${y * 100}%` }
   return (
     <>
       <div className={hl ? 'spot-ring hl' : 'spot-ring'} style={{ ...pos, width: size, height: size }} />
-      <div className="spot-num" style={{ left: `calc(${x * 100}% + ${size / 2}px)`, top: `calc(${y * 100}% - ${size / 2}px)` }}>
+      <div className="spot-num" style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)` }}>
         {n}
       </div>
     </>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 import { useUpload } from '../lib/upload'
+import { LegalFooter } from '../features/legal/Legal'
 
 interface Props {
   myTeams: string[]
@@ -37,7 +38,7 @@ export function Sidebar({ myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
               </span>
             </span>
           </button>
-          <button className="team-remove" title={`Remove ${t.name} from my teams`} onClick={() => onRemove(t.id)}>
+          <button className="team-remove" title={`Remove ${t.name} from my teams`} aria-label={`Remove ${t.name} from my teams`} onClick={() => onRemove(t.id)}>
             ×
           </button>
         </div>
@@ -49,6 +50,8 @@ export function Sidebar({ myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
       <button className="add-team upload-btn" onClick={upload} title="Add a new GRID match file to the local database">
         ⬆ Upload match
       </button>
+
+      <LegalFooter />
 
       {picking && (
         <AddTeamModal

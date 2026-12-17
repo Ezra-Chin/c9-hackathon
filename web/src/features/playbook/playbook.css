@@ -9,8 +9,8 @@
 .map-hero-actions { display: flex; gap: 10px; align-items: center; }
 .map-hero-actions .pb-add-btn { padding: 10px 14px; font-size: 13px; margin: 0; }
 .map-head .pb-add-btn { margin-left: auto; align-self: center; }
-.habit-wrap { position: relative; display: flex; }
-.habit-wrap > .habit { flex: 1; }
+.habit-wrap { position: relative; display: flex; min-width: 0; }
+.habit-wrap > .habit { flex: 1; min-width: 0; }
 .habit-wrap .habit-add { position: absolute; top: 10px; right: 10px; margin: 0; z-index: 1; opacity: .75; }
 .habit-wrap:hover .habit-add { opacity: 1; }
 

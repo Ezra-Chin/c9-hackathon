@@ -80,7 +80,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                 <td>{p.fd}</td>
                 <td className={p.fk_fd > 0 ? 'pos' : p.fk_fd < 0 ? 'neg' : ''}>{p.fk_fd > 0 ? `+${p.fk_fd}` : p.fk_fd}</td>
                 <td>{p.op_kills}</td>
-                <td>{p.op_rounds ? pctText(p.op_buy_pct) : '–'}</td>
+                <td>{pctText(p.op_buy_pct)}</td>
               </tr>
             ))}
           </tbody>

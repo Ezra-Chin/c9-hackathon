@@ -5,15 +5,18 @@ import { teamById } from './lib/data'
 import { Sidebar } from './components/Sidebar'
 import { useMyTeams, useRoute } from './lib/state'
 import { TeamPage } from './features/team/TeamPage'
+import { LegalPage } from './features/legal/Legal'
+import { docFromHash, useLegalPage } from './features/legal/useLegalPage'
 
 export default function App() {
   const { ids, add, remove } = useMyTeams()
   const { route, go } = useRoute()
+  const legal = useLegalPage() // #/legal/terms, #/legal/privacy
 
   // No team in the URL (or it was removed): open the first team on the coach's list.
   useEffect(() => {
-    if (!route.teamId && ids.length) go(ids[0])
-  }, [route.teamId, ids, go])
+    if (!route.teamId && !legal && !docFromHash() && ids.length) go(ids[0])
+  }, [route.teamId, legal, ids, go])
 
   // a new page starts at the top
   const pageKey = `${route.teamId}/${route.tab}/${route.path.join('/')}`
@@ -31,7 +34,9 @@ export default function App() {
       {/* switching team keeps the tab, but not the sub-page (that match/map/player belongs to the old team) */}
       <Sidebar myTeams={ids} activeId={route.teamId} onOpen={(id) => go(id, route.tab)} onAdd={add} onRemove={removeTeam} />
       <main className="main">
-        {route.teamId && teamById(route.teamId) ? (
+        {legal ? (
+          <LegalPage doc={legal} />
+        ) : route.teamId && teamById(route.teamId) ? (
           <TeamPage key={route.teamId} teamId={route.teamId} route={route} />
         ) : (
           <div className="card empty">

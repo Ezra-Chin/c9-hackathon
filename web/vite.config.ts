@@ -9,6 +9,7 @@ const proxy = { '/api': { target: api, changeOrigin: false } }
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy },
+  // fs.allow: the in-app Terms / Privacy pages import ../docs/legal/*.md (one copy of the text)
+  server: { proxy, fs: { allow: ['..'] }, port: Number(process.env.RECON_WEB_PORT ?? 5173) },
   preview: { proxy },
 })

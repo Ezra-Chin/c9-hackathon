@@ -140,6 +140,7 @@ for (const id of teamIds) {
         weaponBlocks++
         same(`${id} ${gun}`, wStrip(so), wStrip(o))
         same(`${id} ${gun} cube`, { k: norm(so.cube.kills), s: norm(so.cube.spots), h: normHeld(so.cube.held) }, { k: norm(o.cube.kills), s: norm(o.cube.spots), h: normHeld(o.cube.held) })
+        same(`${id} ${gun} aggression cube`, norm(so.cube.agg ?? []), norm(o.cube.agg ?? []))
         same(`${id} ${gun} heat maps`, Object.keys(so.cube.heat).sort(), Object.keys(o.cube.heat).sort())
         for (const mk of Object.keys(o.cube.heat)) same(`${id} ${gun} heat ${mk}`, norm(so.cube.heat[mk] ?? []), norm(o.cube.heat[mk]))
         if (id === '79' || id === '3429') {

@@ -1,6 +1,7 @@
 // Overview "top habits": 4 automatic reads computed from the team's aggregates. Each card says what the
 // claim rests on (sample size) and links to the tab with the detail. Only claims the numbers support:
-// thresholds below decide when we say "no clear lean" instead of making something up.
+// thresholds below decide when we say "no clear lean" instead of making something up. Cards are ordered by
+// evidence (habitScore.ts: gap vs a baseline x how surprising it is); weak ones go last, marked "weak evidence".
 
 import { useEffect, useState, type ReactNode } from 'react'
 import {
@@ -23,8 +24,10 @@ import { usePatch } from '../../lib/patchContext'
 import { gamesOnPatches, scopedSummary } from '../utility/utilityScope'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import type { Layer } from '../playbook/types'
+import { MIN_MAPS, rankMaps } from './mapRank'
+import { evidence, WEAK_EVIDENCE, type Evidence } from './habitScore'
+import type { InsightsFile } from '../../lib/insights'
 
-const MIN_MAPS = 3 // a map needs this many games to be called best/worst
 const SIDE_LEAN_PTS = 5 // attack vs defense difference (points) before we call a lean
 const MIN_SIDE_ROUNDS = 48 // ~4 maps of rounds on each side
 const MIN_CASTS = 15 // utility habit needs this many casts
@@ -41,14 +44,17 @@ interface Card {
   stat: string
   map?: string
   layer?: Layer | null
+  ev: Evidence
 }
 
-export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
+type Baseline = InsightsFile['baseline'] | null | undefined
+
+export function Habits({ team, stats, baseline }: { team: TeamFile; stats: StatsFile | null | undefined; baseline?: Baseline }) {
   const id = team.team.id
   const { sel, note, available } = usePatch()
   const patches = patchesParam(sel, available)
   const util = useUtilityHabit(id, sel)
-  const cards: Card[] = [mapCard(team), sideCard(team)]
+  const cards: Card[] = [mapCard(team), sideCard(team, baseline)]
   const fc = stats ? firstContactCard(id, stats, patches) : null
   if (fc) cards.push(fc)
   if (util) cards.push(util)
@@ -56,13 +62,16 @@ export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | nul
     const op = opCard(id, stats, patches)
     if (op) cards.push(op)
   }
+  // strongest evidence first, weak cards last (stable for equal scores)
+  cards.sort((a, b) => Number(a.ev.weak) - Number(b.ev.weak) || b.ev.score - a.ev.score)
 
   return (
     <section className="section">
       <div className="section-head">
         <h2>Top habits</h2>
         <span className="dim">
-          Worked out automatically from the numbers below · each card shows its sample{note && <b className="patch-note"> · {note}</b>}
+          Worked out automatically from the numbers below · strongest evidence first · each card shows its sample
+          {note && <b className="patch-note"> · {note}</b>}
         </span>
       </div>
       <div className="habit-grid">
@@ -74,14 +83,14 @@ export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | nul
             map={c.map}
             evidence={{ type: 'habit', title: `${c.kicker}: ${c.stat.split(';')[0]}`, stat: c.stat, sample: note ? `${c.sample} (${note})` : c.sample, route: c.link, layer: c.layer ?? null }}
           />
-          <a className="card habit" href={c.link}>
+          <a className={c.ev.weak ? 'card habit weak' : 'card habit'} href={c.link}>
             <div className="eyebrow">{c.kicker}</div>
             <div className="habit-head">{c.head}</div>
             <div className="habit-ev">{c.evidence}</div>
             <div className="habit-foot">
               <span className="dim small">
                 {c.sample}
-                {c.small && <SampleWarn>small sample</SampleWarn>}
+                {c.small ? <SampleWarn>small sample</SampleWarn> : c.ev.weak && <SampleWarn>weak evidence</SampleWarn>}
               </span>
               <span className="habit-link">{c.linkLabel} →</span>
             </div>
@@ -95,8 +104,9 @@ export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | nul
 
 function mapCard(team: TeamFile): Card {
   const id = team.team.id
-  const ok = team.map_pool.filter((m) => m.played >= MIN_MAPS).sort((a, b) => (b.win_pct ?? 0) - (a.win_pct ?? 0) || b.played - a.played)
-  if (ok.length === 0) {
+  // ranked by the Wilson interval, not the raw win %: 10-4 beats 3-1 (mapRank.ts)
+  const { best, worst, ranked: ok } = rankMaps(team.map_pool)
+  if (!best) {
     const most = team.map_pool[0]
     return {
       kicker: 'Map pool',
@@ -108,10 +118,9 @@ function mapCard(team: TeamFile): Card {
       linkLabel: 'Maps',
       stat: most ? `No map played 3+ times; most played ${mapName(most.map)} (${most.won}-${most.lost})` : 'No maps',
       map: most?.map,
+      ev: WEAK_EVIDENCE,
     }
   }
-  const best = ok[0]
-  const worst = ok.length > 1 ? ok[ok.length - 1] : null
   return {
     kicker: 'Map pool',
     head: (
@@ -135,11 +144,20 @@ function mapCard(team: TeamFile): Card {
       `Best on ${mapName(best.map)}: ${best.won}-${best.lost} (${pctText(best.win_pct)})` +
       (worst ? `; weakest ${mapName(worst.map)}: ${worst.won}-${worst.lost} (${pctText(worst.win_pct)})` : ''),
     map: best.map,
+    // a single map's record is rarely strong evidence (10-4 is p ~ 0.1 against a coin flip)
+    ev: evidence(best.won, best.played, 0.5, 5),
   }
 }
 
-function sideCard(team: TeamFile): Card {
+function sideCard(team: TeamFile, baseline: Baseline): Card {
   const { attack, defense, pistols } = team.rounds
+  const lgA = baseline?.sides.attacker
+  const lgD = baseline?.sides.defender
+  // evidence: the side that is further from the league's own rate for that side
+  const evs = [
+    lgA != null ? evidence(attack.won, attack.played, lgA / 100, MIN_SIDE_ROUNDS) : WEAK_EVIDENCE,
+    lgD != null ? evidence(defense.won, defense.played, lgD / 100, MIN_SIDE_ROUNDS) : WEAK_EVIDENCE,
+  ].sort((a, b) => b.score - a.score)
   const diff = (defense.pct ?? 0) - (attack.pct ?? 0)
   const enough = attack.played >= MIN_SIDE_ROUNDS && defense.played >= MIN_SIDE_ROUNDS
   const lean = enough && Math.abs(diff) >= SIDE_LEAN_PTS
@@ -157,15 +175,21 @@ function sideCard(team: TeamFile): Card {
     ),
     evidence: (
       <>
+        {lgA != null && lgD != null && (
+          <>
+            League: {pctText(lgA)} attack, {pctText(lgD)} defense.{' '}
+          </>
+        )}
         Pistol rounds: won {pistols.won} of {pistols.played} ({pctText(pistols.pct)}).{' '}
         {lean ? `A ${Math.round(Math.abs(diff))}-point gap.` : `Gap under ${SIDE_LEAN_PTS} points or too few rounds to call it.`}
       </>
     ),
-    sample: `${attack.played} attack + ${defense.played} defense rounds`,
+    sample: `${attack.played.toLocaleString()} attack + ${defense.played.toLocaleString()} defense rounds`,
     small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
     stat: `${lean ? `${diff > 0 ? 'Defense' : 'Attack'}-sided` : 'No clear side lean'}: attack ${pctText(attack.pct)}, defense ${pctText(defense.pct)} of rounds won; pistols ${pistols.won} of ${pistols.played}`,
+    ev: evs[0],
   }
 }
 
@@ -195,12 +219,13 @@ function firstContactCard(id: string, stats: StatsFile, patches: string): Card |
     ),
     evidence: best ? (
       <>
-        Best opening map: <b>{mapName(best[0])}</b>, first kill in {pctText(best[1].all!.fk_pct)} of {best[1].all!.contacts} rounds.
+        League: 50% by definition (every first duel has a winner). Best opening map: <b>{mapName(best[0])}</b>, first kill in{' '}
+        {pctText(best[1].all!.fk_pct)} of {best[1].all!.contacts} rounds.
       </>
     ) : (
       'No map has 40+ rounds yet, so no per-map read.'
     ),
-    sample: `${fk} first kills, ${fd} first deaths · ${contacts} rounds`,
+    sample: `${fk} first kills, ${fd} first deaths · ${contacts.toLocaleString()} rounds`,
     small: contacts < 100,
     link: href(id, 'maps', best ? [best[0]] : []),
     linkLabel: best ? `${mapName(best[0])} first contact` : 'Maps',
@@ -209,6 +234,7 @@ function firstContactCard(id: string, stats: StatsFile, patches: string): Card |
       (best ? `; best opening map ${mapName(best[0])} (${pctText(best[1].all!.fk_pct)} of ${best[1].all!.contacts})` : ''),
     map: best?.[0],
     layer: best ? { kind: 'first_contact', team: id, map: best[0], side: 'all', which: 'fk', patches } : null,
+    ev: evidence(fk, contacts, 0.5, 100),
   }
 }
 
@@ -237,6 +263,8 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
     stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first bloods`,
     map: topMap,
     layer: topMap ? { kind: 'weapon', team: id, map: topMap, gun: 'operator', player: p.id, side: '', fb: false, pos: 'shooter', patches } : null,
+    // no league baseline on this card (Key findings has one): middling score, weak on a small sample
+    ev: { score: 2, weak: p.held_rounds < 20 },
   }
 }
 
@@ -308,5 +336,7 @@ function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel, file: string
     stat: `${agentName(u.agent)}${player ? ` (${player})` : ''} puts ${Math.round(best.regionPct)}% of ${abilityName(u.agent, best.ab)} on defense in the ${region} on ${u.map.name}; ${Math.round(best.setup)}% set up early`,
     map,
     layer: { kind: 'utility', team: teamId, map, file, agent: u.agent, ability: best.ab, side: best.side, round_type: 'all', games: keys ? [...keys] : null },
+    // no league baseline on this card (Key findings has one per round): a concentrated setup on 3+ maps is a habit
+    ev: { score: 3, weak: nMaps < 3 || best.casts < 2 * MIN_CASTS },
   }
 }

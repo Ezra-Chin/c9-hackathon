@@ -147,7 +147,9 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
     top_region, top_region_n = regions.most_common(1)[0] if regions else ("-", 0)
 
     per_round = round(n / rounds, 2) if rounds else 0  # round once so the text and the UI agree
-    read = (f"On {SIDE_WORD[side]}, {player} uses {per_round:.1f} {ability.replace('-', ' ')} a round, "
+    with_cast = len({(c["game_id"], c["round"]) for c in casts})
+    read = (f"On {SIDE_WORD[side]}, {player} uses {per_round:.1f} {ability.replace('-', ' ').title()} a round "
+            f"(in {with_cast} of {rounds} {SIDE_WORD[side]} rounds), "
             f"{pct(setup, n):.0f}% before the round really starts. "
             f"{pct(top_region_n, n):.0f}% are used from the {top_region} side of the map"
             + (f", most often near {spots[0]['label']} ({spots[0]['pct']:.0f}%)." if spots else "."))

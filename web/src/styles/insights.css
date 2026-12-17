@@ -1,0 +1,95 @@
+/* Key findings (Overview), Spike panel (Maps), Timing and aggression (Weapons), plus the readability pass:
+   loaded after index.css, so the size bumps at the bottom override the originals. */
+
+/* ---------- key findings */
+.key-findings .section-head { margin-bottom: 12px; }
+.key-findings.loading { color: var(--dim); }
+.finding-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 14px; }
+.finding { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; color: var(--text); text-decoration: none; border-color: #1b4a66; background: linear-gradient(180deg, #0b1a28, var(--panel)); }
+.finding:hover { border-color: var(--accent); }
+.finding.lead { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0, 174, 239, .25), 0 8px 30px rgba(0, 174, 239, .08); }
+.finding-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.finding-head { font: 600 17px/1.35 var(--display); }
+.finding.lead .finding-head { font-size: 19px; }
+.finding-ev { color: #c4cfdb; font-size: 13.5px; }
+.finding-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.finding-more { margin-top: 12px; }
+.finding-more .list-card { margin-top: 10px; }
+.finding-row { display: grid; grid-template-columns: 92px 1fr 220px; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.finding-row:first-child { border-top: none; }
+.link-btn { background: none; border: none; color: var(--accent); padding: 0; font-weight: 600; }
+
+.conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: 5px; padding: 2px 7px; border: 1px solid; white-space: nowrap; justify-self: start; }
+.conf-high { color: #4fe3a0; border-color: #1f6b4c; background: #0a2219; }
+.conf-medium { color: #ffd23c; border-color: #6b5a1f; background: #221d0a; }
+.conf-low { color: var(--warm); border-color: #5a3a1a; background: #1c1208; }
+.conf-none { color: var(--dim); border-color: var(--border); text-transform: none; letter-spacing: 0; }
+
+.vs-league { display: grid; gap: 4px; min-width: 0; }
+.vs-track { position: relative; height: 8px; border-radius: 4px; background: #15202d; }
+.vs-ci { position: absolute; top: 0; bottom: 0; background: rgba(0, 174, 239, .22); border-radius: 4px; }
+.vs-bar { position: absolute; left: 0; top: 2px; height: 4px; border-radius: 2px; }
+.vs-bar.up { background: var(--accent); }
+.vs-bar.down { background: var(--warm); }
+.vs-tick { position: absolute; top: -3px; width: 2px; height: 14px; background: #fff; transform: translateX(-1px); border-radius: 1px; }
+.vs-nums { font-size: 13px; }
+
+/* ---------- spike panel */
+.spike-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+.spike-grid .side-col { display: grid; gap: 16px; align-content: start; }
+.rate-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.rate-row:first-of-type { border-top: none; }
+.site-tag { font: 700 14px var(--mono); color: var(--text); }
+.sub-h { margin: 16px 0 2px; font-size: 14px; }
+.bar { position: relative; }
+.bar .vs-tick { top: -3px; }
+.stats { scroll-margin-top: 120px; }
+#spike { scroll-margin-top: 120px; }
+
+/* ---------- weapons: timing and aggression */
+.aggr-reads p { margin: 6px 0 0; }
+.aggr-card { margin-top: 14px; }
+.aggr-card .sub-h { margin-top: 0; }
+.tbar-wrap { position: relative; display: block; }
+.tbar-tick { position: absolute; top: -3px; width: 2px; height: 26px; background: #fff; opacity: .85; transform: translateX(-1px); border-radius: 1px; }
+.op-time .side-n { white-space: nowrap; }
+.aggr-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 60px minmax(0, 1.4fr) 90px 100px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.aggr-headrow { border-top: none; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.tbar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: #15202d; }
+.tseg { display: grid; place-items: center; font: 600 11px var(--mono); color: #04121c; overflow: hidden; white-space: nowrap; }
+.tseg.t0 { background: #00aeef; }
+.tseg.t1 { background: #63cdf4; }
+.tseg.t2 { background: #2b4a63; color: var(--text); }
+.style-tag { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.style-tag.aggressive { color: var(--hot); }
+.style-tag.passive { color: #4fe3a0; }
+.style-tag.mixed, .style-tag.unknown { color: var(--muted); }
+.gun-agent { display: block; margin-left: 34px; }
+
+/* ---------- legal footer + pages */
+.legal { margin-top: auto; padding: 18px 6px 0; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+.legal a { color: var(--muted); text-decoration: underline; }
+.legal-page { max-width: 860px; padding: 28px 36px 36px; line-height: 1.6; color: #d3dce6; }
+.legal-page h1 { font: 700 28px var(--display); margin: 10px 0 6px; color: var(--text); }
+.legal-page h2 { font: 600 19px var(--display); margin: 26px 0 6px; color: var(--text); }
+.legal-page h3 { font-size: 15px; margin: 18px 0 4px; color: var(--text); }
+.legal-page a { color: var(--accent); }
+.legal-page code { font: 500 13px var(--mono); background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+.legal-page ul { padding-left: 22px; }
+.legal-table { overflow-x: auto; margin: 10px 0; }
+.legal-page .ptable { width: 100%; }
+.legal-page .ptable th, .legal-page .ptable td { text-align: left; white-space: normal; vertical-align: top; padding: 8px 10px; font-size: 13.5px; }
+.legal-back { font-size: 13px; color: var(--muted); }
+
+/* ---------- habit cards with weak evidence go last and fade a little */
+.habit.weak { opacity: .78; }
+.habit.weak:hover { opacity: 1; }
+
+/* ---------- readability pass: nothing below ~11 px, labels readable on the dark background */
+.stat .k, .ptable th, .mt-head { font-size: 11.5px; }
+.sample-warn, .tag, .tab .soon, .topnav .soon, .map-tab-n, .map-tab-patch { font-size: 11px; }
+.team-meta, .spot-row .cnt, .spots .sub, .list-card .sub, .stat .s { font-size: 12.5px; }
+.callout { font-size: 10.5px; color: #b4c4d4; }
+.spot-num { width: 22px; height: 22px; font: 700 12px/22px var(--mono); box-shadow: 0 0 0 2px #05080d; }
+
+.habit-foot .sample-warn { white-space: nowrap; }

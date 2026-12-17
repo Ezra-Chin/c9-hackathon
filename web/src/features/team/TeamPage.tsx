@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
+import { KeyFindings } from './KeyFindings'
+import { useInsights } from './useInsights'
+import { rankMaps } from './mapRank'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
@@ -129,8 +132,11 @@ function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; tea
 }
 
 function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
-  const best = [...team.map_pool].filter((m) => m.played >= 3).sort((a, b) => (b.win_pct ?? 0) - (a.win_pct ?? 0))[0]
+  const { best } = rankMaps(team.map_pool) // Wilson-ranked: 10-4 beats 3-1
   const { note } = usePatch()
+  const insights = useInsights(team.team.id)
+  const league = insights?.baseline.sides
+  const vs = (p: number | null | undefined) => (p == null ? '' : ` · league ${pctText(p)}`)
   const events = team.sample.events
   return (
     <>
@@ -154,23 +160,25 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
         </a>
       </div>
 
+      <KeyFindings teamId={team.team.id} data={insights} />
+
       <section className="stats four">
         <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />
         <Stat
           k="Map win rate"
           v={pctText(team.record.win_pct)}
           tone="accent"
-          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost}, 3+ maps)` : 'No map played 3+ times'}
+          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost}) · sample-adjusted (Wilson), 3+ maps` : 'No map played 3+ times'}
         />
         <Stat
           k="Attack rounds won"
           v={pctText(team.rounds.attack.pct)}
-          sub={`${team.rounds.attack.won} of ${team.rounds.attack.played} · pistols ${team.rounds.pistols.won} of ${team.rounds.pistols.played}`}
+          sub={`${team.rounds.attack.won.toLocaleString()} of ${team.rounds.attack.played.toLocaleString()}${vs(league?.attacker)} · pistols ${team.rounds.pistols.won} of ${team.rounds.pistols.played}`}
         />
-        <Stat k="Defense rounds won" v={pctText(team.rounds.defense.pct)} sub={`${team.rounds.defense.won} of ${team.rounds.defense.played} rounds`} />
+        <Stat k="Defense rounds won" v={pctText(team.rounds.defense.pct)} sub={`${team.rounds.defense.won.toLocaleString()} of ${team.rounds.defense.played.toLocaleString()} rounds${vs(league?.defender)}`} />
       </section>
 
-      <Habits team={team} stats={stats} />
+      <Habits team={team} stats={stats} baseline={insights?.baseline} />
       <Overview team={team} />
     </>
   )
