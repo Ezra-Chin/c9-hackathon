@@ -81,6 +81,38 @@ team-rounds). Every cast gets the **caster's team's** round type; casts from a r
 The Match Viewer round strip shows each round's tag (PISTOL / ECO / FORCE / FULL) for the point-of-view team, and the
 round header shows both teams' tags (hover for the average loadout).
 
+## League baselines and key findings
+Code: `pipeline/queries/baseline.py`, `insights.py`, served at `/api/insights/{team}?patches=`.
+- **League baseline** = the same rate over every team's rounds in the database on the same map / side / agent and the
+  same patch selection (this team included; it is a small part of it).
+- Each **key finding** is "k of n" for the team vs that baseline, with a two-sided exact binomial test. It is kept only
+  if the gap is 6+ points and it passes a confidence rule: high = p < 0.001 with n ≥ 30, medium = p < 0.01 with
+  n ≥ 20, low = p < 0.05 with n ≥ 15. Ranked by `min(12, -log10 p) × (0.5 + |gap| / 20)`, so a big gap on a big
+  sample leads. The Overview shows the 3 strongest of different kinds; the rest are one click away.
+- Utility setup findings count **rounds** (a setup cast in the buy phase or the first 15 s, once per round), not casts.
+- **Best / weakest map** is ranked by the 95% Wilson interval of the map win rate (best = highest lower bound,
+  weakest = lowest upper bound, 3+ maps), so 10-4 beats 3-1. `web/src/features/team/mapRank.ts`.
+- The Overview **habit cards** are ordered by the same idea (|z| vs a baseline × gap; `habitScore.ts`); cards that are
+  not significant or rest on a small sample go last with a "weak evidence" tag.
+
+## Spike: plants, post-plant, retakes
+Code: `pipeline/queries/spike.py`, `/api/spike/{team}?patches=&rt=`. A plant's **site** is the nearest A / B / C
+callout to where the spike went down. Post-plant win = attack rounds won after planting; retake win = defense rounds
+won after the opponent planted (defuse or full wipe before the explosion). Both overall and per site, each next to every
+team's rate on the same map, patches and round type. Plant spots are shown only as a coarse 40×40 heatmap and callout
+zones (zone centres from fewer than 3 plants snapped to a 5% grid).
+
+## Aggressive vs passive (Weapons tab)
+Code: `pipeline/queries/aggression.py`. For every kill, *forward* = distance from the shooter's own spawn ÷ (distance
+from own spawn + distance from the enemy spawn), using valorant-api.com's spawn callouts (0 = own spawn, 1 = enemy
+spawn). A kill is **aggressive** when it is further forward than the median kill with the same gun on the same map and
+side by every team (all patches), **passive** otherwise, so the league is 50/50 by definition and a player's share says
+how far up they play compared with everyone else. A player or spot is labelled aggressive / passive at 65%+. Timing
+buckets (0-20 s / 20-40 s / 40 s+ after the barriers drop) are compared with every team's kills with that gun on the
+same maps and side, weighted by the player's kills per map. Why this method: it needs no hand-made zone table per map,
+works for every map and gun, adapts to each map's geometry, and can be checked (half the league is aggressive).
+Limit: "forward" is straight-line distance between spawns, so on maps with long flanks it is a rough proxy.
+
 ## Honest limits
 - Positions are only known when something happens (an ability cast, a kill, damage, the spike); there is no
   continuous movement tracking.

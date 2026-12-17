@@ -16,7 +16,7 @@ export function CalloutLabels({ callouts }: { callouts: CalloutPos[] }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const font = width && width < 520 ? 9 : 10
+  const font = width && width < 520 ? 10 : 10.5
   return (
     <div ref={ref} className="callout-layer">
       {layoutCallouts(callouts, width, font).map((c) => (

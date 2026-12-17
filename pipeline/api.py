@@ -16,6 +16,8 @@ Endpoints (the JSON shapes are the ones the website reads; see web/src/lib/data.
     GET  /api/weapons/{gun}/{team}                every kill with that gun, both positions (Pinpoint view)
     GET  /api/match/index                         every game the Match Viewer can open
     GET  /api/match/{series}_{game}.json          one game, round by round
+    GET  /api/insights/{team}?patches=            key findings vs the league baseline (insights_api.py)
+    GET  /api/spike/{team}?patches=&rt=           plants, post-plant, retakes per map (insights_api.py)
     POST /api/upload                              a coach's new match file(s): validate, load, report
 
 How it uses the database
@@ -44,9 +46,11 @@ from fastapi.responses import JSONResponse, Response
 
 import db
 import ingest
+import insights_api
 from common import OUT, REPO, UPLOADS, ZSTD_MAGIC
 from geometry import load_maps
 from queries import match as q_match
+from queries import names as q_names
 from queries import stats as q_stats
 from queries import teams as q_teams
 from queries import utility as q_utility
@@ -180,8 +184,9 @@ class Store:
     def base(self) -> dict:
         """Every valid map + every team's overview: the team list needs them all (about a second)."""
         def compute():
+            extra = insights_api.name_extra(self)       # display names: "MIBR (1)" -> "MIBR" (queries/names.py)
             with self.cursor() as con:
-                maps = db.map_summaries(con)
+                maps = q_names.apply_to_maps(db.map_summaries(con), extra)
             by_team = q_teams.maps_by_team(maps)
             teams = {tid: q_teams.build_team(tid, ms) for tid, ms in by_team.items()}
             by_date = sorted(maps, key=lambda m: m["date"])
@@ -194,8 +199,9 @@ class Store:
 
     def match_ctx(self) -> dict:
         def compute():
+            extra = insights_api.name_extra(self)
             with self.cursor() as con:
-                return q_match.load_ctx(con)
+                return q_names.apply_to_match_ctx(q_match.load_ctx(con), extra)
         return self.cached(("match_ctx",), compute)
 
     # ---------------------------------------------------------------- endpoints (bytes of JSON)
@@ -219,8 +225,9 @@ class Store:
             raise NotFound(f"team {tid}")
 
         def compute():
+            profile = insights_api.weapon_profile(self)  # league aggression medians (queries/aggression.py)
             with self.cursor() as con:
-                summary, local = q_stats.team_stats(con, tid, maps, self.maps_ref)
+                summary, local = q_stats.team_stats(con, tid, maps, self.maps_ref, profile)
             return {"summary": dumps(summary),
                     "weapons": {w: dumps({"team": tid, "weapon": w, "kills": k}) for w, k in local.items()}}
         return self.cached(("stats", tid), compute)
@@ -492,6 +499,9 @@ def upload(events: UploadFile = File(...), supplement: UploadFile | None = File(
         return report
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+insights_api.register(app, get_store, respond, NotFound)
 
 
 # A production build (`make build` -> web/dist) is served from the same address when it exists, so

@@ -9,7 +9,7 @@ export function RoundTypeSeg({ value, onChange, count }: { value: RoundTypeFilte
       {(['all', ...ROUND_TYPES] as RoundTypeFilter[]).map((rt) => {
         const n = count?.(rt)
         return (
-          <button key={rt} className={value === rt ? 'on' : ''} onClick={() => onChange(rt)}>
+          <button key={rt} className={value === rt ? 'on' : ''} aria-pressed={value === rt} onClick={() => onChange(rt)}>
             {ROUND_TYPE_LABEL[rt]}
             {n !== undefined && <span className="seg-n">{n}</span>}
           </button>

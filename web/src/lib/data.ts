@@ -199,6 +199,9 @@ export interface WeaponBlock {
   >
   /** Count cubes behind the page's filters (player / side / first kills only). */
   cube: WeaponCube
+  /** every team's kills with this gun per map and side (all patches): kills, per timing bucket, and the median
+   *  "forward" position that splits aggressive from passive */
+  league?: Record<string, Partial<Record<Side, { kills: number; timing: number[]; median_forward: number | null }>>>
 }
 
 export interface StatsFile {
@@ -268,6 +271,9 @@ export interface WeaponCube {
   heat: Record<string, [string, Side, Fb, 0 | 1, number, number, number][]>
   /** [map, player ('' = whole team), side, rounds played, rounds the gun was held after the buy phase] */
   held: [string, string, Side, number, number][]
+  /** [map, player, side, first kill, callout ('' = unknown), timing bucket, 1 aggressive | 0 passive | -1 unknown, kills]
+   *  (pipeline/queries/aggression.py) */
+  agg?: [string, string, Side, Fb, string, number, 1 | 0 | -1, number][]
 }
 
 /** One kill with a given gun, both positions; per-event, served by the local API only. */
@@ -519,7 +525,7 @@ export const mapName = (m: string) => MAPS[m]?.name ?? titleCase(m)
 /** GRID weapon id -> display name ('operator' -> 'Operator', 'odin' -> 'Odin'). */
 export const weaponName = (w: string) => titleCase(w)
 export const abilityName = (agent: string, ability: string) => AGENTS[agent]?.abilities[ability] ?? titleCase(ability)
-export const pctText = (p: number | null | undefined) => (p == null ? '–' : `${Math.round(p)}%`)
+export const pctText = (p: number | null | undefined) => (p == null ? '–' : p > 0 && p < 0.5 ? '<1%' : `${Math.round(p)}%`)
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 export const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })

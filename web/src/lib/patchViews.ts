@@ -362,6 +362,7 @@ export function mergeCubes(cubes: WeaponCube[]): WeaponCube {
     spots: add(cubes.map((c) => c.spots), 5),
     heat,
     held: add(cubes.map((c) => c.held), 3),
+    agg: add(cubes.map((c) => c.agg ?? []), 7),
   }
 }
 
@@ -434,5 +435,6 @@ function weaponFrom(block: WeaponBlock, cube: WeaponCube, gunAgents: Record<stri
     players,
     maps,
     cube,
+    league: block.league, // league profile is all patches (the aggression definition stays fixed)
   }
 }

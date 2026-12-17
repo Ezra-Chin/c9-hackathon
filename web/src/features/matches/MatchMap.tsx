@@ -168,7 +168,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     <div className="mv-minimap">
       <img className="mv-base" src={game.map.image} alt={`${game.map.name} minimap`} />
       <svg viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">
-        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 11).map((c) => (
+        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 17).map((c) => (
           <text key={c.name} x={c.x * S} y={c.y * S} className="mv-callout" textAnchor="middle" dominantBaseline="central">
             {c.name}
           </text>

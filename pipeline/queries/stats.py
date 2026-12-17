@@ -23,6 +23,7 @@ import statistics
 from collections import Counter, defaultdict
 
 from geometry import MapInfo
+from queries.aggression import aggressive_flag, attack_progress
 
 # Guns on the Weapons tab. The id is GRID's name for it, the same in kill events (weaponKills) and in inventory
 # items. To add one (e.g. "outlaw", "marshal", "judge"): add it here and re-run; the web page picks it up.
@@ -60,6 +61,7 @@ def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str,
             "vxy": [round(uvv[0], 4), round(uvv[1], 4)] if uvv else None,
             "kat": mp.callout(kx, ky) if mp and kx is not None else "",
             "vat": mp.callout(vx, vy) if mp and vx is not None else "",
+            "kp": attack_progress(mp, kx, ky),   # 0 = attacker spawn .. 1 = defender spawn (aggression.py)
         })
     # damage dealt to enemies, and guns held when the buy phase ended (rostered players only)
     dmg: dict[tuple, dict] = defaultdict(dict)
@@ -133,6 +135,11 @@ def weapon_cube(wd: dict) -> dict:
         # [map, player, side, first kill 0/1, callout where the shooter stood, kills]
         "spots": [[*key, n] for key, n in sorted(Counter(
             (k["map"], k["p"], k["side"], int(k["fb"]), k["at"]) for k in K if k["at"]).items())],
+        # [map, player, side, first kill 0/1, callout ("" = unknown), timing bucket index,
+        #  1 aggressive | 0 passive | -1 unknown (aggression.py), kills]
+        "agg": [[*key, n] for key, n in sorted(Counter(
+            (k["map"], k["p"], k["side"], int(k["fb"]), k["at"] or "", timing_idx(k["t"]), k.get("agg", -1))
+            for k in K).items())],
         # map -> [player, side, first kill 0/1, 0 = shooter spot | 1 = victim spot, col, row, kills]
         "heat": {mk: [[*key, n] for key, n in sorted(Counter(
             (k["p"], k["side"], int(k["fb"]), w, int(xy[0] * HEATMAP_BINS), int(xy[1] * HEATMAP_BINS))
@@ -143,7 +150,8 @@ def weapon_cube(wd: dict) -> dict:
     }
 
 
-def weapon_block(wd: dict, P: dict[str, dict], name_of: dict[str, str]) -> tuple[dict, list[dict]]:
+def weapon_block(wd: dict, P: dict[str, dict], name_of: dict[str, str], gun: str = "",
+                 profile: dict | None = None) -> tuple[dict, list[dict]]:
     """One gun's aggregates (public) + its per-kill list (local only). Same shape for every gun in WEAPONS.
 
     wd = the per-gun accumulator from build_team: kills, rounds / held_rounds per side (+ "map:{mk}"),
@@ -181,6 +189,11 @@ def weapon_block(wd: dict, P: dict[str, dict], name_of: dict[str, str]) -> tuple
         "maps": w_maps,
         # Count cubes for the page's filters (player / side / first kills only); see weapon_cube().
         "cube": weapon_cube(wd),
+        # every team's kills with this gun on these maps (all patches): how many, when (timing buckets), and the
+        # median "forward" position that splits aggressive from passive (aggression.py)
+        "league": {mk: {s: {"kills": e["kills"], "timing": e["timing"], "median_forward": e["median"]}
+                         for s in ("attacker", "defender") if (e := (profile or {}).get((gun, mk, s)))}
+                    for mk in w_maps},
     }
     # players who held the gun a lot but never got a kill with it still matter
     for e in P.values():
@@ -200,7 +213,7 @@ def weapon_block(wd: dict, P: dict[str, dict], name_of: dict[str, str]) -> tuple
 
 # ---------------------------------------------------------------- one team
 
-def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
+def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict], profile: dict | None = None) -> dict:
     """Raw per-team counters (players, first contact, every gun in WEAPONS) over the given maps. build_team() turns them
     into the public summary; patch_slice() into summable per-patch counts."""
     maps = sorted(maps, key=lambda m: m["date"])
@@ -274,7 +287,8 @@ def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
                                             "vname": v.get("name", "?"), "vagent": v.get("agent"),
                                             "round": r["n"], "series": m["series_id"],
                                             "game": m.get("game_number"), "date": m["date"],
-                                            "patch": m.get("patch"), "opp": foe.get("name", "?")})
+                                            "patch": m.get("patch"), "opp": foe.get("name", "?"),
+                                            "agg": aggressive_flag(profile or {}, k["w"], mk, side, k.get("kp"))})
                     alive["them"] -= 1
                 elif k["v"] in ours:
                     alive["us"] -= 1
@@ -343,11 +357,11 @@ def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
             "scanned_maps": scanned_maps, "maps": len(maps)}
 
 
-def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
+def build_team(team_id: str, maps: list[dict], scans: dict[str, dict], profile: dict | None = None) -> dict:
     """maps = ingest summaries this team played; scans = game_id -> scanned rounds."""
     maps = sorted(maps, key=lambda m: m["date"])
     latest_players = {p["id"] for t in maps[-1]["teams"] if t["id"] == team_id for p in t["players"]}
-    acc = accumulate(team_id, maps, scans)
+    acc = accumulate(team_id, maps, scans, profile)
     P, fc, W = acc["P"], acc["fc"], acc["W"]
     rounds_by_map, maps_by_map, scanned_maps = acc["rounds_by_map"], acc["maps_by_map"], acc["scanned_maps"]
     by_patch = defaultdict(list)
@@ -396,7 +410,7 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
     name_of = {e["id"]: e["name"] for e in P.values()}
     weapons, local = {}, {}
     for w, wd in W.items():
-        weapons[w], local[w] = weapon_block(wd, P, name_of)
+        weapons[w], local[w] = weapon_block(wd, P, name_of, w, profile)
 
     return {
         "_local_weapons": local,
@@ -405,7 +419,7 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
         "players": players, "maps": maps_out, "weapons": weapons,
         # summable counts per patch ("12.07") behind every number above, for the website's patch filter;
         # see patch_slice(). Adding every patch's slice gives exactly the numbers above.
-        "by_patch": {p: patch_slice(accumulate(team_id, ms, scans))
+        "by_patch": {p: patch_slice(accumulate(team_id, ms, scans, profile))
                      for p, ms in sorted(by_patch.items(), key=lambda kv: patch_sort(kv[0]))},
         "settings": {"heatmap_bins": HEATMAP_BINS, "op_timing": [lab for *_, lab in OP_TIMING]},
         "notes": {
@@ -414,6 +428,9 @@ def build_team(team_id: str, maps: list[dict], scans: dict[str, dict]) -> dict:
             "first_contact": "First contact = the round's first kill. Positions are where this team's player was "
                              "(the killer if they won it, the victim if they lost it).",
             "op_buy": "Op buy rate = rounds where the player held an Operator when the buy phase ended.",
+            "aggression": "Aggressive = the shooter stood further forward (between the two spawns) than the median kill "
+                          "with the same gun by every team on that map and side; passive = not as far. So league-wide "
+                          "half the kills are aggressive.",
             "held": "Hold rate = rounds where the player (or anyone on the team) held that gun when the buy phase "
                     "ended (inventory snapshot; there are no \"bought\" events).",
         },
@@ -498,9 +515,10 @@ def patch_slice(acc: dict) -> dict:
 
 # ---------------------------------------------------------------- one team, from the database
 
-def team_stats(con, team_id: str, maps: list[dict], maps_ref: dict[str, MapInfo]) -> tuple[dict, dict[str, list]]:
+def team_stats(con, team_id: str, maps: list[dict], maps_ref: dict[str, MapInfo],
+               profile: dict | None = None) -> tuple[dict, dict[str, list]]:
     """(stats summary, {gun: per-kill list for the Pinpoint view}) for one team; maps = the valid maps it played
     (db.map_summaries order)."""
-    team = build_team(team_id, maps, load_scans(con, maps, maps_ref))
+    team = build_team(team_id, maps, load_scans(con, maps, maps_ref), profile)
     local = team.pop("_local_weapons")
     return team, local

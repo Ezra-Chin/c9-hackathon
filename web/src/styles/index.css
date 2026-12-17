@@ -5,8 +5,8 @@
   --panel-2: #0f1722;
   --border: #1a2533;
   --text: #e6edf3;
-  --muted: #8b98a8;
-  --dim: #5d6b7c;
+  --muted: #a9b5c3; /* 8.9:1 on --bg */
+  --dim: #8794a6;   /* 6.2:1 on --bg (was #5d6b7c, 3.5:1: below WCAG AA) */
   --accent: #00aeef;
   --accent-ink: #04121c;
   --hot: #ff5a3c;

@@ -8,6 +8,7 @@ import { href, navigate } from '../../lib/state'
 import { AgentIcon, Empty, Minimap, RoleLegend, SampleWarn, Stat } from '../../components/ui'
 import { patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
+import { SpikePanel } from './SpikePanel'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
@@ -34,12 +35,14 @@ export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: St
       </section>
     )
   }
-  return <MapPage team={team} stats={stats} map={map} side={(query.side as Side) || 'all'} />
+  // first contact defaults to one side (both sides blur attack and defense spots into one blob)
+  const side: Side = query.side === 'all' || query.side === 'attacker' ? query.side : 'defender'
+  return <MapPage team={team} stats={stats} map={map} side={side} query={query} />
 }
 
 type Side = 'all' | 'attacker' | 'defender'
 
-function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile | null | undefined; map: string; side: Side }) {
+function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: StatsFile | null | undefined; map: string; side: Side; query: Record<string, string> }) {
   const id = team.team.id
   const { note } = usePatch()
   const m = team.map_pool.find((x) => x.map === map)
@@ -48,7 +51,7 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
   const fcAll = stats?.maps[map]
   const fc: FirstContactSide | undefined = fcAll?.[side]
   const small = m.played < SMALL_MAPS
-  const setSide = (s: Side) => navigate(href(id, 'maps', [map], { side: s === 'all' ? undefined : s }), true)
+  const setSide = (s: Side) => navigate(href(id, 'maps', [map], { ...query, view: undefined, side: s === 'defender' ? undefined : s }), true)
 
   return (
     <>
@@ -83,8 +86,8 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
         <div className="section-head">
           <h2>First contact on {mapName(map)}</h2>
           <div className="seg">
-            {(['all', 'attacker', 'defender'] as Side[]).map((s) => (
-              <button key={s} className={side === s ? 'on' : ''} onClick={() => setSide(s)}>
+            {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
+              <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
                 {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
               </button>
             ))}
@@ -96,6 +99,8 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
           <FirstContact fc={fc} map={map} />
         )}
       </section>
+
+      <SpikePanel teamId={id} map={map} query={query} />
 
       <section className="two-col">
         <div className="card list-card">

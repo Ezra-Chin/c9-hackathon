@@ -14,6 +14,7 @@ import { href, navigate } from '../../lib/state'
 import { AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
 import { inSel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
+import { AggressionPanel } from './AggressionPanel'
 
 type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
@@ -42,7 +43,7 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
         <div className="filter-label">GUN</div>
         <div className="seg">
           {guns.map((g) => (
-            <button key={g} className={g === gun ? 'on' : ''} onClick={() => pick(g)} title={`${weapons[g].kills} ${weaponName(g)} kills`}>
+            <button key={g} className={g === gun ? 'on' : ''} aria-pressed={g === gun} onClick={() => pick(g)} title={`${weapons[g].kills} ${weaponName(g)} kills`}>
               {weaponName(g)} <span className="seg-n">{weapons[g].kills}</span>
             </button>
           ))}
@@ -98,11 +99,11 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const opRounds = sum(held, (r) => r[4])
   const timing = o.timing.map((t, i) => ({ label: t.label, kills: sum(rows, (r) => (r[4] === i ? r[5] : 0)) }))
   const maxT = Math.max(1, ...timing.map((t) => t.kills))
-  // the agent they get kills with this gun on (OXY: Jett for the Op), else their most-played agent
-  const mainOf = (pid: string) => {
-    const opAgents = Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1])
-    return opAgents[0]?.[0] ?? stats.players.find((p) => p.id === pid)?.agents[0]?.agent
-  }
+  // the player's main (most-played) agent, the same label as the Players tab; gunAgentOf = the agent most of
+  // their kills with this gun came on, shown as a note when it differs (mitch: Breach main, Op kills on KAY/O)
+  const gunAgentOf = (pid: string) =>
+    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const mainOf = (pid: string) => stats.players.find((p) => p.id === pid)?.agents[0]?.agent ?? gunAgentOf(pid)
   const nameOf = (pid: string) => o.players.find((p) => p.id === pid)?.name ?? '?'
 
   const players = o.players
@@ -175,7 +176,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           <div className="filter-label">SIDE</div>
           <div className="seg">
             {(['', 'defender', 'attacker'] as const).map((s) => (
-              <button key={s} className={side === s ? 'on' : ''} onClick={() => set({ side: s })}>
+              <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => set({ side: s })}>
                 {s ? SIDE_WORD[s] : 'Both'}
               </button>
             ))}
@@ -184,10 +185,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         <div>
           <div className="filter-label">{G.toUpperCase()} KILLS</div>
           <div className="seg">
-            <button className={!fbOnly ? 'on' : ''} onClick={() => set({ fb: '' })}>
+            <button className={!fbOnly ? 'on' : ''} aria-pressed={!fbOnly} onClick={() => set({ fb: '' })}>
               All {G} kills <span className="seg-n">{opKills}</span>
             </button>
-            <button className={fbOnly ? 'on' : ''} onClick={() => set({ fb: '1' })} title={`Only ${G} kills that were the first kill of the round`}>
+            <button className={fbOnly ? 'on' : ''} aria-pressed={fbOnly} onClick={() => set({ fb: '1' })} title={`Only ${G} kills that were the first kill of the round`}>
               First kills only <span className="seg-n">{firstKills}</span>
             </button>
           </div>
@@ -224,6 +225,12 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
             <div key={p.id} className={player && p.id !== player ? 'roster-row faded' : 'roster-row'}>
               <a href={href(id, 'players', [p.id])}>
                 <AgentWho agent={mainOf(p.id)} player={p.name} />
+                {gunAgentOf(p.id) && gunAgentOf(p.id) !== mainOf(p.id) && (
+                  <span className="dim small gun-agent">
+                    {' '}
+                    · {G} kills mostly on {agentName(gunAgentOf(p.id)!)}
+                  </span>
+                )}
               </a>
               <div className="op-nums">
                 {fbOnly ? (
@@ -302,19 +309,19 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               </div>
               <div className="op-view-bar">
                 <div className="seg">
-                  <button className={view === 'heat' ? 'on' : ''} onClick={() => set({ view: 'heat' })}>
+                  <button className={view === 'heat' ? 'on' : ''} aria-pressed={view === 'heat'} onClick={() => set({ view: 'heat' })}>
                     Heatmap
                   </button>
-                  <button className={view === 'pin' ? 'on' : ''} disabled={!local} onClick={() => set({ view: '' })} title={local ? '' : 'Pinpoints need the local API'}>
+                  <button className={view === 'pin' ? 'on' : ''} aria-pressed={view === 'pin'} disabled={!local} onClick={() => set({ view: '' })} title={local ? '' : 'Pinpoints need the local API'}>
                     Pinpoint
                   </button>
                 </div>
                 {view === 'heat' && (
                   <div className="seg">
-                    <button className={shooter ? 'on' : ''} onClick={() => set({ pos: '' })}>
+                    <button className={shooter ? 'on' : ''} aria-pressed={shooter} onClick={() => set({ pos: '' })}>
                       Shooter spot
                     </button>
-                    <button className={!shooter ? 'on' : ''} onClick={() => set({ pos: 'victim' })}>
+                    <button className={!shooter ? 'on' : ''} aria-pressed={!shooter} onClick={() => set({ pos: 'victim' })}>
                       Victim spot
                     </button>
                   </div>
@@ -376,6 +383,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           </section>
         </section>
       )}
+      {map && <AggressionPanel gun={gun} o={o} map={map} player={player} side={side} fbOnly={fbOnly} whoOf={mainOf} nameOf={nameOf} />}
       <p className="footnote">
         <b>How this is counted:</b> {G} kills = kills where GRID's weapon is the {G} (a few % of GRID kills have no weapon and aren't counted
         for any gun). "First kills only" keeps the {G} kills that were the first kill of the round (first blood). {G} rounds come from every player's

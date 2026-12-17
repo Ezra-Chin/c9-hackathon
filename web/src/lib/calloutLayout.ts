@@ -24,8 +24,8 @@ function priority(name: string): number {
 export function layoutCallouts(callouts: CalloutPos[], size: number, font: number): CalloutPos[] {
   if (!size) return []
   const charW = font * 0.62 + font * 0.04 // monospace glyph + letter-spacing
-  const h = (font * 1.25) / size
-  const pad = 2 / size
+  const h = (font * 1.6) / size // a full line of air between stacked labels (Pearl: "B Tunnel" under "Records")
+  const pad = 5 / size
   const placed: { x0: number; x1: number; y0: number; y1: number }[] = []
   const out: CalloutPos[] = []
   const order = [...callouts].sort((a, b) => priority(a.name) - priority(b.name))

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/index.css'
+import './styles/insights.css'
 import Root from './Root.tsx'
 import { ApiDown } from './components/NoData.tsx'
 import { bootstrap } from './lib/data.ts'
