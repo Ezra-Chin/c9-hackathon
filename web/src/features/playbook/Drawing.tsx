@@ -1,0 +1,149 @@
+// How each board item looks: one SVG renderer shared by the editor, the printable playbook and the PNG export.
+// Items live in minimap 0-1 space; the SVG uses a 1000 x 1000 viewBox over the minimap, so x * S is the SVG unit.
+
+import { useId } from 'react'
+import { AGENTS, agentName } from '../../lib/data'
+import { AGENT_R, ROLE_BG, S, TEAM_COLOUR, UTIL, bbox, centroid } from './shapes'
+import type { Item, XY } from './types'
+
+const pt = ([x, y]: XY) => `${x * S},${y * S}`
+
+// Text styles as SVG attributes (not CSS classes), so the PNG export, which renders this SVG on its own, looks the same.
+const TEXT = { fontSize: 26, fontWeight: 600, fontFamily: 'Inter, system-ui, sans-serif', stroke: '#05080d', strokeWidth: 6, paintOrder: 'stroke', strokeLinejoin: 'round' } as const
+const MARK = { fontSize: 14, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' } as const
+
+/** The whole drawing. `selected` gets a dashed outline; `draft` is an arrow / zone being drawn (+ the cursor). */
+export function Drawing({ items, selected, draft }: { items: Item[]; selected?: string | null; draft?: { kind: 'arrow' | 'zone'; points: XY[]; colour: string; dashed: boolean } | null }) {
+  const clip = useId().replace(/[^a-zA-Z0-9]/g, '')
+  return (
+    <>
+      <defs>
+        <clipPath id={`pb-clip-${clip}`} clipPathUnits="objectBoundingBox">
+          <circle cx={0.5} cy={0.5} r={0.5} />
+        </clipPath>
+      </defs>
+      {/* zones under everything, then utility, arrows, agents and text on top */}
+      {[...items]
+        .sort((a, b) => LAYER_ORDER[a.kind] - LAYER_ORDER[b.kind])
+        .map((it) => (
+          <g key={it.id} data-id={it.id} className={it.id === selected ? 'pb-item sel' : 'pb-item'}>
+            <Shape item={it} clip={`pb-clip-${clip}`} />
+            {it.id === selected && <Outline item={it} />}
+          </g>
+        ))}
+      {draft && draft.points.length > 0 && <Draft {...draft} />}
+    </>
+  )
+}
+
+const LAYER_ORDER: Record<Item['kind'], number> = { zone: 0, utility: 1, arrow: 2, agent: 3, text: 4 }
+
+function Shape({ item: it, clip }: { item: Item; clip: string }) {
+  switch (it.kind) {
+    case 'agent': {
+      const ref = AGENTS[it.agent]
+      return (
+        <g transform={`translate(${it.x * S} ${it.y * S})`}>
+          <title>{`${agentName(it.agent)} (${it.team === 'us' ? 'us' : 'them'})`}</title>
+          <circle r={AGENT_R + 4} fill="#05080d" stroke={TEAM_COLOUR[it.team]} strokeWidth={5} />
+          <circle r={AGENT_R} fill={ROLE_BG[ref?.role ?? ''] ?? '#0f1722'} />
+          {ref ? (
+            <image href={ref.icon} x={-AGENT_R} y={-AGENT_R} width={AGENT_R * 2} height={AGENT_R * 2} clipPath={`url(#${clip})`} />
+          ) : (
+            <text {...MARK} fill="#05080d" textAnchor="middle" dy="0.35em">
+              {agentName(it.agent).slice(0, 2).toUpperCase()}
+            </text>
+          )}
+        </g>
+      )
+    }
+    case 'utility': {
+      const u = UTIL[it.util]
+      const r = it.radius * S
+      const ring = TEAM_COLOUR[it.team]
+      if (it.util === 'wall') {
+        // a wall is a bar of length 2 x radius, turned by `angle`
+        return (
+          <g transform={`translate(${it.x * S} ${it.y * S}) rotate(${it.angle ?? 0})`}>
+            <rect x={-r} y={-7} width={r * 2} height={14} rx={7} fill={u.fill} stroke={u.stroke} strokeWidth={3} />
+            <circle r={11} fill="#05080d" stroke={ring} strokeWidth={3} />
+            <text {...MARK} textAnchor="middle" dy="0.35em" fill={u.stroke}>
+              {u.letter}
+            </text>
+          </g>
+        )
+      }
+      return (
+        <g transform={`translate(${it.x * S} ${it.y * S})`}>
+          <circle r={r} fill={u.fill} stroke={u.stroke} strokeWidth={3} strokeDasharray={it.util === 'recon' ? '10 8' : undefined} />
+          {it.util === 'trap' && <path d={`M${-r * 2.2} 0 L${r * 2.2} 0`} stroke={u.stroke} strokeWidth={3} />}
+          <circle r={11} fill="#05080d" stroke={ring} strokeWidth={3} />
+          <text {...MARK} textAnchor="middle" dy="0.35em" fill={u.stroke}>
+            {u.letter}
+          </text>
+        </g>
+      )
+    }
+    case 'arrow':
+      return <Arrow points={it.points} colour={it.colour} dashed={it.dashed} />
+    case 'zone':
+      return (
+        <g>
+          <polygon points={it.points.map(pt).join(' ')} fill={it.colour} fillOpacity={0.18} stroke={it.colour} strokeWidth={3} strokeDasharray="12 8" strokeLinejoin="round" />
+          {it.label && (
+            <text {...TEXT} x={centroid(it.points)[0] * S} y={centroid(it.points)[1] * S} textAnchor="middle" fill={it.colour}>
+              {it.label}
+            </text>
+          )}
+        </g>
+      )
+    case 'text':
+      return (
+        <text {...TEXT} x={it.x * S} y={it.y * S} textAnchor="middle" dy="0.35em" fill={it.colour ?? '#e6edf3'}>
+          {it.text || ' '}
+        </text>
+      )
+  }
+}
+
+/** A path with an arrowhead at the end (drawn by hand so it always has the path's colour). Wide invisible hit line. */
+function Arrow({ points, colour, dashed }: { points: XY[]; colour: string; dashed: boolean }) {
+  if (points.length < 2) return null
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${pt(p).replace(',', ' ')}`).join(' ')
+  const [x1, y1] = points[points.length - 2]
+  const [x2, y2] = points[points.length - 1]
+  const a = Math.atan2((y2 - y1) * S, (x2 - x1) * S)
+  const L = 26
+  const tip = [x2 * S, y2 * S]
+  const head = [a + Math.PI * 0.84, a - Math.PI * 0.84].map((t) => `${tip[0] + L * Math.cos(t)},${tip[1] + L * Math.sin(t)}`)
+  return (
+    <g>
+      <path d={d} fill="none" stroke="transparent" strokeWidth={26} pointerEvents="stroke" />
+      <path d={d} fill="none" stroke="#05080d" strokeOpacity={0.55} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke={colour} strokeWidth={5} strokeDasharray={dashed ? '16 12' : undefined} strokeLinejoin="round" strokeLinecap="round" />
+      <polygon points={`${tip.join(',')} ${head.join(' ')}`} fill={colour} stroke="#05080d" strokeWidth={2} strokeLinejoin="round" />
+    </g>
+  )
+}
+
+function Draft({ kind, points, colour, dashed }: { kind: 'arrow' | 'zone'; points: XY[]; colour: string; dashed: boolean }) {
+  return (
+    <g className="pb-draft">
+      {kind === 'arrow' ? (
+        <Arrow points={points.length > 1 ? points : [points[0], points[0]]} colour={colour} dashed={dashed} />
+      ) : (
+        <polygon points={points.map(pt).join(' ')} fill={colour} fillOpacity={0.12} stroke={colour} strokeWidth={3} strokeDasharray="6 6" />
+      )}
+      {points.slice(0, -1).map((p, i) => (
+        <circle key={i} cx={p[0] * S} cy={p[1] * S} r={6} fill={colour} />
+      ))}
+    </g>
+  )
+}
+
+function Outline({ item }: { item: Item }) {
+  const [x0, y0, x1, y1] = bbox(item)
+  const pad = 10
+  return <rect className="pb-outline" fill="none" stroke="#00aeef" strokeWidth={3} strokeDasharray="8 6" x={x0 * S - pad} y={y0 * S - pad} width={(x1 - x0) * S + pad * 2} height={(y1 - y0) * S + pad * 2} rx={8} />
+}
+

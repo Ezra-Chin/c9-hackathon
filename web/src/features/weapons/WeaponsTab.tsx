@@ -9,10 +9,12 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Heatmap } from '../../components/Heatmap'
-import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock, type WeaponCube } from '../../lib/data'
+import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
-import { inSel } from '../../lib/patch'
+import { inSel, patchesParam } from '../../lib/patch'
+import { AddToPlaybook } from '../playbook/AddToPlaybook'
+import { heatCells, topSpots } from './weaponCube'
 import { usePatch } from '../../lib/patchContext'
 
 type Query = Record<string, string>
@@ -72,7 +74,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
 
   // Per-kill positions exist only on a machine that ran the pipeline (licensed data, never deployed).
   const [local, setLocal] = useState<LocalWeaponKill[] | null | undefined>(undefined)
-  const { sel, note } = usePatch() // the numbers already come patch-filtered (TeamPage); pins are filtered here
+  const { sel, note, available } = usePatch() // the numbers already come patch-filtered (TeamPage); pins are filtered here
   useEffect(() => {
     loadLocalWeapon(gun, id).then(setLocal)
   }, [gun, id])
@@ -298,6 +300,21 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                 <span>
                   {fbOnly ? `${mk} first kills of ${mapAll(map)} ${G} kills` : `${mk} ${G} kills`} · {mh.op} {G} rounds of {mh.rounds}
                   {mk < 10 && <SampleWarn>few kills</SampleWarn>}
+                  <AddToPlaybook
+                    teamId={id}
+                    map={map}
+                    evidence={{
+                      type: 'weapons',
+                      title: `${G}${player ? ` (${nameOf(player)})` : ''} ${fbOnly ? 'first kills' : 'kills'} on ${mapName(map)}${side ? `, ${SIDE_WORD[side].toLowerCase()}` : ''}`,
+                      stat:
+                        `${mk} ${killWord} on ${mapName(map)}` +
+                        (spots[0] && mk ? `; top spot ${spots[0].zone} (${pctText((100 * spots[0].count) / mk)})` : '') +
+                        `; ${G} held in ${pctText(mh.rounds ? (100 * mh.op) / mh.rounds : null)} of rounds`,
+                      sample: `${note ? `${note}: ` : ''}${mk} ${killWord}, ${mh.op} ${G} rounds of ${mh.rounds} on ${mapName(map)} (all maps: ${sample})`,
+                      route: href(id, 'weapons', [], { ...query, map }),
+                      layer: { kind: 'weapon', team: id, map, gun, player, side, fb: fbOnly, pos: shooter ? 'shooter' : 'victim', patches: patchesParam(sel, available) },
+                    }}
+                  />
                 </span>
               </div>
               <div className="op-view-bar">
@@ -385,28 +402,6 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
       </p>
     </>
   )
-}
-
-/** Sum the heatmap cells that match the filters (0 = shooter spot, 1 = victim spot). */
-function heatCells(rows: WeaponCube['heat'][string] | undefined, player: string, side: Side | '', fbOnly: boolean, shooter: boolean) {
-  const acc = new Map<string, [number, number, number]>()
-  for (const [p, s, fb, w, i, j, n] of rows ?? []) {
-    if ((player && p !== player) || (side && s !== side) || (fbOnly && !fb) || w !== (shooter ? 0 : 1)) continue
-    const key = `${i},${j}`
-    acc.set(key, [i, j, (acc.get(key)?.[2] ?? 0) + n])
-  }
-  return [...acc.values()]
-}
-
-/** Kills per nearest callout (where the shooter stood) on one map, top 8. */
-function topSpots(rows: WeaponCube['spots'], map: string, player: string, side: Side | '', fbOnly: boolean) {
-  const by = new Map<string, { zone: string; count: number; fb: number }>()
-  for (const [m, p, s, fb, at, n] of rows) {
-    if (m !== map || (player && p !== player) || (side && s !== side) || (fbOnly && !fb)) continue
-    const z = by.get(at) ?? { zone: at, count: 0, fb: 0 }
-    by.set(at, { zone: at, count: z.count + n, fb: z.fb + (fb ? n : 0) })
-  }
-  return [...by.values()].sort((a, b) => b.count - a.count).slice(0, 8)
 }
 
 /** One marker per kill: where the shot came from, where it hit, a thin line between. */

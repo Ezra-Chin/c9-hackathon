@@ -41,7 +41,8 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   **Heatmap** (shooter spot or victim spot) and **Pinpoint** (one marker per kill: where the shooter shot from, a
   thin line, where the victim was; hover for agent, victim, round, time, side, first kill; click opens the round).
   Pinpoints are per-event data, read from the local database (never published).
-- **Counter-Strat**: coming soon.
+- **Playbook** (replaces the old "Counter-Strat (soon)" tab; `#/team/{id}/counter` still opens it): the coach's own
+  counter-strategy boards against this team. See [Playbook](#playbook-your-own-counter-strat-boards) below.
 
 Every view has its own URL, so back/forward, reload and sharing a link all work:
 
@@ -59,6 +60,9 @@ Every view has its own URL, so back/forward, reload and sharing a link all work:
     #/team/3429/operator                         old link, still works (opens Weapons)
     #/team/3429/maps?patches=12.07,12.08         any team view, counting only those patches
     #/team/79/matches?sort=patch&group=patch     match list sorted by patch, grouped by big patch
+    #/team/79/playbook                           the Playbook (opens the first board)
+    #/team/79/playbook/b_3f9a1c2d7e              one board in the editor
+    #/team/79/playbook/print                     every board of the team as a printable page
 
 ## Match Viewer and match utility (one game)
 Open a team → **Matches** → a match. Map tabs switch games (scores always from the scouted team's side).
@@ -75,6 +79,41 @@ Open a team → **Matches** → a match. Map tabs switch games (scores always fr
 **Licence:** this is per-event data, so it never goes in git. The local API works each game out from the database
 when it is opened (`pipeline/queries/match.py`, ~50 ms) and sends it only to the browser on the same computer. Every
 finished game in the database can be replayed, including uploaded matches.
+
+## Playbook: your own counter-strat boards
+Recon doesn't invent the strategy. The Playbook gives the coach a drawing board on the real minimap per opponent,
+keeps the boards on this computer and puts Recon's numbers next to them, each with its sample size.
+
+- **Board list** (left): every board against this team, in the coach's order (↑ ↓ to move), searchable (title +
+  notes) and filterable by map, side and status. **+ New board**, **⧉** duplicate (drawing + evidence too), **×**
+  delete (asks first).
+- **Editor** (middle): the map's minimap (map picker: the team's map pool first, with how often they played it),
+  **We play** Attack / Defense / Both sides, a callouts toggle, and the tools:
+  **Select/move (V)**, **Agent (A)** (blue ring = us, red ring = them; their most played comp on that map is offered
+  first), **Utility (U)** (smoke, flash, molly, wall, trap, recon, other; size and wall angle adjustable),
+  **Arrow (R)** (click points, double-click / Enter to finish; solid = move, dashed = fake / rotate),
+  **Text (T)**, **Zone (Z)** (polygon with an optional label), **Eraser (E)** (click or drag over shapes),
+  **undo / redo** (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, 100 steps), **Clear** (undoable). Del deletes the selected shape,
+  Esc cancels / deselects. Clicking a shape with Select opens a small inspector (team, kind, size, colour, text).
+- **Right panel**: title, status (**Idea / Practising / Ready**), round type (Any / Pistol / Eco / Force / Full buy),
+  notes (markdown-lite: `- bullets`, `**bold**`), a practice checklist, and the **evidence** list.
+- **Autosave**: every change is saved a moment later ("✓ Saved 15:42 · on this computer"). If the file is held by
+  DataGrip the badge says so and Recon retries on its own; leaving the board saves what's left.
+- **+ Playbook** buttons put what the coach is looking at on a board: Overview **habit cards**, the **Utility** map,
+  the **Weapons** kill map, a map page (record) and its two **first contact** maps, and a **Match Viewer** round.
+  A picker lists this team's boards on that map (others greyed below) or creates a new one. The evidence keeps the
+  stat and the sample as shown at that moment (patch filter included, e.g. "12.x only: ...") and the view's URL, so
+  **Open →** goes back to exactly that view with its filters (the Utility tab now keeps side, ability and round type
+  in the URL for this: `&side=attacker&ability=trapwire&rt=full`). A Match Viewer round is marked "one example,
+  not a habit".
+- **Data layers**: evidence from Utility, Weapons, first contact and the habit cards that point at one of them can
+  be drawn **under** the drawing ("Show on map"): the same heatmap as that tab with its top 3 spots numbered, worked
+  out with the same filters. One opacity slider fades all layers. Layers from another map are greyed out.
+- **Export PNG**: one 1500 x 1000 image (map + layers + drawing, title, tags, notes, checklist, evidence).
+- **Export playbook** (`#/team/{id}/playbook/print`): a cover page with the list of boards, then one board per page
+  (map, plan, checklist, evidence with samples). Print → Save as PDF, with "Background graphics" on.
+- Boards live in **`pipeline/out/playbook.duckdb`**, a separate file from the match database: `make db` never
+  touches it, it is git-ignored, and it holds no GRID data (see [database.md](database.md#the-playbook-file-playbookduckdb)).
 
 ## Upload match
 **⬆ Upload match** in the sidebar adds a new match (one GRID series) to the local database:

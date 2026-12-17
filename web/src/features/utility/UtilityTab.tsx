@@ -19,13 +19,15 @@ import {
   type UtilityFile,
 } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
-import { ROUND_TYPE_LABEL, roundTypeNote, type RoundTypeFilter } from '../../lib/economy'
+import { ROUND_TYPE_LABEL, ROUND_TYPES, roundTypeNote, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { gamesOnPatches, scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
 import { countIn, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
+import { href } from '../../lib/state'
+import { AddToPlaybook } from '../playbook/AddToPlaybook'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -137,9 +139,14 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   // Raw points only exist locally (they come from licensed data and are git-ignored).
   const [local, setLocal] = useState<LocalPoints | null | undefined>(undefined)
   const [view, setView] = useState<'dots' | 'heatmap'>('dots')
-  const [side, setSide] = useState<Side>('defender')
-  const [ability, setAbility] = useState('')
-  const [roundType, setRoundType] = useState<RoundTypeFilter>('all')
+  // side / ability / round type start from the URL (?side=attacker&ability=trapwire&rt=full), so links (and the
+  // Playbook's "Open" on a piece of evidence) come back to exactly this view
+  const [side, setSide] = useState<Side>(() => (urlParam('side') === 'attacker' ? 'attacker' : 'defender'))
+  const [ability, setAbility] = useState(() => urlParam('ability'))
+  const [roundType, setRoundType] = useState<RoundTypeFilter>(() => {
+    const rt = urlParam('rt')
+    return (ROUND_TYPES as string[]).includes(rt) ? (rt as RoundTypeFilter) : 'all'
+  })
   const [hoverSpot, setHoverSpot] = useState<number | null>(null)
   const { sel, note: patchNote } = usePatch()
   // match scope: all games (default) | the last game on this map | a custom pick; kept in the URL
@@ -147,8 +154,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const setScope = (next: Scope, nextPicked = picked) => setScopeState({ scope: next, picked: nextPicked })
 
   useEffect(() => {
-    if (data) scopeToUrl(data.map.name.toLowerCase(), data.agent, scope, picked)
-  }, [data, scope, picked])
+    if (data) scopeToUrl(data.map.name.toLowerCase(), data.agent, scope, picked, { side, ability, rt: roundType })
+  }, [data, scope, picked, side, ability, roundType])
 
   useEffect(() => {
     loadUtility(teamId, file).then(setData)
@@ -364,6 +371,29 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   <span>
                     {view === 'dots' ? `${points.length} casts shown` : `${s.casts} casts, binned`}
                     {roundType !== 'all' && ` · ${ROUND_TYPE_LABEL[roundType]} rounds`}
+                    <AddToPlaybook
+                      teamId={teamId}
+                      map={data.map.name.toLowerCase()}
+                      evidence={{
+                        type: 'utility',
+                        title: `${player} ${aName}, ${sideWord}${roundType !== 'all' ? `, ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds` : ''}`,
+                        stat:
+                          (topRegion ? `${Math.round(topRegion.pct)}% from the ${regionName(topRegion.region)}` : `${s.casts} casts`) +
+                          (s.spots[0] ? `; top spot ${s.spots[0].label} (${Math.round(s.spots[0].pct)}%)` : '') +
+                          `; ${Math.round(s.setup_pct)}% set up early`,
+                        sample: `${s.casts} casts over ${sideRounds} ${sideWord} rounds · ${scopeLabel}`,
+                        route: href(teamId, 'utility', [], {
+                          map: data.map.name.toLowerCase(),
+                          agent: data.agent,
+                          side: side === 'attacker' ? side : undefined,
+                          ability: current,
+                          rt: roundType === 'all' ? undefined : roundType,
+                          scope: scope === 'last' ? 'last' : undefined,
+                          games: scope === 'custom' ? [...picked].join(',') : undefined,
+                        }),
+                        layer: { kind: 'utility', team: teamId, map: data.map.name.toLowerCase(), file, agent: data.agent, ability: current ?? '', side, round_type: roundType, games: keys ? [...keys] : null },
+                      }}
+                    />
                   </span>
                 </div>
                 <div className="minimap">
@@ -468,6 +498,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       </div>
     </>
   )
+}
+
+/** One value of the hash query (?side=attacker -> 'attacker'), '' if missing. */
+function urlParam(key: string): string {
+  return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(key) ?? ''
 }
 
 /** Same sentence the pipeline writes for "all rounds" (the per-round-type summaries leave it out to stay small). */

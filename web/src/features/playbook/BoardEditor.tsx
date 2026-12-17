@@ -1,0 +1,610 @@
+// Board editor: the coach's own drawing on the real minimap (left) and the board's details + evidence (right).
+//
+//   toolbar   select/move · agent · utility · arrow · text · zone · eraser | undo · redo · clear | callouts · export
+//   map       minimap image -> data layers (evidence, faded by the opacity slider) -> callouts -> the drawing (SVG)
+//   panel     title, status, round type, notes, checklist, evidence (stat + sample + Open link + layer toggle)
+//
+// Every change is saved on its own (debounced autosave of the whole board: fields + drawing) to the local
+// playbook.duckdb through the API; the indicator next to the map says Saving… / Saved / why it couldn't save.
+// Keys: V select, A agent, U utility, R arrow, T text, Z zone, E eraser, Del delete, Ctrl+Z / Ctrl+Y undo / redo,
+// Esc cancel / deselect, Enter finish an arrow or zone.
+
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { AGENTS, MAPS, agentName, mapName, type TeamFile } from '../../lib/data'
+import { boardMaps } from './boardMaps'
+import { CalloutLabels } from '../../components/CalloutLabels'
+import { AgentIcon } from '../../components/ui'
+import { href } from '../../lib/state'
+import { DataLayer } from './DataLayers'
+import { Drawing } from './Drawing'
+import { BoardPanel } from './BoardPanel'
+import { exportBoardPng } from './exportPng'
+import { useHistory } from './history'
+import { PALETTE, TEAM_COLOUR, UTIL, UTIL_KINDS, itemLabel, moved } from './shapes'
+import { getBoard, updateBoard } from './api'
+import { SIDE_LABEL, type Board, type BoardSide, type BoardSummary, type Evidence, type Item, type Team, type UtilKind, type XY } from './types'
+
+type Tool = 'select' | 'agent' | 'utility' | 'arrow' | 'text' | 'zone' | 'eraser'
+const TOOLS: { id: Tool; label: string; icon: string; key: string; hint: string }[] = [
+  { id: 'select', label: 'Select', icon: '⬚', key: 'V', hint: 'click to select, drag to move' },
+  { id: 'agent', label: 'Agent', icon: '◉', key: 'A', hint: 'pick an agent below, click the map to place it' },
+  { id: 'utility', label: 'Utility', icon: '◎', key: 'U', hint: 'pick a kind below, click the map to place it' },
+  { id: 'arrow', label: 'Arrow', icon: '↗', key: 'R', hint: 'click points, double-click (or Enter) to finish' },
+  { id: 'text', label: 'Text', icon: 'T', key: 'T', hint: 'click the map, then type' },
+  { id: 'zone', label: 'Zone', icon: '⬠', key: 'Z', hint: 'click corners, double-click (or Enter) to finish' },
+  { id: 'eraser', label: 'Eraser', icon: '⌫', key: 'E', hint: 'click (or drag over) shapes to delete them' },
+]
+
+const AUTOSAVE_MS = 700
+const RETRY_MS = 4000
+const CALLOUTS_KEY = 'recon.playbook.callouts'
+
+type SaveState = { kind: 'saved'; at: Date | null } | { kind: 'pending' } | { kind: 'saving' } | { kind: 'error'; message: string }
+type Meta = Omit<BoardSummary, 'id' | 'team_id' | 'position' | 'created_at' | 'updated_at'>
+
+const newId = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+const roleRank: Record<string, number> = { Duelist: 0, Initiator: 1, Controller: 2, Sentinel: 3 }
+const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+
+export function BoardEditor({ boardId, team, onSaved }: { boardId: string; team: TeamFile; onSaved: (b: Board) => void }) {
+  const [board, setBoard] = useState<Board | null | undefined>(undefined)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    getBoard(boardId)
+      .then((b) => live && setBoard(b))
+      .catch((e: Error) => {
+        if (!live) return
+        setError(e.message)
+        setBoard(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [boardId])
+  if (board === undefined) return <p className="lede">Loading the board…</p>
+  if (board === null) return <div className="card empty"><h3>Couldn't open this board</h3><p>{error}</p></div>
+  return <Editor initial={board} team={team} onSaved={onSaved} />
+}
+
+function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; onSaved: (b: Board) => void }) {
+  const boardId = initial.id
+  // the parent's callback, through a ref: the save functions below stay the same for the board's lifetime
+  const savedCb = useRef(onSaved)
+  useEffect(() => {
+    savedCb.current = onSaved
+  }, [onSaved])
+  const [meta, setMeta] = useState<Meta>(() => pickMeta(initial))
+  const history = useHistory<Item[]>(initial.items)
+  const items = history.value
+  const [evidence, setEvidence] = useState<Evidence[]>(initial.evidence)
+
+  // ---- tools
+  const [tool, setTool] = useState<Tool>('select')
+  const comp = team.map_pool.find((m) => m.map === meta.map)?.comps[0]?.agents ?? []
+  const [agent, setAgent] = useState(comp[0] ?? Object.keys(AGENTS)[0] ?? '')
+  const [side, setSide] = useState<Team>('us')
+  const [util, setUtil] = useState<UtilKind>('smoke')
+  const [colour, setColour] = useState(PALETTE[0])
+  const [dashed, setDashed] = useState(false)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [draft, setDraft] = useState<XY[] | null>(null)
+  const [cursor, setCursor] = useState<XY | null>(null)
+  const [callouts, setCallouts] = useState(() => localStorage.getItem(CALLOUTS_KEY) !== 'off')
+  const [focusText, setFocusText] = useState(0) // bumps to focus the text field of a just-placed text
+  const svgRef = useRef<SVGSVGElement>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ id: string; start: XY; orig: Item; moved: boolean } | null>(null)
+  const erasing = useRef(false)
+
+  useEffect(() => localStorage.setItem(CALLOUTS_KEY, callouts ? 'on' : 'off'), [callouts])
+
+  // ---- autosave: the whole board (fields + drawing), a moment after the last change
+  const [save, setSave] = useState<SaveState>({ kind: 'saved', at: null })
+  const body = useMemo(() => JSON.stringify({ ...meta, items }), [meta, items])
+  const savedBody = useRef(body)
+  const latest = useRef(body)
+  const inFlight = useRef(false)
+  const retry = useRef<() => void>(() => {}) // flush() again later (a ref: flush can't name itself)
+  useEffect(() => {
+    latest.current = body
+  }, [body])
+
+  const flush = useCallback(async () => {
+    if (inFlight.current || latest.current === savedBody.current) return
+    inFlight.current = true
+    const sending = latest.current
+    setSave({ kind: 'saving' })
+    try {
+      const b = await updateBoard(boardId, JSON.parse(sending))
+      savedBody.current = sending
+      savedCb.current(b)
+      setSave(latest.current === sending ? { kind: 'saved', at: new Date() } : { kind: 'pending' })
+    } catch (e) {
+      setSave({ kind: 'error', message: (e as Error).message })
+      setTimeout(() => retry.current(), RETRY_MS) // e.g. DataGrip let go of the file: try again on its own
+    } finally {
+      inFlight.current = false
+    }
+    if (latest.current !== savedBody.current) setTimeout(() => retry.current(), AUTOSAVE_MS)
+  }, [boardId])
+  useEffect(() => {
+    retry.current = () => void flush()
+  }, [flush])
+
+  useEffect(() => {
+    if (body === savedBody.current) return
+    setSave((s) => (s.kind === 'error' ? s : { kind: 'pending' }))
+    const t = setTimeout(() => void flush(), AUTOSAVE_MS)
+    return () => clearTimeout(t)
+  }, [body, flush])
+
+  // leaving the board (another board, another tab) or closing the page: save what's left
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (latest.current !== savedBody.current) {
+        void flush()
+        e.preventDefault()
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      if (latest.current !== savedBody.current && !inFlight.current) void updateBoard(boardId, JSON.parse(latest.current)).then(savedCb.current, () => {})
+    }
+  }, [boardId, flush])
+
+  // ---- editing helpers
+  const add = (it: Item) => {
+    history.set((cur) => [...cur, it])
+    setSelected(it.id)
+  }
+  const remove = useCallback((id: string) => {
+    history.set((cur) => cur.filter((it) => it.id !== id))
+    setSelected((s) => (s === id ? null : s))
+  }, [history])
+  const patchItem = (id: string, patch: Partial<Item>, record = true) =>
+    history.set((cur) => cur.map((it) => (it.id === id ? ({ ...it, ...patch } as Item) : it)), record)
+
+  const finishDraft = useCallback(() => {
+    if (!draft) return
+    // a double-click adds the last point twice: drop points on top of the previous one
+    const pts = draft.filter((p, i) => i === 0 || Math.hypot(p[0] - draft[i - 1][0], p[1] - draft[i - 1][1]) > 0.004)
+    if (tool === 'arrow' && pts.length >= 2) add({ id: newId(), kind: 'arrow', points: pts, colour, dashed })
+    if (tool === 'zone' && pts.length >= 3) add({ id: newId(), kind: 'zone', points: pts, colour })
+    setDraft(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, tool, colour, dashed])
+
+  const pickTool = (t: Tool) => {
+    setDraft(null)
+    setTool(t)
+    if (t !== 'select') setSelected(null)
+  }
+
+  // ---- pointer on the map
+  const toXY = (e: { clientX: number; clientY: number }): XY => {
+    const r = svgRef.current!.getBoundingClientRect()
+    return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]
+  }
+  const idAt = (el: Element | null) => el?.closest?.('[data-id]')?.getAttribute('data-id') ?? null
+
+  const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return
+    const p = toXY(e)
+    const id = idAt(e.target as Element)
+    switch (tool) {
+      case 'select': {
+        setSelected(id)
+        const it = id ? items.find((x) => x.id === id) : undefined
+        if (it) {
+          history.checkpoint()
+          drag.current = { id: it.id, start: p, orig: it, moved: false }
+          svgRef.current!.setPointerCapture(e.pointerId)
+        }
+        break
+      }
+      case 'agent':
+        if (agent) add({ id: newId(), kind: 'agent', x: p[0], y: p[1], agent, team: side })
+        break
+      case 'utility':
+        add({ id: newId(), kind: 'utility', x: p[0], y: p[1], util, radius: UTIL[util].radius, team: side, ...(util === 'wall' ? { angle: 0 } : {}) })
+        break
+      case 'text':
+        add({ id: newId(), kind: 'text', x: p[0], y: p[1], text: 'Text', colour: '#e6edf3' })
+        setTool('select')
+        setFocusText((n) => n + 1)
+        break
+      case 'arrow':
+      case 'zone':
+        setDraft((d) => [...(d ?? []), p])
+        break
+      case 'eraser':
+        if (id) remove(id)
+        erasing.current = true
+        svgRef.current!.setPointerCapture(e.pointerId)
+        break
+    }
+  }
+  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    const p = toXY(e)
+    if (draft) setCursor(p)
+    const d = drag.current
+    if (d) {
+      const dx = p[0] - d.start[0]
+      const dy = p[1] - d.start[1]
+      if (!d.moved && Math.hypot(dx, dy) < 0.003) return
+      d.moved = true
+      history.set((cur) => cur.map((it) => (it.id === d.id ? moved(d.orig, dx, dy) : it)), false)
+    }
+    if (erasing.current && e.buttons & 1) {
+      const id = idAt(document.elementFromPoint(e.clientX, e.clientY))
+      if (id) remove(id)
+    }
+  }
+  const onPointerUp = () => {
+    if (drag.current && !drag.current.moved) history.dropEmptyCheckpoint()
+    drag.current = null
+    erasing.current = false
+  }
+
+  // ---- keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = isTyping(e.target)
+      const mod = e.ctrlKey || e.metaKey
+      if (e.key === 'Escape') {
+        if (typing) (e.target as HTMLElement).blur()
+        else if (draft) setDraft(null)
+        else setSelected(null)
+        return
+      }
+      if (typing) return
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) history.redo()
+        else history.undo()
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        history.redo()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+        e.preventDefault()
+        remove(selected)
+      } else if (e.key === 'Enter' && draft) {
+        finishDraft()
+      } else if (!mod && !e.altKey) {
+        const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase())
+        if (t) pickTool(t.id)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const mapRefData = MAPS[meta.map]
+  const maps = useMemo(() => boardMaps(team), [team])
+  const layers = evidence.filter((e) => e.layer_on && e.layer && e.layer.map === meta.map)
+  const sel = items.find((it) => it.id === selected) ?? null
+  const agents = useMemo(
+    () => Object.keys(AGENTS).sort((a, b) => (roleRank[AGENTS[a].role] ?? 9) - (roleRank[AGENTS[b].role] ?? 9) || agentName(a).localeCompare(agentName(b))),
+    [],
+  )
+  const draftShape = draft && (tool === 'arrow' || tool === 'zone') ? { kind: tool, points: cursor ? [...draft, cursor] : draft, colour, dashed } : null
+  const toolInfo = TOOLS.find((t) => t.id === tool)!
+
+  return (
+    <div className="pb-editor">
+      <div className="pb-canvas-col">
+        <div className="pb-board-head">
+          <div>
+            <div className="filter-label">MAP</div>
+            <select value={meta.map} onChange={(e) => setMeta({ ...meta, map: e.target.value })}>
+              {maps.map((m) => (
+                <option key={m} value={m}>
+                  {mapName(m)}
+                  {team.map_pool.some((p) => p.map === m) ? ` · they played it ${team.map_pool.find((p) => p.map === m)!.played}×` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <div className="filter-label">WE PLAY</div>
+            <div className="seg">
+              {(['atk', 'def', 'both'] as BoardSide[]).map((s) => (
+                <button key={s} className={meta.side === s ? 'on' : ''} onClick={() => setMeta({ ...meta, side: s })}>
+                  {SIDE_LABEL[s]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <SaveBadge save={save} onRetry={() => void flush()} />
+        </div>
+
+        {/* ---------------- toolbar */}
+        <div className="card pb-toolbar">
+          <div className="pb-tools">
+            {TOOLS.map((t) => (
+              <button key={t.id} className={tool === t.id ? 'on' : ''} onClick={() => pickTool(t.id)} title={`${t.label} (${t.key}): ${t.hint}`}>
+                <span className="pb-ico">{t.icon}</span>
+                {t.label}
+              </button>
+            ))}
+            <span className="pb-sep" />
+            <button onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">
+              ↶
+            </button>
+            <button onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Y)">
+              ↷
+            </button>
+            <button onClick={() => items.length && history.set(() => [])} disabled={!items.length} title="Clear the drawing (Ctrl+Z brings it back)">
+              Clear
+            </button>
+            <span className="pb-sep" />
+            <label className={callouts ? 'pb-check on' : 'pb-check'} title="Callout names on the minimap">
+              <input type="checkbox" checked={callouts} onChange={() => setCallouts(!callouts)} />
+              Callouts
+            </label>
+            <button
+              className="pb-export"
+              onClick={() => exportBoardPng({ ...initial, ...meta, items, evidence }, mapRef.current!, callouts, team.team.name).catch((e: Error) => alert(`Couldn't export: ${e.message}`))}
+              title="Download this board as a PNG (map, layers, drawing, title and notes)"
+            >
+              Export PNG
+            </button>
+          </div>
+
+          {/* options for the current tool */}
+          <div className="pb-options">
+            {tool === 'agent' && (
+              <>
+                <TeamToggle value={side} onChange={setSide} />
+                {comp.length > 0 && (
+                  <div className="pb-palette" title={`${team.team.name}'s most played comp on ${mapName(meta.map)}`}>
+                    <span className="filter-label">THEIR {mapName(meta.map).toUpperCase()} COMP</span>
+                    {comp.map((a) => (
+                      <AgentPick key={`c-${a}`} agent={a} on={agent === a} onPick={setAgent} />
+                    ))}
+                  </div>
+                )}
+                <div className="pb-palette all">
+                  {agents.map((a) => (
+                    <AgentPick key={a} agent={a} on={agent === a} onPick={setAgent} />
+                  ))}
+                </div>
+              </>
+            )}
+            {tool === 'utility' && (
+              <>
+                <TeamToggle value={side} onChange={setSide} />
+                <div className="seg">
+                  {UTIL_KINDS.map((k) => (
+                    <button key={k} className={util === k ? 'on' : ''} onClick={() => setUtil(k)}>
+                      <i className="pb-swatch" style={{ background: UTIL[k].stroke }} />
+                      {UTIL[k].label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {(tool === 'arrow' || tool === 'zone') && (
+              <>
+                <Swatches value={colour} onChange={setColour} />
+                {tool === 'arrow' && (
+                  <div className="seg">
+                    <button className={!dashed ? 'on' : ''} onClick={() => setDashed(false)}>
+                      Solid (move)
+                    </button>
+                    <button className={dashed ? 'on' : ''} onClick={() => setDashed(true)}>
+                      Dashed (fake / rotate)
+                    </button>
+                  </div>
+                )}
+                {draft && (
+                  <button className="mv-mini" onClick={finishDraft}>
+                    finish ({draft.length} {draft.length === 1 ? 'point' : 'points'})
+                  </button>
+                )}
+              </>
+            )}
+            <span className="dim small pb-hint">
+              <b>{toolInfo.label}:</b> {toolInfo.hint}
+            </span>
+          </div>
+        </div>
+
+        {/* ---------------- the map: minimap, data layers, callouts, drawing */}
+        <div ref={mapRef} className={`minimap pb-map tool-${tool}`}>
+          {mapRefData && <img className="base" src={mapRefData.minimap} alt={`${mapRefData.name} minimap`} />}
+          <div className="pb-layers" style={{ opacity: meta.layer_opacity }}>
+            {layers.map((e, i) => (
+              <DataLayer key={e.id} layer={e.layer!} tone={i} />
+            ))}
+          </div>
+          {callouts && mapRefData && <CalloutLabels callouts={mapRefData.callouts} />}
+          <svg
+            ref={svgRef}
+            className="pb-svg"
+            viewBox="0 0 1000 1000"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerLeave={() => setCursor(null)}
+            onDoubleClick={finishDraft}
+          >
+            <Drawing items={items} selected={selected} draft={draftShape} />
+          </svg>
+        </div>
+
+        {/* ---------------- the selected shape */}
+        {sel ? (
+          <Inspector key={sel.id} item={sel} focus={focusText} patch={patchItem} checkpoint={history.checkpoint} dropEmpty={history.dropEmptyCheckpoint} onDelete={() => remove(sel.id)} />
+        ) : (
+          <div className="pb-inspector dim small">
+            {items.length} {items.length === 1 ? 'shape' : 'shapes'} on the board · click one with Select to change it · <b>Del</b> deletes ·{' '}
+            <b>Ctrl+Z</b> / <b>Ctrl+Y</b> undo / redo
+            {layers.length > 0 && ` · ${layers.length} data ${layers.length === 1 ? 'layer' : 'layers'} under the drawing`}
+          </div>
+        )}
+        <div className="map-legend">
+          <span>
+            <i style={{ background: TEAM_COLOUR.us }} />
+            Us
+          </span>
+          <span>
+            <i style={{ background: TEAM_COLOUR.them }} />
+            Them ({team.team.name})
+          </span>
+          {UTIL_KINDS.slice(0, 6).map((k) => (
+            <span key={k}>
+              <i style={{ background: UTIL[k].stroke }} />
+              {UTIL[k].label}
+            </span>
+          ))}
+        </div>
+        <div className="pb-quick">
+          Data for {mapName(meta.map)}: <a href={href(team.team.id, 'maps', [meta.map])}>map page + first contact</a> ·{' '}
+          <a href={href(team.team.id, 'utility', [], { map: meta.map })}>utility</a> ·{' '}
+          <a href={href(team.team.id, 'weapons', [], { map: meta.map })}>weapons</a> · use <b>+ Playbook</b> there to add evidence to this board
+        </div>
+      </div>
+
+      <BoardPanel
+        meta={meta}
+        setMeta={setMeta}
+        evidence={evidence}
+        setEvidence={setEvidence}
+        boardMap={meta.map}
+      />
+    </div>
+  )
+}
+
+function pickMeta(b: Board): Meta {
+  const { title, map, side, round_type, status, notes, checklist, layer_opacity } = b
+  return { title, map, side, round_type, status, notes, checklist, layer_opacity }
+}
+
+function SaveBadge({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
+  if (save.kind === 'error')
+    return (
+      <div className="pb-save bad" title={save.message}>
+        Not saved: {save.message}{' '}
+        <button className="mv-mini" onClick={onRetry}>
+          retry
+        </button>
+      </div>
+    )
+  const text =
+    save.kind === 'saving' ? 'Saving…' : save.kind === 'pending' ? 'Unsaved changes…' : save.at ? `Saved ${save.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Saved'
+  return <div className={`pb-save ${save.kind}`}>{save.kind === 'saved' ? '✓ ' : ''}{text} · on this computer</div>
+}
+
+function TeamToggle({ value, onChange }: { value: Team; onChange: (t: Team) => void }) {
+  return (
+    <div className="seg pb-team" title="Blue ring = our team, red ring = the team we scout">
+      {(['us', 'them'] as Team[]).map((t) => (
+        <button key={t} className={value === t ? 'on' : ''} onClick={() => onChange(t)}>
+          <i className="pb-swatch" style={{ background: TEAM_COLOUR[t] }} />
+          {t === 'us' ? 'Us' : 'Them'}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function AgentPick({ agent, on, onPick }: { agent: string; on: boolean; onPick: (a: string) => void }) {
+  return (
+    <button className={on ? 'pb-agent on' : 'pb-agent'} onClick={() => onPick(agent)} title={agentName(agent)}>
+      <AgentIcon agent={agent} size={28} />
+    </button>
+  )
+}
+
+function Swatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="pb-swatches">
+      {PALETTE.map((c) => (
+        <button key={c} className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={`colour ${c}`} />
+      ))}
+    </div>
+  )
+}
+
+/** Change the selected shape: team, kind, size, colour, text. Text / sliders are one undo step per edit. */
+function Inspector({
+  item,
+  focus,
+  patch,
+  checkpoint,
+  dropEmpty,
+  onDelete,
+}: {
+  item: Item
+  focus: number
+  patch: (id: string, p: Partial<Item>, record?: boolean) => void
+  checkpoint: () => void
+  dropEmpty: () => void
+  onDelete: () => void
+}) {
+  const textRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focus && item.kind === 'text') {
+      textRef.current?.focus()
+      textRef.current?.select()
+    }
+    // only when a text was just placed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus])
+  // a gesture (typing, sliding) = one undo step: checkpoint on focus, live changes without new steps
+  const live = { onFocus: checkpoint, onPointerDown: checkpoint, onBlur: dropEmpty, onPointerUp: dropEmpty }
+  const p = (x: Partial<Item>, record = true) => patch(item.id, x, record)
+  return (
+    <div className="pb-inspector">
+      <span className="pb-sel-label">
+        {item.kind === 'agent' && <AgentIcon agent={item.agent} size={22} />}
+        {itemLabel(item)}
+      </span>
+      {(item.kind === 'agent' || item.kind === 'utility') && <TeamToggle value={item.team} onChange={(t) => p({ team: t })} />}
+      {item.kind === 'utility' && (
+        <>
+          <select value={item.util} onChange={(e) => p({ util: e.target.value as UtilKind })}>
+            {UTIL_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {UTIL[k].label}
+              </option>
+            ))}
+          </select>
+          <label className="pb-range">
+            size
+            <input type="range" min={0.008} max={0.12} step={0.002} value={item.radius} {...live} onChange={(e) => p({ radius: Number(e.target.value) }, false)} />
+          </label>
+          {item.util === 'wall' && (
+            <label className="pb-range">
+              angle
+              <input type="range" min={-90} max={90} step={5} value={item.angle ?? 0} {...live} onChange={(e) => p({ angle: Number(e.target.value) }, false)} />
+            </label>
+          )}
+        </>
+      )}
+      {(item.kind === 'arrow' || item.kind === 'zone' || item.kind === 'text') && (
+        <Swatches value={item.kind === 'text' ? (item.colour ?? '#e6edf3') : item.colour} onChange={(c) => p({ colour: c })} />
+      )}
+      {item.kind === 'arrow' && (
+        <label className="pb-check">
+          <input type="checkbox" checked={item.dashed} onChange={() => p({ dashed: !item.dashed })} />
+          dashed
+        </label>
+      )}
+      {item.kind === 'text' && (
+        <input ref={textRef} className="pb-text-input" value={item.text} maxLength={80} {...live} onChange={(e) => p({ text: e.target.value }, false)} />
+      )}
+      {item.kind === 'zone' && (
+        <input className="pb-text-input" placeholder="label (optional)" value={item.label ?? ''} maxLength={40} {...live} onChange={(e) => p({ label: e.target.value }, false)} />
+      )}
+      <button className="pb-del" onClick={onDelete} title="Delete (Del)">
+        Delete
+      </button>
+    </div>
+  )
+}

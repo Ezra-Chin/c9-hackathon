@@ -52,8 +52,12 @@ export function useMyTeams() {
 //   #/team/3429/weapons?gun=odin&map=lotus       weapons tab, Odin (no gun = Operator)
 //   #/team/3429/operator                         old link: opens (and rewrites to) .../weapons
 //   #/team/3429/maps?patches=12.07,12.08         any team view, counting only those patches (kept on every link)
+//   #/team/3429/playbook                         the coach's own counter-strat boards against this team
+//   #/team/3429/playbook/b_3f9a1c2d7e            one board in the editor
+//   #/team/3429/playbook/print                   every board of this team as a printable page (Save as PDF)
+//   #/team/3429/counter                          old "Counter-Strat (soon)" link: opens (and rewrites to) .../playbook
 
-export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'weapons' | 'counter'
+export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'weapons' | 'playbook'
 export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'matches', label: 'Matches' },
@@ -61,7 +65,7 @@ export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
   { id: 'players', label: 'Players' },
   { id: 'utility', label: 'Utility' },
   { id: 'weapons', label: 'Weapons' },
-  { id: 'counter', label: 'Counter-Strat', soon: true },
+  { id: 'playbook', label: 'Playbook' },
 ]
 
 export interface Route {
@@ -72,7 +76,7 @@ export interface Route {
 }
 
 /** Old tab names that still work: an old link opens the new tab (and the URL is rewritten to it). */
-const TAB_ALIASES: Record<string, Tab> = { operator: 'weapons' }
+const TAB_ALIASES: Record<string, Tab> = { operator: 'weapons', counter: 'playbook' }
 
 function parseHash(): Route {
   const raw = window.location.hash.replace(/^#/, '')

@@ -2,7 +2,7 @@
 # GRID_DATA_DIR) for `make db`. Everything derived from GRID stays in pipeline/out/ (git-ignored, never committed).
 PY := .venv/bin/python
 
-.PHONY: help setup db dev api serve build check check-patches
+.PHONY: help setup db dev api serve build check check-patches test
 
 help:
 	@echo "make setup          create .venv, install Python + npm packages"
@@ -12,6 +12,7 @@ help:
 	@echo "make build          production build of the website in web/dist/"
 	@echo "make serve          the API serving that build on http://127.0.0.1:8787 (no Vite)"
 	@echo "make check          type-check + lint the web app, compile-check the Python"
+	@echo "make test           API tests (Playbook), needs: .venv/bin/python -m pip install -r pipeline/requirements-dev.txt"
 	@echo "make check-patches  with Recon running: adding up every patch gives the All numbers, for every team"
 
 setup:
@@ -37,6 +38,9 @@ build:
 check:
 	cd web && npm run check
 	$(PY) -m py_compile pipeline/*.py pipeline/queries/*.py
+
+test:
+	$(PY) -m pytest pipeline/tests -q
 
 check-patches:
 	cd web && npm run check:patches

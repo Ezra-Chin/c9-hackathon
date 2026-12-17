@@ -1,4 +1,4 @@
-// Full team page: top nav (Overview | Matches | Maps | Players | Utility | Weapons | Counter-Strat),
+// Full team page: top nav (Overview | Matches | Maps | Players | Utility | Weapons | Playbook),
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -11,6 +11,7 @@ import { PlayersTab } from '../players/PlayersTab'
 import { WeaponsTab } from '../weapons/WeaponsTab'
 import { TABS, href, type Route } from '../../lib/state'
 import { UtilityTab } from '../utility/UtilityTab'
+import { PlaybookTab } from '../playbook/PlaybookTab'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
 import { PatchPicker } from '../../components/PatchPicker'
 import { parsePatches, selectionLabel } from '../../lib/patch'
@@ -67,6 +68,7 @@ function TeamBody({ teamId, fullTeam, fullStats, route }: { teamId: string; full
     const p = stats?.players.find((x) => x.id === path[0])
     crumbs.push({ label: p ? (p.agents[0] ? `${agentName(p.agents[0].agent)} (${p.name})` : p.name) : 'Player' })
   }
+  if (tab === 'playbook' && path[0] === 'print') crumbs.push({ label: 'Print' })
   if (tab === 'utility' && (query.map || query.agent)) crumbs.push({ label: [query.map && mapName(query.map), query.agent && agentName(query.agent)].filter(Boolean).join(' · ') })
 
   const empty = filter.sel !== null && team.sample.maps === 0
@@ -120,12 +122,8 @@ function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; tea
         />
       )}
       {tab === 'weapons' && <WeaponsTab team={team} stats={stats} query={query} />}
-      {tab === 'counter' && (
-        <Empty title="Counter-Strat is coming soon">
-          A one-page game plan against this team: which maps to pick and ban, where to expect their first contact and
-          setups, and which habits to punish. It will be built from the numbers on the other tabs, each with its sample size.
-        </Empty>
-      )}
+      {/* the coach's own boards: drawn on the full team (not patch-filtered: boards aren't numbers) */}
+      {tab === 'playbook' && <PlaybookTab team={fullTeam} path={path} />}
     </>
   )
 }

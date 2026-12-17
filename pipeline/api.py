@@ -17,6 +17,8 @@ Endpoints (the JSON shapes are the ones the website reads; see web/src/lib/data.
     GET  /api/match/index                         every game the Match Viewer can open
     GET  /api/match/{series}_{game}.json          one game, round by round
     POST /api/upload                              a coach's new match file(s): validate, load, report
+    /api/playbook/...                             the coach's own counter-strategy boards (playbook_api.py), kept in
+                                                  a SEPARATE file, pipeline/out/playbook.duckdb (read-write)
 
 How it uses the database
     The API keeps ONE read-only connection open, so DataGrip / PyCharm can stay connected (read-only) at the same
@@ -44,6 +46,7 @@ from fastapi.responses import JSONResponse, Response
 
 import db
 import ingest
+import playbook_api
 from common import OUT, REPO, UPLOADS, ZSTD_MAGIC
 from geometry import load_maps
 from queries import match as q_match
@@ -364,6 +367,8 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Recon local API", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+# The Playbook (coach's boards) has its own file and its own routes; it works even without match data.
+app.include_router(playbook_api.router)
 
 
 def respond(fn, *args) -> Response:
@@ -381,7 +386,7 @@ def respond(fn, *args) -> Response:
 def health():
     s = get_store()
     return {"ok": True, "version": s.version, "database": str(s.path), "has_data": s.con is not None,
-            "error": s.open_error,
+            "error": s.open_error, "playbook": str(playbook_api.get_playbook().path),
             "teams": len(s.base()["index"]) if s.con is not None else 0}
 
 

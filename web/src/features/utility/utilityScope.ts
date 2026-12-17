@@ -104,16 +104,19 @@ export function scopeFromUrl(): { scope: Scope; picked: Set<string> } {
   return { scope: q.get('scope') === 'last' ? 'last' : 'all', picked: new Set() }
 }
 
-/** Write map / agent / scope into the URL without a navigation (so reload and links keep the view). */
-export function scopeToUrl(map: string, agent: string, scope: Scope, picked: Set<string>) {
+/** Write map / agent / scope (+ side, ability, round type) into the URL without a navigation (so reload and links keep the view). */
+export function scopeToUrl(map: string, agent: string, scope: Scope, picked: Set<string>, view?: { side: string; ability: string; rt: string }) {
   const [path, query = ''] = window.location.hash.split('?')
   const q = new URLSearchParams(query)
   q.set('map', map)
   q.set('agent', agent)
-  q.delete('scope')
-  q.delete('games')
+  for (const k of ['scope', 'games', 'side', 'ability', 'rt']) q.delete(k)
   if (scope === 'last') q.set('scope', 'last')
   if (scope === 'custom') q.set('games', [...picked].join(','))
+  // defaults (defense, the first ability, all round types) stay out of the URL
+  if (view?.side === 'attacker') q.set('side', 'attacker')
+  if (view?.ability) q.set('ability', view.ability)
+  if (view?.rt && view.rt !== 'all') q.set('rt', view.rt)
   const next = `${path}?${q.toString().replace(/%2C/g, ',')}`
   if (next !== window.location.hash) history.replaceState(null, '', next)
 }

@@ -323,6 +323,37 @@ A DataGrip connection that is *not* read-only takes the write lock itself, so Re
 (`Could not set lock on file`): always tick **Read-only**. Tip: *Options > Auto-disconnect after* a few seconds
 makes DataGrip let go of the file on its own between queries, so uploads just work.
 
+## The Playbook file (playbook.duckdb)
+The coach's own boards (Playbook tab) are kept in a **second** DuckDB file, **`pipeline/out/playbook.duckdb`**
+(`RECON_PLAYBOOK_DB=/path` points it elsewhere; the tests use a temporary file). Why not tables in `recon.duckdb`:
+- `recon.duckdb` is rebuilt by `make db` at any time; boards are the coach's work and must survive that. `make db`
+  never opens `playbook.duckdb`.
+- `recon.duckdb` is open read-only the whole time Recon runs; boards are saved all the time (autosave). Two files =
+  two locks: a save never waits for the match database, and an upload never blocks a save.
+- Boards hold no GRID data: drawings, notes, and links (routes) back into Recon's views with the stat text as shown.
+  The file is still git-ignored (`pipeline/out/`, `*.duckdb`) because it is the staff's private game plan.
+
+The API (`pipeline/playbook_api.py`, routes under `/api/playbook/`) opens the file per request, works in one
+transaction and closes it: reads read-only, saves read-write. So DataGrip can be connected **read-only** next to
+the running app; a save while DataGrip holds it gets HTTP 423 ("disconnect DataGrip"), the board stays in the
+browser and is retried. Schema: `pipeline/playbook_db.py` (every table has a comment).
+
+```
+boards (board_id PK, team_id, title, map, side atk|def|both, round_type any|pistol|eco|force|full,
+        status idea|practising|ready, notes, checklist JSON, layer_opacity, position, created_at, updated_at)
+  1 ──< board_items    (board_id, item_id) PK, position, kind agent|utility|arrow|text|zone,
+  │                     x, y (minimap 0-1) | points JSON [[x, y], ...], props JSON (agent/team/util/radius/colour/text...)
+  1 ──< board_evidence (evidence_id PK, board_id, position, type habit|utility|weapons|first_contact|match_round|map,
+                        title, stat, sample, route '#/team/79/utility?...', layer JSON (how to redraw it), layer_on)
+```
+
+```sql
+-- every board with how much evidence backs it (DataGrip, read-only, on pipeline/out/playbook.duckdb)
+SELECT b.team_id, b.title, b.map, b.status, count(e.evidence_id) AS evidence
+FROM boards b LEFT JOIN board_evidence e USING (board_id)
+GROUP BY ALL ORDER BY b.team_id, b.position;
+```
+
 ## Caveats
 - **Kept behaviours, on purpose (identical output):** the Utility tab counts casts GRID later took back
   (`ability_casts.undone`: 473 in valid maps, 386 with a supplement position) when the casting player is in scope, and its buy-phase flag uses the first end-of-buy signal

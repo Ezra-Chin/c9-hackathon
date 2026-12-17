@@ -18,9 +18,11 @@ import {
 } from '../../lib/data'
 import { href } from '../../lib/state'
 import { AgentIcon, SampleWarn } from '../../components/ui'
-import { countIn, type PatchSel } from '../../lib/patch'
+import { countIn, patchesParam, type PatchSel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 import { gamesOnPatches, scopedSummary } from '../utility/utilityScope'
+import { AddToPlaybook } from '../playbook/AddToPlaybook'
+import type { Layer } from '../playbook/types'
 
 const MIN_MAPS = 3 // a map needs this many games to be called best/worst
 const SIDE_LEAN_PTS = 5 // attack vs defense difference (points) before we call a lean
@@ -35,18 +37,23 @@ interface Card {
   small?: boolean
   link: string
   linkLabel: string
+  /** for "+ Playbook": the claim as plain text, the map it is about, and the data layer it can draw on a board */
+  stat: string
+  map?: string
+  layer?: Layer | null
 }
 
 export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
   const id = team.team.id
-  const { sel, note } = usePatch()
+  const { sel, note, available } = usePatch()
+  const patches = patchesParam(sel, available)
   const util = useUtilityHabit(id, sel)
   const cards: Card[] = [mapCard(team), sideCard(team)]
-  const fc = stats ? firstContactCard(id, stats) : null
+  const fc = stats ? firstContactCard(id, stats, patches) : null
   if (fc) cards.push(fc)
   if (util) cards.push(util)
   else if (stats) {
-    const op = opCard(id, stats)
+    const op = opCard(id, stats, patches)
     if (op) cards.push(op)
   }
 
@@ -60,7 +67,14 @@ export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | nul
       </div>
       <div className="habit-grid">
         {cards.map((c, i) => (
-          <a key={i} className="card habit" href={c.link}>
+          <div key={i} className="habit-wrap">
+          <AddToPlaybook
+            className="habit-add"
+            teamId={id}
+            map={c.map}
+            evidence={{ type: 'habit', title: `${c.kicker}: ${c.stat.split(';')[0]}`, stat: c.stat, sample: note ? `${c.sample} (${note})` : c.sample, route: c.link, layer: c.layer ?? null }}
+          />
+          <a className="card habit" href={c.link}>
             <div className="eyebrow">{c.kicker}</div>
             <div className="habit-head">{c.head}</div>
             <div className="habit-ev">{c.evidence}</div>
@@ -72,6 +86,7 @@ export function Habits({ team, stats }: { team: TeamFile; stats: StatsFile | nul
               <span className="habit-link">{c.linkLabel} →</span>
             </div>
           </a>
+          </div>
         ))}
       </div>
     </section>
@@ -91,6 +106,8 @@ function mapCard(team: TeamFile): Card {
       small: true,
       link: href(id, 'maps'),
       linkLabel: 'Maps',
+      stat: most ? `No map played 3+ times; most played ${mapName(most.map)} (${most.won}-${most.lost})` : 'No maps',
+      map: most?.map,
     }
   }
   const best = ok[0]
@@ -114,6 +131,10 @@ function mapCard(team: TeamFile): Card {
     small: best.played < 5,
     link: href(id, 'maps', [best.map]),
     linkLabel: `${mapName(best.map)} page`,
+    stat:
+      `Best on ${mapName(best.map)}: ${best.won}-${best.lost} (${pctText(best.win_pct)})` +
+      (worst ? `; weakest ${mapName(worst.map)}: ${worst.won}-${worst.lost} (${pctText(worst.win_pct)})` : ''),
+    map: best.map,
   }
 }
 
@@ -144,10 +165,11 @@ function sideCard(team: TeamFile): Card {
     small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
+    stat: `${lean ? `${diff > 0 ? 'Defense' : 'Attack'}-sided` : 'No clear side lean'}: attack ${pctText(attack.pct)}, defense ${pctText(defense.pct)} of rounds won; pistols ${pistols.won} of ${pistols.played}`,
   }
 }
 
-function firstContactCard(id: string, stats: StatsFile): Card | null {
+function firstContactCard(id: string, stats: StatsFile, patches: string): Card | null {
   let fk = 0, contacts = 0, wfk = 0, wfd = 0
   for (const m of Object.values(stats.maps)) {
     const a = m.all
@@ -182,13 +204,19 @@ function firstContactCard(id: string, stats: StatsFile): Card | null {
     small: contacts < 100,
     link: href(id, 'maps', best ? [best[0]] : []),
     linkLabel: best ? `${mapName(best[0])} first contact` : 'Maps',
+    stat:
+      `Win the first duel in ${Math.round(pct)}% of rounds; round win ${fk ? Math.round((100 * wfk) / fk) : 0}% after it vs ${fd ? Math.round((100 * wfd) / fd) : 0}% without` +
+      (best ? `; best opening map ${mapName(best[0])} (${pctText(best[1].all!.fk_pct)} of ${best[1].all!.contacts})` : ''),
+    map: best?.[0],
+    layer: best ? { kind: 'first_contact', team: id, map: best[0], side: 'all', which: 'fk', patches } : null,
   }
 }
 
-function opCard(id: string, stats: StatsFile): Card | null {
+function opCard(id: string, stats: StatsFile, patches: string): Card | null {
   const op = stats.weapons?.operator
   const p = op && [...op.players].sort((a, b) => b.held_rounds - a.held_rounds)[0]
   if (!op || !p || p.held_rounds < 5) return null
+  const topMap = Object.entries(op.maps).sort((a, b) => b[1].kills - a[1].kills)[0]?.[0]
   return {
     kicker: 'Operator',
     head: (
@@ -206,6 +234,9 @@ function opCard(id: string, stats: StatsFile): Card | null {
     small: p.held_rounds < 20,
     link: href(id, 'weapons'),
     linkLabel: 'Operator',
+    stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first bloods`,
+    map: topMap,
+    layer: topMap ? { kind: 'weapon', team: id, map: topMap, gun: 'operator', player: p.id, side: '', fb: false, pos: 'shooter', patches } : null,
   }
 }
 
@@ -224,7 +255,7 @@ function useUtilityHabit(teamId: string, sel: PatchSel): Card | null {
       if (!pick) return
       const u = await loadUtility(teamId, pick.file)
       if (!u || !live) return
-      setCard({ key: `${teamId}|${selKey}`, card: utilityCard(teamId, u, sel) })
+      setCard({ key: `${teamId}|${selKey}`, card: utilityCard(teamId, u, sel, pick.file) })
     })
     return () => {
       live = false
@@ -234,7 +265,7 @@ function useUtilityHabit(teamId: string, sel: PatchSel): Card | null {
   return card.key === `${teamId}|${selKey}` ? card.card : null
 }
 
-function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel): Card | null {
+function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel, file: string): Card | null {
   // patch filter: add up the per-game cells of the games on the selected patches (as the Utility tab does)
   const keys = sel ? new Set(gamesOnPatches(u, sel).map((g) => g.key)) : null
   const nMaps = keys ? keys.size : u.sample.maps
@@ -272,7 +303,10 @@ function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel): Card | null
     ),
     sample: `${best.casts} casts · ${nMaps} maps on ${u.map.name}`,
     small: nMaps < 3,
-    link: href(teamId, 'utility', [], { map, agent: u.agent }),
+    link: href(teamId, 'utility', [], { map, agent: u.agent, ability: best.ab }),
     linkLabel: 'Utility map',
+    stat: `${agentName(u.agent)}${player ? ` (${player})` : ''} puts ${Math.round(best.regionPct)}% of ${abilityName(u.agent, best.ab)} on defense in the ${region} on ${u.map.name}; ${Math.round(best.setup)}% set up early`,
+    map,
+    layer: { kind: 'utility', team: teamId, map, file, agent: u.agent, ability: best.ab, side: best.side, round_type: 'all', games: keys ? [...keys] : null },
   }
 }

@@ -1,0 +1,5 @@
+# Development-only tools (not needed to run Recon): `make test` runs the API tests with these.
+#   .venv/bin/python -m pip install -r pipeline/requirements-dev.txt
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0

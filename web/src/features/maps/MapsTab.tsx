@@ -1,13 +1,15 @@
 // Maps tab: the map pool, and one page per map (record, sides, pistols, comps, results on that map,
 // and FIRST CONTACT: where this team's first kills and first deaths happen, from aggregated bins).
 
+import type { ReactNode } from 'react'
 import { Heatmap } from '../../components/Heatmap'
 import { MAPS, mapName, pctText, shortDate, type FirstContactSide, type StatsFile, type TeamFile, type Zone } from '../../lib/data'
 import { MapCard } from '../../components/MapCard'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, Empty, Minimap, RoleLegend, SampleWarn, Stat } from '../../components/ui'
-import { patchLabel } from '../../lib/patch'
+import { patchLabel, patchesParam } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
+import { AddToPlaybook } from '../playbook/AddToPlaybook'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
@@ -62,9 +64,23 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
             {small && <SampleWarn>small sample</SampleWarn>}
           </p>
         </div>
-        <a className="primary" href={href(id, 'utility', [], { map })}>
-          Utility on {mapName(map)} →
-        </a>
+        <div className="map-hero-actions">
+          <AddToPlaybook
+            teamId={id}
+            map={map}
+            evidence={{
+              type: 'map',
+              title: `${team.team.name} on ${mapName(map)}: ${m.won}-${m.lost}`,
+              stat: `${m.won}-${m.lost} (${pctText(m.win_pct)}); attack ${pctText(m.attack.pct)}, defense ${pctText(m.defense.pct)} of rounds won${m.pistols ? `; pistols ${m.pistols.won}/${m.pistols.played}` : ''}`,
+              sample: `${note ? `${note}: ` : ''}${m.played} ${m.played === 1 ? 'map' : 'maps'}, ${m.rounds_played} rounds`,
+              route: href(id, 'maps', [map]),
+              layer: null,
+            }}
+          />
+          <a className="primary" href={href(id, 'utility', [], { map })}>
+            Utility on {mapName(map)} →
+          </a>
+        </div>
       </div>
 
       <section className="stats">
@@ -93,7 +109,7 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
         {!fc ? (
           <Empty title="No first contact data">{stats === null ? "The local API didn't send this team's stats." : `No ${side === 'all' ? '' : side + ' '}rounds on this map.`}</Empty>
         ) : (
-          <FirstContact fc={fc} map={map} />
+          <FirstContact fc={fc} map={map} teamId={id} teamName={team.team.name} side={side} />
         )}
       </section>
 
@@ -137,8 +153,26 @@ function MapPage({ team, stats, map, side }: { team: TeamFile; stats: StatsFile 
   )
 }
 
-function FirstContact({ fc, map }: { fc: FirstContactSide; map: string }) {
+function FirstContact({ fc, map, teamId, teamName, side }: { fc: FirstContactSide; map: string; teamId: string; teamName: string; side: Side }) {
   const small = fc.contacts < SMALL_CONTACTS
+  const { note, sel, available } = usePatch()
+  const sideText = side === 'all' ? '' : side === 'attacker' ? ' on attack' : ' on defense'
+  // "+ Playbook" on each heatmap: the zones as evidence, the heatmap as a data layer on the board
+  const evidence = (which: 'fk' | 'fd') => {
+    const zones = (which === 'fk' ? fc.fk_zones : fc.fd_zones) ?? []
+    const n = which === 'fk' ? fc.fk : fc.fd
+    return {
+      type: 'first_contact' as const,
+      title: `Where ${teamName} ${which === 'fk' ? 'get the first kill' : 'lose the first duel'} on ${mapName(map)}${sideText}`,
+      stat:
+        (which === 'fk' ? `First kill in ${pctText(fc.fk_pct)} of rounds` : `First death in ${fc.fd} of ${fc.contacts} rounds`) +
+        (zones[0] ? `; top zone ${zones[0].zone} (${zones[0].count} of ${n})` : '') +
+        (zones[1] ? `, then ${zones[1].zone} (${zones[1].count})` : ''),
+      sample: `${note ? `${note}: ` : ''}${fc.contacts} rounds with a first kill · ${n} ${which === 'fk' ? 'first kills' : 'first deaths'}`,
+      route: href(teamId, 'maps', [map], { side: side === 'all' ? undefined : side }),
+      layer: { kind: 'first_contact' as const, team: teamId, map, side, which, patches: patchesParam(sel, available) },
+    }
+  }
   return (
     <>
       {small && <div className="low-sample">Only {fc.contacts} rounds with a first kill here. Treat the zones as hints, not habits.</div>}
@@ -149,8 +183,8 @@ function FirstContact({ fc, map }: { fc: FirstContactSide; map: string }) {
         <Stat k="Typical time" v={fc.median_time == null ? '–' : `${Math.round(fc.median_time)} s`} sub="median time of the first kill after barriers drop" />
       </section>
       <div className="fc-grid">
-        <FcMap title="Where they get the first kill" sub={`${fc.fk} first kills · position of their player`} map={map} bins={fc.fk_heatmap} zones={fc.fk_zones ?? []} />
-        <FcMap title="Where they lose the first duel" sub={`${fc.fd} first deaths · position of their player`} map={map} bins={fc.fd_heatmap} zones={fc.fd_zones ?? []} />
+        <FcMap title="Where they get the first kill" sub={`${fc.fk} first kills · position of their player`} map={map} bins={fc.fk_heatmap} zones={fc.fk_zones ?? []} add={<AddToPlaybook teamId={teamId} map={map} evidence={evidence('fk')} />} />
+        <FcMap title="Where they lose the first duel" sub={`${fc.fd} first deaths · position of their player`} map={map} bins={fc.fd_heatmap} zones={fc.fd_zones ?? []} add={<AddToPlaybook teamId={teamId} map={map} evidence={evidence('fd')} />} />
         <div className="card spots">
           <h3>First contact zones</h3>
           <div className="sub">Nearest callout to their player · share of first contacts · % of those they won</div>
@@ -182,12 +216,13 @@ function FirstContact({ fc, map }: { fc: FirstContactSide; map: string }) {
   )
 }
 
-function FcMap({ title, sub, map, bins, zones }: { title: string; sub: string; map: string; bins: { bins: number; cells: [number, number, number][] }; zones: Zone[] }) {
+function FcMap({ title, sub, map, bins, zones, add }: { title: string; sub: string; map: string; bins: { bins: number; cells: [number, number, number][] }; zones: Zone[]; add?: ReactNode }) {
   const top = zones.slice(0, 4)
   return (
     <div className="card map-card">
       <div className="map-head">
         <h2>{title}</h2>
+        {add}
       </div>
       <Minimap map={map} callouts={false}>
         <Heatmap bins={bins.bins} cells={bins.cells} />

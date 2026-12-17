@@ -8,6 +8,9 @@ import { itemTime, type Layer, type Selection } from './selection'
 import { Details, FirstContactList, RoundStory } from './RoundStory'
 import { ROUND_TYPE_TAG } from '../../lib/economy'
 import { clock, type GameFile, type Round } from './types'
+import { href } from '../../lib/state'
+import { mapName, shortDate } from '../../lib/data'
+import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import './match.css'
 
 const LAYERS: { id: Layer; label: string; hint: string }[] = [
@@ -123,6 +126,7 @@ export function GameView({
               {r ? `Round ${r.n} · ${r.sides[us] === 'attacker' ? 'attacking' : 'defending'}` : `All ${game.rounds.length} rounds`}
               {r?.economy && <BuyTags game={game} round={r} us={us} />}
               {game.patch && <span className="mv-patch">patch {game.patch}</span>}
+              {r && <AddToPlaybook teamId={teamId} map={game.map.name.toLowerCase()} evidence={roundEvidence(game, r, teamId)} />}
             </h2>
             <div className="mv-layers">
               {LAYERS.map((l) => (
@@ -198,6 +202,22 @@ export function GameView({
       </p>
     </div>
   )
+}
+
+/** A round as Playbook evidence: one example (not a habit), told from the scouted team's side. */
+function roundEvidence(game: GameFile, r: Round, teamId: string) {
+  const scouted = game.teams.find((t) => t.id === teamId) ?? game.teams[0]
+  const opp = game.teams.find((t) => t.id !== scouted.id)
+  const side = r.sides[scouted.id]
+  const buys = game.teams.map((t) => r.economy?.[t.id]?.type && `${t.name} ${ROUND_TYPE_TAG[r.economy[t.id].type!]}`).filter(Boolean)
+  return {
+    type: 'match_round' as const,
+    title: `Round ${r.n} vs ${opp?.name ?? '?'} on ${mapName(game.map.name.toLowerCase())}`,
+    stat: `${scouted.name} ${side === 'attacker' ? 'attacking' : 'defending'}, ${r.winner ? (r.winner === scouted.id ? 'won' : 'lost') : 'no result'}${buys.length ? ` · ${buys.join(' vs ')}` : ''}`,
+    sample: `1 round, ${shortDate(game.date)}, ${game.event}: one example, not a habit`,
+    route: href(teamId, 'matches', [game.seriesId, game.gameNumber], { r: r.n }),
+    layer: null,
+  }
 }
 
 /** "Cloud9 FULL vs NRG ECO" for the selected round. */
