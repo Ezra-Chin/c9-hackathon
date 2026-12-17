@@ -52,8 +52,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .team-remove:hover { color: var(--hot); }
 .add-team { margin-top: 6px; padding: 9px 12px; border-radius: 8px; border: 1px dashed #24405a; background: none; color: var(--accent); text-align: left; font-weight: 500; }
 .add-team:hover { background: #0b1a28; }
-.dataset { margin-top: auto; border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--panel); font-size: 13px; }
-.dataset .dim { margin-top: 6px; font-size: 12px; }
 .dim { color: var(--dim); }
 .small { font-size: 12px; }
 

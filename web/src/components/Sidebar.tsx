@@ -17,7 +17,6 @@ export function Sidebar({ myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
   const [picking, setPicking] = useState(false)
   const upload = useUpload()
   const teams = myTeams.map(teamById).filter((t): t is TeamSummary => !!t)
-  const totalMaps = TEAMS.reduce((n, t) => n + t.maps, 0) / 2 // every map has two teams
 
   return (
     <aside className="sidebar">
@@ -50,12 +49,6 @@ export function Sidebar({ myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
       <button className="add-team upload-btn" onClick={upload} title="Add a new GRID match file to the local database">
         ⬆ Upload match
       </button>
-
-      <div className="dataset">
-        <div className="filter-label">DATA SET</div>
-        {TEAMS.length} teams · {Math.round(totalMaps).toLocaleString()} validated maps
-        <div className="dim">VCT Americas, Masters and Game Changers, 2025–2026, plus any match you upload. Source: GRID, read live from the local database.</div>
-      </div>
 
       {picking && (
         <AddTeamModal
