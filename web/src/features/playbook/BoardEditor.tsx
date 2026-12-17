@@ -485,6 +485,17 @@ function pickMeta(b: Board): Meta {
 }
 
 function SaveBadge({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
+  // "✓ Saved" only flashes for a moment after a real save, then fades out.
+  // While there are unsaved changes we keep a warning visible so the coach doesn't close the tab.
+  const savedAt = save.kind === 'saved' ? save.at : null
+  const [expired, setExpired] = useState<Date | null>(null) // the save whose flash has already faded
+  useEffect(() => {
+    if (!savedAt) return
+    const t = setTimeout(() => setExpired(savedAt), 2500)
+    return () => clearTimeout(t)
+  }, [savedAt])
+  const flash = savedAt !== null && savedAt !== expired
+
   if (save.kind === 'error')
     return (
       <div className="pb-save bad" title={save.message}>
@@ -494,9 +505,13 @@ function SaveBadge({ save, onRetry }: { save: SaveState; onRetry: () => void }) 
         </button>
       </div>
     )
-  const text =
-    save.kind === 'saving' ? 'Saving…' : save.kind === 'pending' ? 'Unsaved changes…' : save.at ? `Saved ${save.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Saved'
-  return <div className={`pb-save ${save.kind}`}>{save.kind === 'saved' ? '✓ ' : ''}{text} · on this computer</div>
+  if (save.kind === 'saving' || save.kind === 'pending')
+    return <div className="pb-save saving">Auto-saving… please don't close this tab</div>
+  return (
+    <div className={flash ? 'pb-save saved' : 'pb-save saved hide'} aria-live="polite">
+      ✓ Saved
+    </div>
+  )
 }
 
 function TeamToggle({ value, onChange }: { value: Team; onChange: (t: Team) => void }) {

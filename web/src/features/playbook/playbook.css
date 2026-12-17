@@ -65,8 +65,9 @@
 .pb-board-head .filter-label { margin-bottom: 5px; }
 .pb-board-head .seg button { padding: 6px 12px; }
 .pb-save { margin-left: auto; font: 500 11.5px var(--mono); color: var(--dim); align-self: center; }
-.pb-save.saved { color: #52e6b6; }
-.pb-save.saving, .pb-save.pending { color: var(--muted); }
+.pb-save.saved { color: #52e6b6; transition: opacity .6s ease; }
+.pb-save.hide { opacity: 0; }
+.pb-save.saving, .pb-save.pending { color: #ffd27a; }
 .pb-save.bad { color: #ffc9bd; max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-save.bad .mv-mini { margin-left: 6px; }
 
