@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { AGENTS, MAPS, agentName, mapName, type TeamFile } from '../../lib/data'
 import { boardMaps } from './boardMaps'
+import { MapPicker } from './MapPicker'
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { AgentIcon } from '../../components/ui'
 import { href } from '../../lib/state'
@@ -299,14 +300,12 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         <div className="pb-board-head">
           <div>
             <div className="filter-label">MAP</div>
-            <select value={meta.map} onChange={(e) => setMeta({ ...meta, map: e.target.value })}>
-              {maps.map((m) => (
-                <option key={m} value={m}>
-                  {mapName(m)}
-                  {team.map_pool.some((p) => p.map === m) ? ` · they played it ${team.map_pool.find((p) => p.map === m)!.played}×` : ''}
-                </option>
-              ))}
-            </select>
+            <MapPicker
+              value={meta.map}
+              maps={maps}
+              played={Object.fromEntries(team.map_pool.map((p) => [p.map, p.played]))}
+              onChange={(map) => setMeta({ ...meta, map })}
+            />
           </div>
           <div>
             <div className="filter-label">WE PLAY</div>
