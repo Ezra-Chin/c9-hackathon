@@ -548,3 +548,12 @@ export const pctText = (p: number | null | undefined) => (p == null ? '–' : p 
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 export const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+/** A first–last date span by month: "Oct 2025", "Jan–Aug 2025", "Dec 2024 – Feb 2025". */
+export function monthRange(first: string, last: string) {
+  const a = new Date(first)
+  const b = new Date(last)
+  const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'short' })
+  if (a.getFullYear() !== b.getFullYear()) return `${monthYear(first)} – ${monthYear(last)}`
+  if (a.getMonth() !== b.getMonth()) return `${month(a)}–${month(b)} ${b.getFullYear()}`
+  return monthYear(last)
+}

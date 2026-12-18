@@ -11,7 +11,7 @@ import {
   loadLocalPoints,
   loadUtility,
   mapName,
-  monthYear,
+  monthRange,
   loadUtilityIndex,
   type LocalPoints,
   type Side,
@@ -380,7 +380,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
+                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthRange(data.sample.first, data.sample.last)}`} />
               )}
               <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
               <Stat k={`${aName} casts`} v={s.casts} sub="casts with a position" />

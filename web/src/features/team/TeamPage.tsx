@@ -2,7 +2,7 @@
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
+import { agentName, loadStats, loadTeam, mapName, monthRange, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
@@ -184,8 +184,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
             {note && <b className="patch-note">{note}: </b>}
             {plural(team.sample.maps, 'map')} ({plural(team.sample.series, 'match')}, {plural(team.sample.rounds, 'round')}) from{' '}
             {events.slice(0, 2).join(' and ')}
-            {events.length > 2 && ` and ${events.length - 2} more`}, {monthYear(team.sample.first)} –{' '}
-            {monthYear(team.sample.last)}.
+            {events.length > 2 && ` and ${events.length - 2} more`}, {monthRange(team.sample.first, team.sample.last)}.
             {team.team.other_names.length > 0 && ` Also played as ${team.team.other_names.join(', ')}.`}
           </p>
         </div>
