@@ -75,6 +75,17 @@ def test_spike_round_type_filter(client):
     assert (attack["rounds"], attack["plants"]) == (11, 9)          # round 1 (a pistol, won + planted) left out
 
 
+def test_spike_bonus_filter(client):
+    # Us' only bonus round: Lotus round 3 (won pistol + conversion), on defense; none on Haven
+    d = client.get(f"/api/spike/{US}", params={"rt": "bonus"}).json()
+    assert d["round_type"] == "bonus" and list(d["maps"]) == ["lotus"]
+    lotus = d["maps"]["lotus"]
+    assert (lotus["attack"]["rounds"], lotus["defense"]["rounds"]) == (0, 1)
+    # Them: Lotus round 15 (won 13 + 14), defending
+    them = client.get(f"/api/spike/{THEM}", params={"rt": "bonus"}).json()["maps"]["lotus"]
+    assert (them["attack"]["rounds"], them["defense"]["rounds"]) == (0, 1)
+
+
 def test_spike_unknown_round_type_means_every_round(client):
     d = client.get(f"/api/spike/{US}", params={"rt": "bogus"})
     assert d.status_code == 200 and d.json()["round_type"] is None

@@ -4,6 +4,7 @@
 import { getJson, type Side } from './data'
 import type { PatchSel } from './patch'
 import type { RoundType } from './data'
+import type { RoundTypeFilter } from './economy'
 
 export type Confidence = 'high' | 'medium' | 'low'
 
@@ -80,7 +81,7 @@ export interface SpikeMap {
 
 export interface SpikeFile {
   team: string
-  round_type: RoundType | null
+  round_type: RoundType | 'bonus' | null
   maps: Record<string, SpikeMap>
   settings: { heatmap_bins: number; plant_timing: string[]; round_types: RoundType[] }
 }
@@ -95,7 +96,7 @@ export const loadInsights = (teamId: string, sel: PatchSel) => {
   return getJson<InsightsFile>(`insights/${enc(teamId)}${p ? `?patches=${enc(p)}` : ''}`)
 }
 
-export const loadSpike = (teamId: string, sel: PatchSel, rt: RoundType | 'all') => {
+export const loadSpike = (teamId: string, sel: PatchSel, rt: RoundTypeFilter) => {
   const q = new URLSearchParams()
   const p = patchesQuery(sel)
   if (p) q.set('patches', p)

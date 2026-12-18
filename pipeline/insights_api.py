@@ -1,7 +1,7 @@
 """The Insights endpoints of the local API (registered by api.py), kept in their own file:
 
     GET /api/insights/{team}?patches=12.07,12.08          key findings vs the league baseline (queries/insights.py)
-    GET /api/spike/{team}?patches=...&rt=pistol|eco|...   plants, post-plant, retakes per map (queries/spike.py)
+    GET /api/spike/{team}?patches=...&rt=pistol|eco|force|full|bonus   plants, post-plant, retakes per map (queries/spike.py)
 
 League counts are worked out once per (data version, patch selection) and shared by every team; the weapon
 aggression profile (queries/aggression.py) once per data version (the Weapons tab's stats need it).
@@ -88,13 +88,13 @@ def insights(store, tid: str, patches) -> bytes:
 def spike(store, tid: str, patches, rt: str | None) -> bytes:
     if tid not in store.base()["by_team"]:
         raise NOT_FOUND[0](f"team {tid}")
-    rt = rt if rt in q_spike.ROUND_TYPES else None
+    rt = rt if rt in q_spike.FILTERS else None
 
     def compute():
         lg = league(store, patches)
         with store.cursor() as con:
             data = q_spike.team_spike(con, tid, list(patches) if patches is not None else None, rt,
-                                      lg["counts"]["spike"], store.maps_ref)
+                                      lg["counts"]["spike"], store.maps_ref, lg["counts"]["spike_bonus"])
         return dumps(data)
     return store.cached(("spike", tid, patches, rt), compute)
 

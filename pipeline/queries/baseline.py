@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 
+from economy import BONUS_SQL
 from geometry import MapInfo
 
 # A claim is shown only if it is both surprising (p) and rests on enough events (n).
@@ -118,6 +119,8 @@ def league_counts(con, patches: list[str] | None, maps_ref: dict[str, MapInfo], 
         maps   {team: valid maps played}
         guns   {(gun, map, team, side): [kills, team rounds, rounds the gun was held]}
         spike  {(map, team, side, round type): {...}} see spike_rows()
+        spike_bonus  the same for the team's bonus rounds only (map, team, side, "bonus"); those rounds are also
+               in `spike` under their own round type, so never add the two up
     """
     params = patch_params(patches)
     out: dict = {"sides": {}, "fk": {}, "guns": {}}
@@ -182,12 +185,13 @@ def league_counts(con, patches: list[str] | None, maps_ref: dict[str, MapInfo], 
         mk, tid, side, n, *held = row
         for g, h in zip(gun_list, held):
             out["guns"][(g, mk, tid, side)] = [kills.get((g, mk, tid, side), 0), n, h]
-    out["spike"] = spike_rows(con, params, maps_ref)
+    out["spike"], out["spike_bonus"] = spike_rows(con, params, maps_ref)
     return out
 
 
-def spike_rows(con, params: dict, maps_ref: dict[str, MapInfo]) -> dict:
-    """Spike counts per (map, team, side, team's round type):
+def spike_rows(con, params: dict, maps_ref: dict[str, MapInfo]) -> tuple[dict, dict]:
+    """Spike counts per (map, team, side, team's round type), and the same per (map, team, side, "bonus") for the
+    team's bonus rounds (economy.BONUS_SQL):
 
         attacker: rounds, plants, sites {A|B|C: plants}, won_after (post-plant wins), sites_won {A|B|C: post-plant
                   wins}, plant_t (list of plant times, s)
@@ -195,12 +199,13 @@ def spike_rows(con, params: dict, maps_ref: dict[str, MapInfo]) -> dict:
                   the opponent planted), sites_won {..: retakes won per site}, defuses (by this team)
     """
     out: dict = {}
+    bonus_out: dict = {}
 
-    def cell(key):
-        return out.setdefault(key, {"rounds": 0, "plants": 0, "sites": defaultdict(int), "won_after": 0,
+    def cell(key, into=out):
+        return into.setdefault(key, {"rounds": 0, "plants": 0, "sites": defaultdict(int), "won_after": 0,
                                     "sites_won": defaultdict(int), "plant_t": [], "defuses": 0})
 
-    for mk, tid, side, rt, won, planted, site, t, defused_by in con.execute(f"""
+    for mk, tid, side, rt, won, planted, site, t, defused_by, bonus in con.execute(f"""
             WITH {VG}, {callouts_cte(maps_ref, sites_only=True)},
             p AS (SELECT s.game_id, s.round_number, s.team_id, s.round_time_s, vg.map,
                          arg_min(co.region, (co.x - s.x) ^ 2 + (co.y - s.y) ^ 2) AS site
@@ -209,22 +214,25 @@ def spike_rows(con, params: dict, maps_ref: dict[str, MapInfo]) -> dict:
             d AS (SELECT game_id, round_number, any_value(team_id) AS team_id FROM spike_events
                   WHERE event = 'defuse' GROUP BY ALL)
             SELECT vg.map, tr.team_id, tr.side, coalesce(tr.round_type, '?'), tr.won,
-                   p.team_id IS NOT NULL, p.site, p.round_time_s, d.team_id
+                   p.team_id IS NOT NULL, p.site, p.round_time_s, d.team_id, bn.team_id IS NOT NULL
             FROM team_rounds tr JOIN rounds r USING (game_id, round_number) JOIN vg USING (game_id)
             LEFT JOIN p ON p.game_id = tr.game_id AND p.round_number = tr.round_number
             LEFT JOIN d ON d.game_id = tr.game_id AND d.round_number = tr.round_number
+            LEFT JOIN {BONUS_SQL} bn ON bn.game_id = tr.game_id AND bn.round_number = tr.round_number
+                                    AND bn.team_id = tr.team_id
             WHERE r.counted AND tr.side IS NOT NULL""", params).fetchall():
-        c = cell((mk, tid, side, rt))
-        c["rounds"] += 1
-        if not planted:
-            continue
-        c["plants"] += 1                      # attacker: their plants; defender: the opponent's plants
-        if site:
-            c["sites"][site] += 1
-            c["sites_won"][site] += bool(won)  # the same, per site
-        c["won_after"] += bool(won)           # attacker: post-plant win; defender: retake win
-        if side == "attacker" and t is not None:
-            c["plant_t"].append(t)
-        if side == "defender" and defused_by == tid:
-            c["defuses"] += 1
-    return out
+        for c in ([cell((mk, tid, side, rt)), cell((mk, tid, side, "bonus"), bonus_out)] if bonus
+                  else [cell((mk, tid, side, rt))]):
+            c["rounds"] += 1
+            if not planted:
+                continue
+            c["plants"] += 1                      # attacker: their plants; defender: the opponent's plants
+            if site:
+                c["sites"][site] += 1
+                c["sites_won"][site] += bool(won)  # the same, per site
+            c["won_after"] += bool(won)           # attacker: post-plant win; defender: retake win
+            if side == "attacker" and t is not None:
+                c["plant_t"].append(t)
+            if side == "defender" and defused_by == tid:
+                c["defuses"] += 1
+    return out, bonus_out

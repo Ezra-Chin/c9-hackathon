@@ -6,8 +6,8 @@ import { useEffect, useState } from 'react'
 import { Heatmap } from '../../components/Heatmap'
 import { Minimap, SampleWarn, Stat } from '../../components/ui'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
-import { mapName, pctText, type RoundType } from '../../lib/data'
-import { ROUND_TYPE_LABEL, type RoundTypeFilter } from '../../lib/economy'
+import { mapName, pctText } from '../../lib/data'
+import { ROUND_TYPE_LABEL, roundFilterOf, type RoundTypeFilter } from '../../lib/economy'
 import { loadSpike, type Rate, type SpikeFile, type SpikeSite } from '../../lib/insights'
 import { usePatch } from '../../lib/patchContext'
 import { href, navigate } from '../../lib/state'
@@ -17,12 +17,12 @@ const SMALL = 15
 
 export function SpikePanel({ teamId, map, query }: { teamId: string; map: string; query: Record<string, string> }) {
   const { sel, note } = usePatch()
-  const rt = (['pistol', 'eco', 'force', 'full'].includes(query.rt) ? query.rt : 'all') as RoundTypeFilter
+  const rt = roundFilterOf(query.rt)
   const key = `${teamId}|${sel ? [...sel].sort().join(',') : 'all'}|${rt}`
   const [state, setState] = useState<{ key: string; data: SpikeFile | null } | null>(null)
   useEffect(() => {
     let live = true
-    loadSpike(teamId, sel, rt as RoundType | 'all').then((data) => live && setState({ key, data }))
+    loadSpike(teamId, sel, rt).then((data) => live && setState({ key, data }))
     return () => {
       live = false
     }
@@ -41,7 +41,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
     <section className="section" id="spike">
       <div className="section-head">
         <h2>Spike on {mapName(map)}</h2>
-        <RoundTypeSeg value={rt} onChange={setRt} />
+        <RoundTypeSeg value={rt} onChange={setRt} bonus />
       </div>
       {data === undefined ? (
         <p className="dim">Loading spike numbers…</p>
