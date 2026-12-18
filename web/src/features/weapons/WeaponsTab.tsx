@@ -102,11 +102,12 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const opRounds = sum(held, (r) => r[4])
   const timing = o.timing.map((t, i) => ({ label: t.label, kills: sum(rows, (r) => (r[4] === i ? r[5] : 0)) }))
   const maxT = Math.max(1, ...timing.map((t) => t.kills))
-  // the player's main (most-played) agent, the same label as the Players tab; gunAgentOf = the agent most of
-  // their kills with this gun came on, shown as a note when it differs (mitch: Breach main, Op kills on KAY/O)
-  const gunAgentOf = (pid: string) =>
-    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0]
-  const mainOf = (pid: string) => stats.players.find((p) => p.id === pid)?.agents[0]?.agent ?? gunAgentOf(pid)
+  // every row is labelled with the agent the player's kills with this gun came on (most of them; ties by name), so
+  // mitch reads "KAY/O (mitch)" here even though he mains Breach; a player who held the gun without a kill falls back
+  // to their main (most-played) agent
+  const agentOf = (pid: string) =>
+    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
+    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
   const nameOf = (pid: string) => o.players.find((p) => p.id === pid)?.name ?? '?'
 
   const players = o.players
@@ -173,12 +174,12 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
             options={[
               { value: '', label: 'Whole team' },
               ...o.players.map((p) => {
-                const main = mainOf(p.id)
+                const ag = agentOf(p.id)
                 return {
                   value: p.id,
-                  label: main ? agentName(main) : p.name,
-                  sub: `${main ? `(${p.name}) · ` : ''}${p.kills} ${G} kills`,
-                  icon: main ? <AgentIcon agent={main} size={22} /> : undefined,
+                  label: ag ? agentName(ag) : p.name,
+                  sub: `${ag ? `(${p.name}) · ` : ''}${p.kills} ${G} kills`,
+                  icon: ag ? <AgentIcon agent={ag} size={22} /> : undefined,
                 }
               }),
             ]}
@@ -236,13 +237,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           {players.map((p) => (
             <div key={p.id} className={player && p.id !== player ? 'roster-row faded' : 'roster-row'}>
               <a href={href(id, 'players', [p.id])}>
-                <AgentWho agent={mainOf(p.id)} player={p.name} />
-                {gunAgentOf(p.id) && gunAgentOf(p.id) !== mainOf(p.id) && (
-                  <span className="dim small gun-agent">
-                    {' '}
-                    · {G} kills mostly on {agentName(gunAgentOf(p.id)!)}
-                  </span>
-                )}
+                <AgentWho agent={agentOf(p.id)} player={p.name} />
               </a>
               <div className="op-nums">
                 {fbOnly ? (
@@ -409,7 +404,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           </section>
         </section>
       )}
-      {map && <AggressionPanel gun={gun} o={o} map={map} player={player} side={side} fbOnly={fbOnly} whoOf={mainOf} nameOf={nameOf} />}
+      {map && <AggressionPanel gun={gun} o={o} map={map} player={player} side={side} fbOnly={fbOnly} whoOf={agentOf} nameOf={nameOf} />}
     </>
   )
 }
