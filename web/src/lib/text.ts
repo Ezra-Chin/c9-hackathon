@@ -1,0 +1,14 @@
+// Small shared text helpers for UI copy.
+
+const IRREGULAR: Record<string, string> = { match: 'matches', defense: 'defenses', series: 'series' }
+
+/** "1 match", "3 matches", "1 kill", "12 kills". Pass `many` for irregular words not in the list. */
+export function plural(n: number, one: string, many?: string): string {
+  const word = n === 1 ? one : (many ?? IRREGULAR[one] ?? (/(s|x|ch|sh)$/.test(one) ? `${one}es` : `${one}s`))
+  return `${n.toLocaleString('en-US')} ${word}`
+}
+
+/** Just the word: pluralWord(1, 'map') = 'map', pluralWord(2, 'map') = 'maps'. */
+export function pluralWord(n: number, one: string, many?: string): string {
+  return plural(n, one, many).replace(/^\S+ /, '')
+}
