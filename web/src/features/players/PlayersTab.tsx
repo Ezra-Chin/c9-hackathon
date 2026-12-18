@@ -28,7 +28,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
           <h2>Players</h2>
           <div className="dim small">
             <PatchNote />
-            {stats.players.length} players over {stats.sample.maps} maps ({stats.sample.rounds.toLocaleString()} rounds) · current five first
+            {plural(stats.players.length, 'player')} over {plural(stats.sample.maps, 'map')} ({plural(stats.sample.rounds, 'round')}) · current five first
           </div>
         </div>
       </div>
@@ -67,7 +67,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                 <td className="l">
                   <span className="agent-row">
                     {p.agents.slice(0, 3).map((a) => (
-                      <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${a.maps} maps`}>
+                      <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                         <AgentIcon agent={a.agent} size={22} />
                         {a.maps}
                       </span>
@@ -99,7 +99,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 const tone = (n: number) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '')
 const num = (v: number | null | undefined, digits = 0) => (v == null ? '–' : v.toFixed(digits))
-const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defence' }
+const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defense' }
 
 function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: PlayerStats }) {
   const profile = usePlayerProfile(team.team.id, p.id)
@@ -120,7 +120,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           </h1>
           <p className="lede">
             <PatchNote />
-            {team.team.name} · {p.maps} maps, {p.rounds} rounds · {p.current ? 'played the most recent map' : 'not in the most recent map'}
+            {team.team.name} · {plural(p.maps, 'map')}, {plural(p.rounds, 'round')} · {p.current ? 'played the most recent map' : 'not in the most recent map'}
             {p.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
           </p>
         </div>
@@ -131,10 +131,10 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
         <Stat
           k="First kills"
           v={p.fk}
-          sub={`${p.fd} first deaths · ${signed(p.fk_fd)} net · ${o ? pctText(o.fk_pct) : '–'} of rounds`}
+          sub={`${plural(p.fd, 'first death')} · ${signed(p.fk_fd)} net · ${o ? pctText(o.fk_pct) : '–'} of rounds`}
           tone={p.fk_fd >= 0 ? 'accent' : 'warm'}
         />
-        <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${p.op_rounds} of ${p.rounds} rounds (${pctText(p.op_buy_pct)})` : 'never held an Op at round start'} />
+        <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${p.op_rounds} of ${plural(p.rounds, 'round')} (${pctText(p.op_buy_pct)})` : 'never held an Op at round start'} />
         <Stat k="Agents" v={p.agents.length} sub={p.agents.map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')} />
       </section>
 
@@ -155,7 +155,6 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
       <section className="section">
         <div className="section-head">
           <h2>By map</h2>
-          <span className="dim">per-round numbers · maps with fewer than {SMALL_MAPS} games are flagged</span>
         </div>
         <div className="card ptable-wrap">
           <table className="ptable">
@@ -186,7 +185,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
                   <td className="l">
                     <span className="agent-row">
                       {b.agents.map((a) => (
-                        <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${a.maps} maps`}>
+                        <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                           <AgentIcon agent={a.agent} size={22} />
                           {a.maps}
                         </span>
@@ -217,7 +216,6 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
     <section className="section">
       <div className="section-head">
         <h2>Agents</h2>
-        <span className="dim">every agent played · agents with fewer than {SMALL_MAPS} maps are flagged</span>
       </div>
       <div className="card ptable-wrap">
         <table className="ptable">
@@ -251,8 +249,8 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
                 <td className="mono">
                   {a.fk} / {a.fd}
                 </td>
-                <td title={`${a.maps_won} of ${a.maps} maps`}>{pctText(a.map_win_pct)}</td>
-                <td title={`${a.rounds_won} of ${a.rounds} rounds`}>{pctText(a.round_win_pct)}</td>
+                <td title={`${a.maps_won} of ${plural(a.maps, 'map')}`}>{pctText(a.map_win_pct)}</td>
+                <td title={`${a.rounds_won} of ${plural(a.rounds, 'round')}`}>{pctText(a.round_win_pct)}</td>
               </tr>
             ))}
           </tbody>
@@ -352,11 +350,10 @@ function OpeningSection({ teamId, profile }: { teamId: string; profile: PlayerPr
     <section className="section">
       <div className="section-head">
         <h2>How they open rounds</h2>
-        <span className="dim">first kill / first death = the round's first kill</span>
       </div>
       <section className="stats four" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${o.rounds} rounds`} tone="accent" />
-        <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${o.rounds} rounds`} tone="warm" />
+        <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${plural(o.rounds, 'round')}`} tone="accent" />
+        <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${plural(o.rounds, 'round')}`} tone="warm" />
         <Stat k="Net (FK − FD)" v={signed(o.net)} sub={o.net > 0 ? 'wins more openings than they lose' : o.net < 0 ? 'loses more openings than they win' : 'even'} tone={o.net >= 0 ? 'accent' : 'warm'} />
       </section>
 
