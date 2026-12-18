@@ -4,8 +4,8 @@
         player    id, name, team, maps, rounds, main agent
         agents    per agent: maps, maps won, rounds, rounds won, K / D, ADR, win rates
         guns      one row per weapon id they got a kill with or held when the buy phase ended (every gun, not only
-                  the Weapons tab's): kills, share of their kills, rounds held at buy end, kills per held round
-                  (kills with it in rounds they held it), first kills with it; type = GUN_TYPES (abilities, melee
+                  the Weapons tab's): kills, share of their kills, rounds held at buy end, rounds it was their
+                  main gun (priciest gun held) + kills per such round, first kills with it; type = GUN_TYPES (abilities, melee
                   and unknown weapons are grouped as "other")
         types     the same per gun type (Rifles, Snipers, ...), in TYPE_ORDER
         opening   first kills / deaths (= the round's first kill), net, FK % of rounds, per side, guns of the first
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
+from economy import PRICES
 from queries.stats import pct, per
 
 # GRID's weapon ids (kill events and inventory items) by type. Anything else in a kill (ultimates, abilities,
@@ -35,10 +36,19 @@ TYPE_ORDER = ["rifle", "sniper", "smg", "shotgun", "heavy", "pistol", "other"]
 TYPE_LABELS = {"rifle": "Rifles", "sniper": "Snipers", "smg": "SMGs", "shotgun": "Shotguns", "heavy": "Heavy",
                "pistol": "Pistols", "other": "Abilities & other"}
 SIDES = ("attacker", "defender")
+# Kills per main-gun round is left out (None) below this many rounds, or when most kills with the gun came in other
+# rounds (carried as a sidearm next to a primary, or picked up mid-round).
+MIN_MAIN_ROUNDS = 5
 
 
 def gun_type(w: str | None) -> str:
     return GUN_TYPES.get(w or "", "other")
+
+
+def main_gun(held) -> str | None:
+    """The gun they'd fight with: the priciest known gun held at buy end (any primary beats any sidearm)."""
+    guns = [g for g in held if g in GUN_TYPES]
+    return max(guns, key=lambda g: (PRICES.get(g, 0), g)) if guns else None
 
 
 # ---------------------------------------------------------------- reading the database
@@ -76,7 +86,7 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
     n_maps = n_rounds = 0
     K = D = DMG = 0
     A: dict[str, dict] = {}
-    G = defaultdict(lambda: {"kills": 0, "held": 0, "held_kills": 0, "fk": 0})
+    G = defaultdict(lambda: {"kills": 0, "held": 0, "held_kills": 0, "main": 0, "main_kills": 0, "fk": 0})
     opening = {s: {"rounds": 0, "fk": 0, "fd": 0, "won_after_fk": 0, "won_after_fd": 0} for s in SIDES}
     fk_guns = Counter()
     by_map: dict[str, dict] = {}
@@ -110,6 +120,9 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
             held = set(held)
             for g in held:
                 G[g]["held"] += 1
+            main = main_gun(held)
+            if main:
+                G[main]["main"] += 1
             rk = kills.get((m["game_id"], n), [])
             for k, v, w in rk:
                 w = w or "unknown"
@@ -119,6 +132,8 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
                     G[w]["kills"] += 1
                     if w in held:
                         G[w]["held_kills"] += 1
+                    if w == main:
+                        G[w]["main_kills"] += 1
                 if v == player_id:
                     D += 1
                     a["d"] += 1
@@ -151,6 +166,9 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
         "gun": g, "type": gun_type(g), "kills": e["kills"], "kills_pct": pct(e["kills"], K),
         "held_rounds": e["held"], "held_pct": pct(e["held"], n_rounds),
         "held_kills": e["held_kills"], "kpr_held": per(e["held_kills"], e["held"]),
+        "main_rounds": e["main"], "main_kills": e["main_kills"],
+        "kpr_main": per(e["main_kills"], e["main"])
+        if e["main"] >= MIN_MAIN_ROUNDS and 2 * e["main_kills"] >= e["kills"] else None,
         "fk": e["fk"],
     } for g, e in G.items() if e["kills"] or e["held"]), key=lambda r: (-r["kills"], -r["held_rounds"], r["gun"]))
 
@@ -185,8 +203,10 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
         },
         "notes": {
             "guns": "Held = the gun was in their inventory when the buy phase ended (no \"bought\" events exist). "
-                    "Kills per held round = kills with that gun in rounds they held it at buy end, so picked-up "
-                    "guns count in Kills but not there.",
+                    "Main gun = the priciest gun held then (a sidearm only counts when they had no primary). "
+                    "Kills per main-gun round = kills with it in rounds it was their main gun; left out under "
+                    f"{MIN_MAIN_ROUNDS} such rounds or when most of its kills came in other rounds (as a sidearm, or "
+                    "picked up mid-round).",
             "opening": "First kill / death = the round's first kill (team kills left out).",
         },
     }

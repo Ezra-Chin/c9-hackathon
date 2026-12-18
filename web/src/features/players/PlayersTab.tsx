@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { agentName, mapName, pctText, weaponName, type PlayerStats, type Side, type StatsFile, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
+import { plural } from '../../lib/text'
 import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
 import { GUN_TYPE_LABEL, GUN_TYPE_ORDER, usePlayerProfile, type PlayerProfile, type ProfileGun } from './playerProfile'
 
@@ -27,7 +28,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
           <h2>Players</h2>
           <div className="dim small">
             <PatchNote />
-            {stats.players.length} players over {stats.sample.maps} maps ({stats.sample.rounds.toLocaleString()} rounds) · current five first
+            {plural(stats.players.length, 'player')} over {plural(stats.sample.maps, 'map')} ({plural(stats.sample.rounds, 'round')}) · current five first
           </div>
         </div>
       </div>
@@ -35,17 +36,15 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
         <table className="ptable">
           <thead>
             <tr>
-              <th className="l">Main agent (player)</th>
-              <th>Maps</th>
-              <th>Rounds</th>
-              <th className="l">Agents (maps)</th>
+              <th className="l" title="main agent (player)">Player</th>
+              <th title="maps (rounds)">Maps</th>
+              <th className="l" title="agents played (maps)">Agents</th>
               <th title="kills / deaths / assists">K / D / A</th>
               <th title="kills per round">KPR</th>
               <th title="average damage per round">ADR</th>
-              <th title="average combat score (estimate)">ACS≈</th>
-              <th title="first kills of the round">FK</th>
-              <th title="first deaths of the round">FD</th>
-              <th>FK−FD</th>
+              <th title="average combat score (estimated from kills, damage and assists)">ACS</th>
+              <th title="first kills / first deaths of the round">FK / FD</th>
+              <th title="first kills minus first deaths">FK−FD</th>
               <th title="kills with the Operator">Op K</th>
               <th title="rounds holding an Operator when the buy phase ended">Op buy</th>
             </tr>
@@ -57,20 +56,23 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                   <a href={href(id, 'players', [p.id])}>
                     <AgentWho agent={p.agents[0]?.agent} player={p.name} />
                   </a>
-                  {!p.current && <span className="tag">not in last map</span>}
-                  {p.maps < SMALL_MAPS && <SampleWarn>{p.maps} map{p.maps === 1 ? '' : 's'}</SampleWarn>}
+                  {(!p.current || p.maps < SMALL_MAPS) && (
+                    <div className="dim small">
+                      {!p.current && 'not in last map'}
+                      {p.maps < SMALL_MAPS && <SampleWarn>{plural(p.maps, 'map')}</SampleWarn>}
+                    </div>
+                  )}
                 </td>
-                <td>{p.maps}</td>
-                <td>{p.rounds}</td>
+                <td title={plural(p.rounds, 'round')}>{p.maps}</td>
                 <td className="l">
                   <span className="agent-row">
-                    {p.agents.slice(0, 4).map((a) => (
-                      <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${a.maps} maps`}>
+                    {p.agents.slice(0, 3).map((a) => (
+                      <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                         <AgentIcon agent={a.agent} size={22} />
                         {a.maps}
                       </span>
                     ))}
-                    {p.agents.length > 4 && <span className="dim small">+{p.agents.length - 4}</span>}
+                    {p.agents.length > 3 && <span className="dim small" title={p.agents.slice(3).map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')}>+{p.agents.length - 3}</span>}
                   </span>
                 </td>
                 <td className="mono">
@@ -79,8 +81,9 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                 <td>{p.kpr?.toFixed(2) ?? '–'}</td>
                 <td>{p.adr?.toFixed(0) ?? '–'}</td>
                 <td>{p.acs ?? '–'}</td>
-                <td>{p.fk}</td>
-                <td>{p.fd}</td>
+                <td className="mono">
+                  {p.fk} / {p.fd}
+                </td>
                 <td className={p.fk_fd > 0 ? 'pos' : p.fk_fd < 0 ? 'neg' : ''}>{p.fk_fd > 0 ? `+${p.fk_fd}` : p.fk_fd}</td>
                 <td>{p.op_kills}</td>
                 <td>{pctText(p.op_buy_pct)}</td>
@@ -96,7 +99,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 const tone = (n: number) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '')
 const num = (v: number | null | undefined, digits = 0) => (v == null ? '–' : v.toFixed(digits))
-const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defence' }
+const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defense' }
 
 function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: PlayerStats }) {
   const profile = usePlayerProfile(team.team.id, p.id)
@@ -117,21 +120,21 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           </h1>
           <p className="lede">
             <PatchNote />
-            {team.team.name} · {p.maps} maps, {p.rounds} rounds · {p.current ? 'played the most recent map' : 'not in the most recent map'}
+            {team.team.name} · {plural(p.maps, 'map')}, {plural(p.rounds, 'round')} · {p.current ? 'played the most recent map' : 'not in the most recent map'}
             {p.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
           </p>
         </div>
       </div>
       <section className="stats">
         <Stat k="K / D / A" v={`${p.k}/${p.d}/${p.a}`} sub={`K/D ${p.kd ?? '–'} · ${p.kpr ?? '–'} kills per round`} />
-        <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS≈ ${p.acs ?? '–'}`} />
+        <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS ${p.acs ?? '–'}`} />
         <Stat
           k="First kills"
           v={p.fk}
-          sub={`${p.fd} first deaths · ${signed(p.fk_fd)} net · ${o ? pctText(o.fk_pct) : '–'} of rounds`}
+          sub={`${plural(p.fd, 'first death')} · ${signed(p.fk_fd)} net · ${o ? pctText(o.fk_pct) : '–'} of rounds`}
           tone={p.fk_fd >= 0 ? 'accent' : 'warm'}
         />
-        <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${p.op_rounds} of ${p.rounds} rounds (${pctText(p.op_buy_pct)})` : 'never held an Op at round start'} />
+        <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${p.op_rounds} of ${plural(p.rounds, 'round')} (${pctText(p.op_buy_pct)})` : 'never held an Op at round start'} />
         <Stat k="Agents" v={p.agents.length} sub={p.agents.map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')} />
       </section>
 
@@ -152,7 +155,6 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
       <section className="section">
         <div className="section-head">
           <h2>By map</h2>
-          <span className="dim">per-round numbers · maps with fewer than {SMALL_MAPS} games are flagged</span>
         </div>
         <div className="card ptable-wrap">
           <table className="ptable">
@@ -183,7 +185,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
                   <td className="l">
                     <span className="agent-row">
                       {b.agents.map((a) => (
-                        <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${a.maps} maps`}>
+                        <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                           <AgentIcon agent={a.agent} size={22} />
                           {a.maps}
                         </span>
@@ -214,7 +216,6 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
     <section className="section">
       <div className="section-head">
         <h2>Agents</h2>
-        <span className="dim">every agent played · agents with fewer than {SMALL_MAPS} maps are flagged</span>
       </div>
       <div className="card ptable-wrap">
         <table className="ptable">
@@ -248,8 +249,8 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
                 <td className="mono">
                   {a.fk} / {a.fd}
                 </td>
-                <td title={`${a.maps_won} of ${a.maps} maps`}>{pctText(a.map_win_pct)}</td>
-                <td title={`${a.rounds_won} of ${a.rounds} rounds`}>{pctText(a.round_win_pct)}</td>
+                <td title={`${a.maps_won} of ${plural(a.maps, 'map')}`}>{pctText(a.map_win_pct)}</td>
+                <td title={`${a.rounds_won} of ${plural(a.rounds, 'round')}`}>{pctText(a.round_win_pct)}</td>
               </tr>
             ))}
           </tbody>
@@ -272,7 +273,7 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
         <div>
           <h2>Every gun</h2>
           <div className="dim small">
-            {profile.player?.k ?? 0} kills over {profile.player?.rounds ?? 0} rounds · held = in their inventory when the buy phase ended
+            {plural(profile.player?.k ?? 0, 'kill')} over {plural(profile.player?.rounds ?? 0, 'round')}
           </div>
         </div>
         <div className="seg">
@@ -294,8 +295,8 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
                 <th className="l">Gun</th>
                 <th>Kills</th>
                 <th title="share of all their kills">% of kills</th>
-                <th title="rounds they held it when the buy phase ended (share of their rounds)">Held at buy end</th>
-                <th title="kills with it in rounds they held it at buy end, per such round">Kills / held round</th>
+                <th title="rounds it was their main gun when the buy phase ended">Rounds as main</th>
+                <th title="kills with it per round it was their main gun">Kills / round</th>
                 <th title="first kills of the round with it">First kills</th>
                 <th className="l" />
               </tr>
@@ -324,6 +325,7 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
 }
 
 function GunRow({ r, teamId, showType, onWeaponsTab }: { r: ProfileGun; teamId: string; showType: boolean; onWeaponsTab: boolean }) {
+  const sidearm = r.held_rounds - r.main_rounds
   const link = r.type === 'sniper' ? href(teamId, 'weapons', [], onWeaponsTab ? { gun: r.gun === 'operator' ? '' : r.gun } : {}) : null
   return (
     <tr className="static">
@@ -333,8 +335,8 @@ function GunRow({ r, teamId, showType, onWeaponsTab }: { r: ProfileGun; teamId: 
       </td>
       <td>{r.kills}</td>
       <td>{pctText(r.kills_pct)}</td>
-      <td title={r.held_rounds ? `${pctText(r.held_pct)} of their rounds` : undefined}>{r.held_rounds || '–'}</td>
-      <td>{num(r.kpr_held, 2)}</td>
+      <td title={sidearm ? `also carried as a sidearm in ${plural(sidearm, 'round')}` : undefined}>{r.main_rounds || '–'}</td>
+      <td>{num(r.kpr_main, 2)}</td>
       <td>{r.fk}</td>
       <td className="l">{link && <a href={link}>{onWeaponsTab ? 'Weapons tab →' : 'Weapons tab'}</a>}</td>
     </tr>
@@ -349,17 +351,11 @@ function OpeningSection({ teamId, profile }: { teamId: string; profile: PlayerPr
     <section className="section">
       <div className="section-head">
         <h2>How they open rounds</h2>
-        <span className="dim">first kill / first death = the round's first kill</span>
       </div>
-      <section className="stats four">
-        <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${o.rounds} rounds`} tone="accent" />
-        <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${o.rounds} rounds`} tone="warm" />
+      <section className="stats four" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${plural(o.rounds, 'round')}`} tone="accent" />
+        <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${plural(o.rounds, 'round')}`} tone="warm" />
         <Stat k="Net (FK − FD)" v={signed(o.net)} sub={o.net > 0 ? 'wins more openings than they lose' : o.net < 0 ? 'loses more openings than they win' : 'even'} tone={o.net >= 0 ? 'accent' : 'warm'} />
-        <Stat
-          k="First-kill guns"
-          v={o.guns[0] ? weaponName(o.guns[0].gun) : '–'}
-          sub={o.guns.length ? o.guns.slice(0, 4).map((g) => `${weaponName(g.gun)} ${g.fk}`).join(' · ') : 'no first kills'}
-        />
       </section>
 
       <div className="card ptable-wrap" style={{ marginTop: 16 }}>
