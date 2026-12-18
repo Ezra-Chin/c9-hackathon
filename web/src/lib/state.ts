@@ -57,7 +57,7 @@ export function useMyTeams() {
 //   #/team/3429/playbook/print                   every board of this team as a printable page (Save as PDF)
 //   #/team/3429/counter                          old "Counter-Strat (soon)" link: opens (and rewrites to) .../playbook
 
-export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'weapons' | 'playbook'
+export type Tab = 'overview' | 'matches' | 'maps' | 'players' | 'utility' | 'weapons' | 'playbook' | 'scouting'
 export const TABS: { id: Tab; label: string; soon?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'matches', label: 'Matches' },
@@ -87,7 +87,7 @@ function parseHash(): Route {
     // #/team/79/operator?map=lotus -> #/team/79/weapons?map=lotus (no gun = Operator), without a new history entry
     history.replaceState(null, '', `#/${[kind, id, tab, ...rest].map(encodeURIComponent).join('/')}${queryPart ? `?${queryPart}` : ''}`)
   }
-  const validTab = TABS.some((t) => t.id === tab) ? (tab as Tab) : 'overview'
+  const validTab = TABS.some((t) => t.id === tab) || tab === 'scouting' ? (tab as Tab) : 'overview'
   const query = Object.fromEntries(new URLSearchParams(queryPart))
   return kind === 'team' && id
     ? { teamId: id, tab: validTab, path: validTab === tab ? rest.filter(Boolean) : [], query }

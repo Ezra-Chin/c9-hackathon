@@ -15,6 +15,7 @@ import { WeaponsTab } from '../weapons/WeaponsTab'
 import { TABS, href, type Route } from '../../lib/state'
 import { UtilityTab } from '../utility/UtilityTab'
 import { PlaybookTab } from '../playbook/PlaybookTab'
+import { ScoutingReport } from '../scouting/ScoutingReport'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
 import { PatchPicker } from '../../components/PatchPicker'
 import { parsePatches, selectionLabel } from '../../lib/patch'
@@ -55,8 +56,9 @@ function TeamBody({ teamId, fullTeam, fullStats, route }: { teamId: string; full
 
   const { tab, path, query } = route
   const crumbs: { label: ReactNode; href?: string }[] = [{ label: team.team.name, href: href(teamId) }]
-  const tabInfo = TABS.find((t) => t.id === tab)!
-  if (tab !== 'overview') crumbs.push({ label: tabInfo.label, href: href(teamId, tab) })
+  const tabInfo = TABS.find((t) => t.id === tab)
+  if (tab === 'scouting') crumbs.push({ label: 'Scouting report' })
+  else if (tabInfo && tab !== 'overview') crumbs.push({ label: tabInfo.label, href: href(teamId, tab) })
   if (tab === 'matches' && path[0]) {
     const s = fullTeam.history.find((x) => x.series_id === path[0])
     crumbs.push({ label: s ? `vs ${s.opponent.name} · ${shortDate(s.date)}` : `Match ${path[0]}`, href: href(teamId, 'matches', [path[0]]) })
@@ -85,6 +87,9 @@ function TeamBody({ teamId, fullTeam, fullStats, route }: { teamId: string; full
             {team.team.league} · {filter.note && <b className="patch-note">{filter.note}: </b>}
             {team.sample.maps} maps · {team.record.won}-{team.record.lost}
           </span>
+          <a className="primary ghost team-report-link" href={href(teamId, 'scouting')}>
+            Scouting report
+          </a>
         </div>
         <nav className="topnav">
           {TABS.map((t) => (
@@ -127,6 +132,7 @@ function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; tea
       {tab === 'weapons' && <WeaponsTab team={team} stats={stats} query={query} />}
       {/* the coach's own boards: drawn on the full team (not patch-filtered: boards aren't numbers) */}
       {tab === 'playbook' && <PlaybookTab team={fullTeam} path={path} />}
+      {tab === 'scouting' && <ScoutingReport team={team} stats={stats} />}
     </>
   )
 }

@@ -13,6 +13,7 @@
     "typecheck": "tsc -b",
     "check": "tsc -b && oxlint src",
     "check:patches": "rolldown scripts/patch-sum-check.ts --platform node --format esm -o node_modules/.cache/patch-sum-check.mjs && node node_modules/.cache/patch-sum-check.mjs",
+    "check:scouting": "rolldown scripts/scouting-report-check.ts --platform node --format esm -o node_modules/.cache/scouting-report-check.mjs && node node_modules/.cache/scouting-report-check.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
