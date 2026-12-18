@@ -22,6 +22,7 @@ from __future__ import annotations
 import statistics
 from collections import Counter, defaultdict
 
+from economy import BONUS_SQL, ROUND_TYPES
 from geometry import MapInfo
 from queries.aggression import aggressive_flag, attack_progress
 
@@ -42,7 +43,8 @@ def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str,
     after the buy phase, in the shape accumulate() works on: {game id: {"rounds": [{n, winner, sides, kills, dmg, inv}]}}.
 
     kills = kills between two rostered players, by time: {t, k, v, w, as, team_kill, kxy, vxy, kat, vat}
-            (t = round time, kxy / vxy = minimap position of killer / victim, kat / vat = nearest callout)"""
+            (t = round time, kxy / vxy = minimap position of killer / victim, kat / vat = nearest callout)
+    rt    = {team id: round type (economy.py; None without a buy snapshot)}, bonus = {team ids on a bonus round}"""
     info = {m["game_id"]: m for m in maps}
     kills: dict[tuple, list] = defaultdict(list)
     for (gid, n, k, v, w, assists, team_kill, t, kx, ky, vx, vy) in con.execute("""
@@ -75,8 +77,19 @@ def load_scans(con, maps: list[dict], maps_ref: dict[str, MapInfo]) -> dict[str,
             dmg[(gid, n)][pid] = damage
         if guns:
             inv[(gid, n)][pid] = list(guns)
+    # each team's round type, and its bonus rounds (round 3 / 15 after winning pistol + conversion)
+    rtype: dict[tuple, dict] = defaultdict(dict)
+    for gid, n, tid, rt in con.execute("""
+            SELECT game_id, round_number, team_id, round_type FROM team_rounds
+            WHERE game_id IN (SELECT unnest($1))""", [list(info)]).fetchall():
+        rtype[(gid, n)][tid] = rt
+    bonus: dict[tuple, set] = defaultdict(set)
+    for gid, n, tid in con.execute(f"SELECT * FROM {BONUS_SQL} b WHERE game_id IN (SELECT unnest($1))",
+                                   [list(info)]).fetchall():
+        bonus[(gid, n)].add(tid)
     return {gid: {"rounds": [{"n": n, "winner": winner, "sides": sides, "kills": kills.get((gid, n), []),
-                              "dmg": dmg.get((gid, n), {}), "inv": inv.get((gid, n), {})}
+                              "dmg": dmg.get((gid, n), {}), "inv": inv.get((gid, n), {}),
+                              "rt": rtype.get((gid, n), {}), "bonus": bonus.get((gid, n), set())}
                              for n, winner, sides in m["round_log"]]}
             for gid, m in info.items()}
 
@@ -226,9 +239,13 @@ def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict], profile: 
         e["name"] = name
         return e
 
-    fc = defaultdict(lambda: defaultdict(lambda: {"rounds": 0, "contacts": 0, "fk": 0, "fd": 0,
-                                                  "won_after_fk": 0, "won_after_fd": 0, "times": [],
-                                                  "fk_xy": [], "fd_xy": [], "zone_items": []}))
+    def fc_cell():
+        return {"rounds": 0, "contacts": 0, "fk": 0, "fd": 0, "won_after_fk": 0, "won_after_fd": 0, "times": [],
+                "fk_xy": [], "fd_xy": [], "zone_items": []}
+    fc = defaultdict(lambda: defaultdict(fc_cell))
+    # the same per round type of this team ("pistol" .. "full") and for its bonus rounds ("bonus", also counted
+    # under its own type): fc_rt[type][map][side]
+    fc_rt = defaultdict(lambda: defaultdict(lambda: defaultdict(fc_cell)))
     # per gun in WEAPONS: its kills + who held it after the buy phase (rounds / held rounds per map x player x side)
     W = {w: {"kills": [], "rounds": Counter(), "held_rounds": Counter(), "maps": Counter(), "p_held": Counter(),
              "held": defaultdict(lambda: [0, 0])} for w in WEAPONS}
@@ -332,8 +349,13 @@ def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict], profile: 
                     wd["held_rounds"][f"map:{mk}"] += 1
 
             # first contact = first kill of the round
-            for key in (side, "all"):
-                f = fc[mk][key]
+            rt = (r.get("rt") or {}).get(team_id)
+            cells = [fc[mk][side], fc[mk]["all"]]
+            if rt:
+                cells.append(fc_rt[rt][mk][side])
+            if team_id in (r.get("bonus") or ()):
+                cells.append(fc_rt["bonus"][mk][side])
+            for f in cells:
                 f["rounds"] += 1
                 if not kills:
                     continue
@@ -353,7 +375,7 @@ def accumulate(team_id: str, maps: list[dict], scans: dict[str, dict], profile: 
                         f["fd_xy"].append(first["vxy"])
                     f["zone_items"].append((first["vat"], first["vxy"], False))
 
-    return {"P": P, "fc": fc, "W": W, "rounds_by_map": rounds_by_map, "maps_by_map": maps_by_map,
+    return {"P": P, "fc": fc, "fc_rt": fc_rt, "W": W, "rounds_by_map": rounds_by_map, "maps_by_map": maps_by_map,
             "scanned_maps": scanned_maps, "maps": len(maps)}
 
 
@@ -480,6 +502,8 @@ def patch_slice(acc: dict) -> dict:
               t: [[tenths of a second, n], ...] (first-kill time histogram; times are kept to 0.1 s,
               so the website's median is exact),
               fkh / fdh: heatmap cells, z: zone_rows()}}}  ("Both sides" = attacker + defender)
+    fcrt     first contact per round type of this team: {pistol|eco|force|full|bonus: {map: {attacker|defender:
+              same as fc}}}; the four types add up to fc, "bonus" repeats rounds already under their type
     w        per gun in WEAPONS: {gun: {cube (same layout as weapons[gun].cube), agents {player: {agent: kills}}}};
              a player's held rounds for a gun = the sum of their cube.held rows
     """
@@ -492,17 +516,20 @@ def patch_slice(acc: dict) -> dict:
             "by_map": {mk: {**{k: b[k] for k in ("maps", "rounds", "k", "d", "a", "dmg", "fk", "fd")},
                             "agents": dict(b["agents"])} for mk, b in e["by_map"].items()},
         }
+    def fc_slice(f):
+        t = Counter(int(round(x * 10)) for x in f["times"])
+        return {"rounds": f["rounds"], "contacts": f["contacts"], "fk": f["fk"], "fd": f["fd"],
+                "wfk": f["won_after_fk"], "wfd": f["won_after_fd"], "t": sorted([k, n] for k, n in t.items()),
+                "fkh": cells(f["fk_xy"]), "fdh": cells(f["fd_xy"]), "z": zone_rows(f["zone_items"])}
     fc_out = {}
     for mk, sides in fc.items():
         out = {"maps": acc["maps_by_map"][mk], "rounds": acc["rounds_by_map"][mk]}
         for side, f in sides.items():
-            if side == "all":
-                continue
-            t = Counter(int(round(x * 10)) for x in f["times"])
-            out[side] = {"rounds": f["rounds"], "contacts": f["contacts"], "fk": f["fk"], "fd": f["fd"],
-                         "wfk": f["won_after_fk"], "wfd": f["won_after_fd"], "t": sorted([k, n] for k, n in t.items()),
-                         "fkh": cells(f["fk_xy"]), "fdh": cells(f["fd_xy"]), "z": zone_rows(f["zone_items"])}
+            if side != "all":
+                out[side] = fc_slice(f)
         fc_out[mk] = out
+    fcrt = {rt: {mk: {side: fc_slice(f) for side, f in sorted(sides.items())} for mk, sides in sorted(maps.items())}
+            for rt in (*ROUND_TYPES, "bonus") if (maps := acc["fc_rt"].get(rt))}
     w_out = {}
     for w, wd in W.items():
         agents = defaultdict(Counter)
@@ -510,7 +537,7 @@ def patch_slice(acc: dict) -> dict:
             agents[k["p"]][k["agent"]] += 1
         w_out[w] = {"cube": weapon_cube(wd), "agents": {p: dict(c) for p, c in agents.items()}}
     return {"maps": acc["maps"], "maps_with_events": acc["scanned_maps"], "rounds": sum(acc["rounds_by_map"].values()),
-            "players": players, "fc": fc_out, "w": w_out}
+            "players": players, "fc": fc_out, "fcrt": fcrt, "w": w_out}
 
 
 # ---------------------------------------------------------------- one team, from the database

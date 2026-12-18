@@ -20,7 +20,8 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   ability cast in that game (team / opponent toggle, agent, ability, side, timing and round-range filters, dots or
   heatmap, top spots) plus a "see across all games" link into the Utility tab. Viewer + match utility run locally only.
 - **Maps**: one page per map: record, attack/defense %, pistols, comps, every result on that map, and **first contact**
-  (where this team's first kills and first deaths happen, % won, round win % after winning/losing it).
+  (where this team's first kills and first deaths happen, % won, round win % after winning/losing it; by side and
+  round type: All / Pistol / Eco / Force / Full buy / Bonus, `?fcrt=`). The spike panel has the same round types (`?rt=`).
 - **Players**: per player, agent first: maps, agents, K/D/A, KPR, ADR, ACS (estimate), first kills/deaths, Op kills and
   Op buy rate; click a player for a per-map table.
 - **Utility**: where the team's player on each agent stands when using each ability, across all games

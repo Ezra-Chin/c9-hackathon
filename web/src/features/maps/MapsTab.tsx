@@ -8,6 +8,9 @@ import { MapCard } from '../../components/MapCard'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, Empty, Minimap, RoleLegend, SampleWarn, Stat } from '../../components/ui'
 import { patchLabel, patchesParam } from '../../lib/patch'
+import { ROUND_TYPE_LABEL, roundFilterOf, type RoundTypeFilter } from '../../lib/economy'
+import { firstContactByType, firstContactCounts } from '../../lib/patchViews'
+import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { usePatch } from '../../lib/patchContext'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { SpikePanel } from './SpikePanel'
@@ -46,14 +49,18 @@ type Side = 'all' | 'attacker' | 'defender'
 
 function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: StatsFile | null | undefined; map: string; side: Side; query: Record<string, string> }) {
   const id = team.team.id
-  const { note } = usePatch()
+  const { note, sel } = usePatch()
   const m = team.map_pool.find((x) => x.map === map)
   if (!m) return <Empty title={`${team.team.name} hasn't played ${mapName(map)} ${note ? `on ${note.replace(/ only$/, '')}` : 'in this data'}`} />
   const results = team.history.flatMap((s) => s.maps.filter((x) => x.map === map).map((x) => ({ s, x })))
   const fcAll = stats?.maps[map]
-  const fc: FirstContactSide | undefined = fcAll?.[side]
+  // first contact's own round type filter (?fcrt=; the spike panel below has its own ?rt=)
+  const fcRt = roundFilterOf(query.fcrt)
+  const fc: FirstContactSide | undefined = (stats ? firstContactByType(stats, sel, fcRt, map) : undefined)?.[side]
+  const fcCount = stats ? firstContactCounts(stats, sel, map, side) : undefined
   const small = m.played < SMALL_MAPS
   const setSide = (s: Side) => navigate(href(id, 'maps', [map], { ...query, view: undefined, side: s === 'defender' ? undefined : s }), true)
+  const setFcRt = (v: RoundTypeFilter) => navigate(href(id, 'maps', [map], { ...query, view: undefined, fcrt: v === 'all' ? undefined : v }), true)
 
   return (
     <>
@@ -101,18 +108,23 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
       <section className="section">
         <div className="section-head">
           <h2>First contact on {mapName(map)}</h2>
-          <div className="seg">
-            {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
-              <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
-                {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
-              </button>
-            ))}
+          <div className="fc-filters">
+            {stats?.by_patch && <RoundTypeSeg value={fcRt} onChange={setFcRt} count={fcCount} bonus />}
+            <div className="seg">
+              {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
+                <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
+                  {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         {!fc ? (
-          <Empty title="No first contact data">{stats === null ? "The local API didn't send this team's stats." : `No ${side === 'all' ? '' : side + ' '}rounds on this map.`}</Empty>
+          <Empty title="No first contact data">
+            {stats === null ? "The local API didn't send this team's stats." : `No ${fcRt === 'all' ? '' : ROUND_TYPE_LABEL[fcRt].toLowerCase() + ' '}${side === 'all' ? '' : side + ' '}rounds on this map.`}
+          </Empty>
         ) : (
-          <FirstContact fc={fc} map={map} teamId={id} teamName={team.team.name} side={side} />
+          <FirstContact fc={fc} map={map} teamId={id} teamName={team.team.name} side={side} rt={fcRt} />
         )}
       </section>
 
@@ -158,10 +170,10 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
   )
 }
 
-function FirstContact({ fc, map, teamId, teamName, side }: { fc: FirstContactSide; map: string; teamId: string; teamName: string; side: Side }) {
+function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContactSide; map: string; teamId: string; teamName: string; side: Side; rt: RoundTypeFilter }) {
   const small = fc.contacts < SMALL_CONTACTS
   const { note, sel, available } = usePatch()
-  const sideText = side === 'all' ? '' : side === 'attacker' ? ' on attack' : ' on defense'
+  const sideText = (side === 'all' ? '' : side === 'attacker' ? ' on attack' : ' on defense') + (rt === 'all' ? '' : `, ${ROUND_TYPE_LABEL[rt].toLowerCase()} rounds`)
   // "+ Playbook" on each heatmap: the zones as evidence, the heatmap as a data layer on the board
   const evidence = (which: 'fk' | 'fd') => {
     const zones = (which === 'fk' ? fc.fk_zones : fc.fd_zones) ?? []
@@ -174,8 +186,8 @@ function FirstContact({ fc, map, teamId, teamName, side }: { fc: FirstContactSid
         (zones[0] ? `; top zone ${zones[0].zone} (${zones[0].count} of ${n})` : '') +
         (zones[1] ? `, then ${zones[1].zone} (${zones[1].count})` : ''),
       sample: `${note ? `${note}: ` : ''}${fc.contacts} rounds with a first kill · ${n} ${which === 'fk' ? 'first kills' : 'first deaths'}`,
-      route: href(teamId, 'maps', [map], { side: side === 'all' ? undefined : side }),
-      layer: { kind: 'first_contact' as const, team: teamId, map, side, which, patches: patchesParam(sel, available) },
+      route: href(teamId, 'maps', [map], { side: side === 'all' ? undefined : side, fcrt: rt === 'all' ? undefined : rt }),
+      layer: { kind: 'first_contact' as const, team: teamId, map, side, which, patches: patchesParam(sel, available), round_type: rt },
     }
   }
   return (

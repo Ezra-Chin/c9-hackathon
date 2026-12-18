@@ -107,6 +107,8 @@ export type Layer =
       side: 'all' | Side
       which: 'fk' | 'fd' // where they get the first kill | where they lose the first duel
       patches: string
+      /** the Maps tab's first contact round type filter (missing on older boards = all rounds) */
+      round_type?: RoundTypeFilter
     }
 
 export const EVIDENCE_LABEL: Record<EvidenceType, string> = {

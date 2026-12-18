@@ -2,11 +2,11 @@
 // adding-up code) as the tab it came from, so the layer shows exactly what the coach saw when they added it:
 //   utility       -> the Utility tab's heatmap + top spots (team / map / agent / ability / side / round type / games)
 //   weapon        -> the Weapons tab's kill heatmap (gun / player / side / first kills only / shooter or victim spot)
-//   first_contact -> the Maps tab's first kill (or first death) heatmap + top zones
+//   first_contact -> the Maps tab's first kill (or first death) heatmap + top zones (side / round type / patches)
 // The opacity slider on the board fades all layers together (boards.layer_opacity).
 
 import { MAPS, loadStats, loadUtility, type HeatmapBins, type StatsFile } from '../../lib/data'
-import { statsView } from '../../lib/patchViews'
+import { firstContactByType, statsView } from '../../lib/patchViews'
 import { scopedSummary } from '../utility/utilityScope'
 import { heatCells, topSpots } from '../weapons/weaponCube'
 import type { Layer } from './types'
@@ -60,7 +60,7 @@ export async function layerData(layer: Layer): Promise<LayerData | null> {
         }),
     }
   }
-  const fc = st.maps[layer.map]?.[layer.side]
+  const fc = firstContactByType(st, patchSel(layer.patches), layer.round_type ?? 'all', layer.map)?.[layer.side]
   if (!fc) return null
   const zones = (layer.which === 'fk' ? fc.fk_zones : fc.fd_zones) ?? []
   return {

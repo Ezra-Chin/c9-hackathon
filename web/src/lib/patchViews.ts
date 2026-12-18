@@ -3,6 +3,7 @@
 // With no filter (null) the original files are used unchanged, so "All patches" numbers are exactly the pipeline's.
 // Pure functions (types only from data.ts), so a node script can check: all patches added up == All.
 
+import type { RoundTypeFilter } from './economy'
 import type {
   FcSlice,
   FirstContactSide,
@@ -157,6 +158,39 @@ export function combineTeam(team: TeamFile, slices: TeamPatchSlice[], history: R
 export function statsView(stats: StatsFile, sel: PatchSel): StatsFile {
   if (!sel || !stats.by_patch) return stats
   return combineStats(stats, slicesOf(stats.by_patch, sel))
+}
+
+/** First contact on one map for one round type ("all" = stats.maps[map] as it is), added up from the per-patch
+ *  slices of the selected patches (null = every patch). Same shape as StatsFile.maps[map]. */
+export function firstContactByType(stats: StatsFile, sel: PatchSel, rt: RoundTypeFilter, map: string): StatsFile['maps'][string] | undefined {
+  if (rt === 'all' || !stats.by_patch) return stats.maps[map]
+  const slices = sel ? slicesOf(stats.by_patch, sel) : Object.values(stats.by_patch)
+  const out: StatsFile['maps'][string] = { maps: 0, rounds: 0 }
+  const all: FcSlice[] = []
+  for (const sd of SIDES) {
+    const parts = slices.flatMap((s) => s.fcrt?.[rt]?.[map]?.[sd] ?? [])
+    if (!parts.length) continue
+    out[sd] = firstContact(parts)
+    out.rounds += out[sd]!.rounds
+    all.push(...parts)
+  }
+  if (!all.length) return undefined
+  out.all = firstContact(all)
+  return out
+}
+
+/** Rounds with a first contact on one map + side ('all' = both) for each round type: the filter buttons' counts. */
+export function firstContactCounts(stats: StatsFile, sel: PatchSel, map: string, side: Side | 'all'): (rt: RoundTypeFilter) => number {
+  const slices = !stats.by_patch ? [] : sel ? slicesOf(stats.by_patch, sel) : Object.values(stats.by_patch)
+  const sides = side === 'all' ? SIDES : [side]
+  return (rt) => {
+    let n = 0
+    for (const s of slices) {
+      const m = rt === 'all' ? s.fc[map] : s.fcrt?.[rt]?.[map]
+      for (const sd of sides) n += m?.[sd]?.contacts ?? 0
+    }
+    return n
+  }
 }
 
 export function combineStats(stats: StatsFile, slices: StatsPatchSlice[]): StatsFile {

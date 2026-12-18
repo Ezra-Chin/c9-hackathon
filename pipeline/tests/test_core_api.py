@@ -99,6 +99,24 @@ def test_stats_player_numbers_from_the_fake_match(client):
     assert players["p2"]["k"] == 0 and players["p2"]["d"] == 0
 
 
+def test_stats_first_contact_by_round_type(client):
+    # per-patch first contact split by Us' round type; Lotus (patch 12.08): Us defend 1-12, win 1-5, every round
+    # has one kill by the winner's p1, rounds 1 + 13 are pistols, the rest full buys, round 3 is Us' bonus round
+    s = client.get(f"/api/stats/{US}").json()["by_patch"]["12.08"]
+    fcrt = s["fcrt"]
+    assert set(fcrt) == {"pistol", "full", "bonus"}
+    pis = fcrt["pistol"]["lotus"]
+    assert (pis["defender"]["contacts"], pis["defender"]["fk"]) == (1, 1)     # round 1, won
+    assert (pis["attacker"]["contacts"], pis["attacker"]["fk"]) == (1, 0)     # round 13, lost
+    bonus = fcrt["bonus"]["lotus"]
+    assert list(bonus) == ["defender"] and (bonus["defender"]["contacts"], bonus["defender"]["fk"]) == (1, 1)
+    # the four round types add up to the All numbers; bonus is extra
+    for side in ("attacker", "defender"):
+        for k in ("rounds", "contacts", "fk", "fd", "wfk", "wfd"):
+            four = sum(fcrt[rt]["lotus"].get(side, {}).get(k, 0) for rt in fcrt if rt != "bonus")
+            assert four == s["fc"]["lotus"][side][k], (side, k)
+
+
 def test_stats_unknown_team_returns_404(client):
     assert client.get("/api/stats/999").status_code == 404
 

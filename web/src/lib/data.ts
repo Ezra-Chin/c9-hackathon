@@ -242,6 +242,8 @@ export interface StatsPatchSlice {
     }
   >
   fc: Record<string, { maps: number; rounds: number } & Partial<Record<Side, FcSlice>>>
+  /** first contact per round type of the team (+ "bonus", which repeats rounds of the four types): type -> map -> side */
+  fcrt?: Partial<Record<RoundTypeKey, Record<string, Partial<Record<Side, FcSlice>>>>>
   /** per gun (same keys as StatsFile.weapons): its count cube + {player: {agent: kills}} */
   w: Record<string, { cube: WeaponCube; agents: Record<string, Counts> }>
 }
