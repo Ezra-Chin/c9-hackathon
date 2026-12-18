@@ -117,7 +117,10 @@
 .pb-ab-key { font-family: var(--mono, 'JetBrains Mono', monospace); font-size: 10.5px; color: var(--muted); }
 .pb-inspector .pb-abilities button { padding: 3px 8px; font-size: 12px; }
 
-.pb-map { user-select: none; max-width: calc(100vh - 150px); margin: 0 auto; }
+.pb-map-frame { padding: 14px 48px; border: 1px solid var(--border); border-radius: 10px; background: #070b11; overflow: hidden; }
+/* the minimap square sits inset in the frame: callout names at the map's edge (up to ~45px
+   past it, e.g. Icebox's Defender Side Spawn) spill into the side margin instead of being cut */
+.pb-map { user-select: none; max-width: calc(100vh - 190px); margin: 0 auto; overflow: visible; border: none; border-radius: 0; background: none; }
 .pb-map .pb-layers, .pb-map .pb-layer { position: absolute; inset: 0; pointer-events: none; }
 .pb-map .pb-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pb-layer-spot {

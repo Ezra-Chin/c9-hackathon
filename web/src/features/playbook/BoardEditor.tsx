@@ -446,26 +446,28 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         </div>
 
         {/* ---------------- the map: minimap, data layers, callouts, drawing */}
-        <div ref={mapRef} className={`minimap pb-map tool-${tool}`}>
-          {mapRefData && <img className="base" src={mapRefData.minimap} alt={`${mapRefData.name} minimap`} />}
-          <div className="pb-layers" style={{ opacity: meta.layer_opacity }}>
-            {layers.map((e, i) => (
-              <DataLayer key={e.id} layer={e.layer!} tone={i} />
-            ))}
+        <div className="pb-map-frame">
+          <div ref={mapRef} className={`minimap pb-map tool-${tool}`}>
+            {mapRefData && <img className="base" src={mapRefData.minimap} alt={`${mapRefData.name} minimap`} />}
+            <div className="pb-layers" style={{ opacity: meta.layer_opacity }}>
+              {layers.map((e, i) => (
+                <DataLayer key={e.id} layer={e.layer!} tone={i} />
+              ))}
+            </div>
+            {callouts && mapRefData && <CalloutLabels callouts={mapRefData.callouts} />}
+            <svg
+              ref={svgRef}
+              className="pb-svg"
+              viewBox="0 0 1000 1000"
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerLeave={() => setCursor(null)}
+              onDoubleClick={finishDraft}
+            >
+              <Drawing items={items} selected={selected} draft={draftShape} />
+            </svg>
           </div>
-          {callouts && mapRefData && <CalloutLabels callouts={mapRefData.callouts} />}
-          <svg
-            ref={svgRef}
-            className="pb-svg"
-            viewBox="0 0 1000 1000"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerLeave={() => setCursor(null)}
-            onDoubleClick={finishDraft}
-          >
-            <Drawing items={items} selected={selected} draft={draftShape} />
-          </svg>
         </div>
 
         {/* ---------------- the selected shape */}
