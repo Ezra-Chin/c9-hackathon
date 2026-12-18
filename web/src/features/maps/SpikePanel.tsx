@@ -11,7 +11,7 @@ import { ROUND_TYPE_LABEL, type RoundTypeFilter } from '../../lib/economy'
 import { loadSpike, type Rate, type SpikeFile, type SpikeSite } from '../../lib/insights'
 import { usePatch } from '../../lib/patchContext'
 import { href, navigate } from '../../lib/state'
-import { ConfBadge, VsLeague } from '../team/KeyFindings'
+import { ConfBadge, VsLeague } from '../../components/VsLeague'
 
 const SMALL = 15
 

@@ -1,4 +1,4 @@
-// Types + loading for the Insights endpoints (pipeline/insights_api.py): key findings vs the league baseline and
+// Types + loading for the Insights endpoints (pipeline/insights_api.py): findings vs the league baseline (Scouting report) and
 // the spike (plant / post-plant / retake) numbers. Both follow the team's patch filter (?patches=).
 
 import { getJson, type Side } from './data'

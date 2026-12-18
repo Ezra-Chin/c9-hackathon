@@ -1,5 +1,5 @@
 // Types + loading for one player's profile: every gun, opening duels, agents (/api/player/{team}/{player},
-// pipeline/queries/player.py). Follows the team page's patch filter (?patches=), like the Key findings.
+// pipeline/queries/player.py). Follows the team page's patch filter (?patches=), like the rest of the team page.
 
 import { useEffect, useState } from 'react'
 import { getJson, type Side } from '../../lib/data'

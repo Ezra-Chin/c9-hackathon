@@ -1,4 +1,4 @@
-// Ranking the Overview's habit cards by how much evidence is behind them (the same idea as the API's key findings,
+// Ranking the Overview's habit cards by how much evidence is behind them (the same idea as the API's findings,
 // pipeline/queries/insights.py): a card's score = how surprising its number is against a baseline (|z| of a
 // one-proportion test, capped at 6) x the size of the gap. Weak cards (not significant, or a small sample) are
 // shown last and marked, so "Best on Fracture 2-1" can never be the first thing a coach reads.

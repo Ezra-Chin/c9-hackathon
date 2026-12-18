@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
-import { KeyFindings } from './KeyFindings'
 import { useInsights } from './useInsights'
 import { rankMaps } from './mapRank'
 import { MatchesTab } from '../matches/MatchesTab'
@@ -165,8 +164,6 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           Open utility map
         </a>
       </div>
-
-      <KeyFindings teamId={team.team.id} data={insights} />
 
       <section className="stats four">
         <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />

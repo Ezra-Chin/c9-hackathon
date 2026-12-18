@@ -1,4 +1,4 @@
-// Loads the Key findings for a team + the page's patch selection from the local API (/api/insights/{team}).
+// Loads the insights file (league baseline) for a team + the page's patch selection from the local API (/api/insights/{team}).
 
 import { useEffect, useState } from 'react'
 import { usePatch } from '../../lib/patchContext'

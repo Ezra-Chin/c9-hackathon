@@ -263,7 +263,7 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
     stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first bloods`,
     map: topMap,
     layer: topMap ? { kind: 'weapon', team: id, map: topMap, gun: 'operator', player: p.id, side: '', fb: false, pos: 'shooter', patches } : null,
-    // no league baseline on this card (Key findings has one): middling score, weak on a small sample
+    // no league baseline on this card ): middling score, weak on a small sample
     ev: { score: 2, weak: p.held_rounds < 20 },
   }
 }
@@ -336,7 +336,7 @@ function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel, file: string
     stat: `${agentName(u.agent)}${player ? ` (${player})` : ''} puts ${Math.round(best.regionPct)}% of ${abilityName(u.agent, best.ab)} on defense in the ${region} on ${u.map.name}; ${Math.round(best.setup)}% set up early`,
     map,
     layer: { kind: 'utility', team: teamId, map, file, agent: u.agent, ability: best.ab, side: best.side, round_type: 'all', games: keys ? [...keys] : null },
-    // no league baseline on this card (Key findings has one per round): a concentrated setup on 3+ maps is a habit
+    // no league baseline on this card ): a concentrated setup on 3+ maps is a habit
     ev: { score: 3, weak: nMaps < 3 || best.casts < 2 * MIN_CASTS },
   }
 }

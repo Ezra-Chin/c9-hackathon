@@ -1,24 +1,7 @@
-/* Key findings (Overview), Spike panel (Maps), Timing and aggression (Weapons), plus the readability pass:
+/* Confidence badges + vs-league bars, Spike panel (Maps), Timing and aggression (Weapons), plus the readability pass:
    loaded after index.css, so the size bumps at the bottom override the originals. */
 
-/* ---------- key findings */
-.key-findings .section-head { margin-bottom: 12px; }
-.key-findings.loading { color: var(--dim); }
-.finding-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 14px; }
-.finding { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; color: var(--text); text-decoration: none; border-color: #1b4a66; background: linear-gradient(180deg, #0b1a28, var(--panel)); }
-.finding:hover { border-color: var(--accent); }
-.finding.lead { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0, 174, 239, .25), 0 8px 30px rgba(0, 174, 239, .08); }
-.finding-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.finding-head { font: 600 17px/1.35 var(--display); }
-.finding.lead .finding-head { font-size: 19px; }
-.finding-ev { color: #c4cfdb; font-size: 13.5px; }
-.finding-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.finding-more { margin-top: 12px; }
-.finding-more .list-card { margin-top: 10px; }
-.finding-row { display: grid; grid-template-columns: 92px 1fr 220px; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
-.finding-row:first-child { border-top: none; }
-.link-btn { background: none; border: none; color: var(--accent); padding: 0; font-weight: 600; }
-
+/* ---------- confidence badge + team-vs-league bar (components/VsLeague.tsx) */
 .conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: 5px; padding: 2px 7px; border: 1px solid; white-space: nowrap; justify-self: start; }
 .conf-high { color: #4fe3a0; border-color: #1f6b4c; background: #0a2219; }
 .conf-medium { color: #ffd23c; border-color: #6b5a1f; background: #221d0a; }
