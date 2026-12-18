@@ -29,7 +29,8 @@ import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
-import { placeRingBadges } from '../../lib/ringLayout'
+import { placeRingBadges, type Badge } from '../../lib/ringLayout'
+import { plural } from '../../lib/text'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -164,6 +165,17 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     return roundFilterOf(rt)
   })
   const [hoverSpot, setHoverSpot] = useState<number | null>(null)
+  // the minimap's width in px, so the ring badges are laid out at the size they're drawn
+  const [mapEl, setMapEl] = useState<HTMLDivElement | null>(null)
+  const [mapW, setMapW] = useState(0)
+  useEffect(() => {
+    if (!mapEl) return
+    const update = () => setMapW(mapEl.clientWidth)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(mapEl)
+    return () => ro.disconnect()
+  }, [mapEl])
   const { sel, note: patchNote } = usePatch()
   // match scope: all games (default) | the last game on this map | a custom pick; kept in the URL
   const [{ scope, picked }, setScopeState] = useState(scopeFromUrl)
@@ -380,12 +392,16 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
             <section className="body">
               <div className="card map-card">
                 <div className="map-head">
-                  <h2>
-                    <AgentIcon agent={data.agent} size={26} /> {who} · {data.map.name}, {sideWord}, {aName}
+                  <h2 style={{ minWidth: 0 }}>
+                    <AgentIcon agent={data.agent} size={26} />
+                    {/* one line: the map is in the picker and breadcrumb; long names end in "…" instead of wrapping */}
+                    <span style={{ fontSize: 'inherit', color: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                      {who} · {aName} on {sideWord}
+                    </span>
                   </h2>
-                  <span>
-                    {view === 'dots' ? `${points.length} casts shown` : `${s.casts} casts, binned`}
-                    {roundType !== 'all' && ` · ${ROUND_TYPE_LABEL[roundType]} rounds`}
+                  <span style={{ whiteSpace: 'nowrap', flex: 'none', marginLeft: 12 }}>
+                    {plural(view === 'dots' ? points.length : s.casts, 'cast')}
+                    {roundType !== 'all' && ` · ${ROUND_TYPE_LABEL[roundType]}`}
                     <AddToPlaybook
                       teamId={teamId}
                       map={data.map.name.toLowerCase()}
@@ -411,7 +427,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                     />
                   </span>
                 </div>
-                <div className="minimap">
+                <div className="minimap" ref={setMapEl}>
                   {mapRef && <img className="base" src={mapRef.minimap} alt={`${data.map.name} minimap`} />}
                   {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
                   {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
@@ -425,7 +441,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                     ))}
                   {(() => {
                     const top = s.spots.slice(0, 5)
-                    const at = placeRingBadges(top.map((sp) => ({ x: sp.x, y: sp.y, size: ringSize(sp.pct) }))) // no stacked numbers
+                    const at = placeRingBadges(top.map((sp) => ({ x: sp.x, y: sp.y, size: ringSize(sp.pct) })), mapRef?.callouts, mapW) // no stacked numbers
                     return top.map((sp, i) => <SpotMarker key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} badge={at[i]} />)
                   })()}
                 </div>
@@ -527,13 +543,34 @@ function writeRead(s: SideSummary, player: string, sideWord: string, ability: st
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
 
-function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: { dx: number; dy: number } }) {
+function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: Badge }) {
   const size = ringSize(pct)
   const pos = { left: `${x * 100}%`, top: `${y * 100}%` }
+  // a badge pushed away from a crowded ring gets a thin line back to the ring's edge
+  const d = Math.hypot(badge.dx, badge.dy)
+  const angle = Math.atan2(badge.dy, badge.dx)
+  const len = d - size / 2 - 10
   return (
     <>
       <div className={hl ? 'spot-ring hl' : 'spot-ring'} style={{ ...pos, width: size, height: size }} />
-      <div className="spot-num" style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)` }}>
+      {badge.leader && len > 2 && (
+        <div
+          style={{
+            ...pos,
+            position: 'absolute',
+            width: len,
+            height: 1.5,
+            background: hl ? 'var(--accent)' : 'rgba(255, 255, 255, .75)',
+            transformOrigin: '0 50%',
+            transform: `rotate(${angle}rad) translateX(${size / 2}px)`,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      <div
+        className="spot-num"
+        style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)`, ...(hl && { background: 'var(--accent)' }) }}
+      >
         {n}
       </div>
     </>

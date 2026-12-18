@@ -111,6 +111,19 @@ def test_utility_read_names_a_spot_in_the_top_region(client):
                     assert all("region" in sp for s in sides.values() for sp in s["spots"])
 
 
+def test_utility_spots_have_distinct_names(client):
+    # two rows both reading "C Main, toward C Bend" looked like a bug: same name + toward = one spot
+    for tid in (US, THEM):
+        for f in entries(client, tid):
+            d = client.get(f"/api/utility/{tid}/{f}").json()
+            summaries = [s for sides in d["abilities"].values() for s in sides.values()]
+            summaries += [s for per in d["by_round_type"].values() for sides in per.values() for s in sides.values()]
+            for s in summaries:
+                names = [(sp["label"], sp["toward"]) for sp in s["spots"]]
+                assert len(names) == len(set(names)), names
+                assert sum(sp["count"] for sp in s["spots"]) <= s["casts"]
+
+
 def test_utility_points_unknown_file_returns_404(client):
     assert client.get(f"/api/utility/{US}/nope.json/points").status_code == 404
 

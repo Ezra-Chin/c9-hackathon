@@ -123,13 +123,22 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
                 for c in casts)
 
     pts = [(c["x"], c["y"]) for c in casts]
-    spots = []
-    for idx in cluster_points(pts, CLUSTER_RADIUS_CM)[:TOP_SPOTS]:
+    # name every cluster after its nearest callout; the second-closest callout tells spots with the same name
+    # apart ("C Site, toward C Window"). Clusters that end up with the same name AND the same "toward" are one
+    # spot to a coach (two identical rows read as a bug), so they are merged.
+    named: dict[tuple[str, str], list[int]] = {}
+    for idx in cluster_points(pts, CLUSTER_RADIUS_CM):
         cx = sum(pts[i][0] for i in idx) / len(idx)
         cy = sum(pts[i][1] for i in idx) / len(idx)
-        callout, dist = mp.nearest_callout(cx, cy)
-        # second-closest callout tells spots with the same name apart ("C Site, toward C Window")
-        toward = mp.callouts_by_distance(cx, cy)[1]["name"]
+        near = mp.callouts_by_distance(cx, cy)
+        named.setdefault((near[0]["name"], near[1]["name"]), []).extend(idx)
+    spots = []
+    for (label, toward), idx in sorted(named.items(), key=lambda kv: -len(kv[1]))[:TOP_SPOTS]:
+        idx.sort()
+        cx = sum(pts[i][0] for i in idx) / len(idx)
+        cy = sum(pts[i][1] for i in idx) / len(idx)
+        callout = next(c for c in mp.callouts if c["name"] == label)
+        dist = math.dist((cx, cy), (callout["x"], callout["y"]))
         u, v = mp.to_minimap(cx, cy)
         # Licence safety (same rule as zones() in queries/stats.py): a centre built from 1-2 casts is
         # basically a raw position, so snap it to a coarse 5% grid; bigger spots keep 0.0001 precision.

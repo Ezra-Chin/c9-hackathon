@@ -1,6 +1,7 @@
-// Numbered badges next to "top spot" rings on a minimap, placed so they don't sit on top of each other when spots
-// are only a few metres apart (Lotus C Main: four spots in one corner). Works in pixels at a nominal minimap width;
-// each badge tries the ring's top-right first, then the other diagonals / sides, and takes the first free place.
+// Numbered badges next to "top spot" rings on a minimap (Utility tab), placed so they don't sit on top of each other
+// or on the callout names when spots are only a few metres apart (Lotus C Main: four spots in one corner).
+// Works in pixels at the minimap's real width. Each badge tries the ring's edge first, then steps further out
+// (with a thin leader line back to its ring); every candidate is scored and the cheapest one wins.
 
 export interface RingSpot {
   x: number // 0-1 across the minimap
@@ -8,28 +9,58 @@ export interface RingSpot {
   size: number // ring diameter, px
 }
 
-const NOMINAL_W = 640 // px: the minimaps are ~600-700 px wide on a laptop screen
-const BADGE = 24 // px: badge diameter + a little air
-const ANGLES = [-45, 45, -135, 135, -90, 90, 0, 180].map((d) => (d * Math.PI) / 180)
+export interface Label {
+  name: string
+  x: number // 0-1 across the minimap
+  y: number // 0-1 down the minimap
+}
 
-/** Badge offsets in px from each ring's centre, in the same order as `spots`. */
-export function placeRingBadges(spots: RingSpot[]): { dx: number; dy: number }[] {
+export interface Badge {
+  dx: number // px from the ring's centre
+  dy: number
+  leader: boolean // the badge sits away from its ring: draw a line back to it
+}
+
+const NOMINAL_W = 640 // px, when the minimap hasn't been measured yet
+const BADGE = 22 // px: badge diameter + a little air
+const ANGLES = [-45, -135, 45, 135, -90, 90, 0, 180, -22, -158, 22, 158, -68, -112, 68, 112].map((d) => (d * Math.PI) / 180)
+const STEPS = [2, 14, 28, 44, 62] // px beyond the ring's edge
+
+/** Badge offsets from each ring's centre, in the same order as `spots` (rank 1 first gets the best place). */
+export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width = 0): Badge[] {
+  const W = width || NOMINAL_W
+  const font = W < 520 ? 10 : 10.5
+  const boxes = labels.map((l) => {
+    const w = l.name.length * font * 0.66 + 6
+    const h = font * 1.5
+    return { x0: l.x * W - w / 2, x1: l.x * W + w / 2, y0: l.y * W - h / 2, y1: l.y * W + h / 2 }
+  })
+  const rings = spots.map((s) => ({ x: s.x * W, y: s.y * W, r: s.size / 2 }))
   const placed: [number, number][] = []
-  return spots.map((s) => {
-    const cx = s.x * NOMINAL_W
-    const cy = s.y * NOMINAL_W
-    const r = s.size / 2 + 2
-    let best = { dx: r * Math.cos(ANGLES[0]), dy: r * Math.sin(ANGLES[0]) }
-    for (const a of ANGLES) {
-      const dx = r * Math.cos(a)
-      const dy = r * Math.sin(a)
-      const free = placed.every(([px, py]) => Math.hypot(cx + dx - px, cy + dy - py) >= BADGE)
-      if (free) {
-        best = { dx, dy }
-        break
+  return spots.map((_, k) => {
+    const { x: cx, y: cy, r } = rings[k]
+    let best: Badge & { cost: number } = { dx: 0, dy: -r, leader: false, cost: Infinity }
+    for (const [si, step] of STEPS.entries()) {
+      for (const [ai, a] of ANGLES.entries()) {
+        const d = r + step
+        const dx = d * Math.cos(a)
+        const dy = d * Math.sin(a)
+        const bx = cx + dx
+        const by = cy + dy
+        const br = BADGE / 2
+        let cost = si * 40 + ai // closer first, then the preferred angles
+        if (bx < br || by < br || bx > W - br || by > W - br) cost += 5000
+        for (const [px, py] of placed) if (Math.hypot(bx - px, by - py) < BADGE) cost += 2000
+        // not inside (or on the outline of) another ring
+        rings.forEach((o, j) => {
+          if (j !== k && Math.hypot(bx - o.x, by - o.y) < o.r + br) cost += 150
+        })
+        // not on a callout name
+        for (const b of boxes) if (bx + br > b.x0 && bx - br < b.x1 && by + br > b.y0 && by - br < b.y1) cost += 120
+        if (cost < best.cost) best = { dx, dy, leader: step > STEPS[0], cost }
       }
     }
     placed.push([cx + best.dx, cy + best.dy])
-    return best
+    return { dx: best.dx, dy: best.dy, leader: best.leader }
   })
 }
