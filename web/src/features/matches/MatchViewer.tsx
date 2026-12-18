@@ -49,7 +49,8 @@ export function GameView({
   const us = game.teams.some((t) => t.id === team) ? team : game.teams[0].id
   const them = game.teams.find((t) => t.id !== us)
   const r = round !== 'all' ? (game.rounds.find((x) => x.n === round) ?? game.rounds[0]) : null
-  const tMin = r ? -Math.ceil(r.buyPhase) : 0
+  // the whole buy phase is one step on the slider (its length includes pauses, see clock())
+  const tMin = r && (r.buyPhase > 0 || r.casts.some((c) => c.t < 0)) ? -1 : 0
   const tMax = r ? Math.ceil(r.length) + 2 : 0
 
   // "play" walks the slider forward at 5x speed
@@ -82,28 +83,30 @@ export function GameView({
           All rounds
         </button>
         <div className="mv-strip">
-          {game.rounds.map((x) => {
-            const won = x.winner === us
-            const side = x.sides[us]
-            return (
-              <button
-                key={x.n}
-                className={`mv-rbtn ${x.winner ? (won ? 'win' : 'loss') : 'unknown'} ${round === x.n ? 'on' : ''} ${x.n === 13 || (x.n > 24 && x.n % 2 === 1) ? 'half' : ''}`}
-                onClick={() => onRound(x.n)}
-                title={`Round ${x.n}: ${side === 'attacker' ? 'attack' : 'defense'}, ${x.winner ? (won ? 'won' : 'lost') : 'no result'}${economyText(game, x)}`}
-              >
-                <b>{x.n}</b>
-                <span>{side === 'attacker' ? 'ATK' : side === 'defender' ? 'DEF' : '–'}</span>
-                {x.economy?.[us]?.type && (
-                  <em className={`mv-rt rt-${x.economy[us].type}`}>{ROUND_TYPE_TAG[x.economy[us].type]}</em>
-                )}
-              </button>
-            )
-          })}
+          {halves(game.rounds).map((half, hi) => (
+            <div key={hi} className="mv-half">
+              {half.map((x) => {
+                const won = x.winner === us
+                const side = x.sides[us]
+                return (
+                  <button
+                    key={x.n}
+                    className={`mv-rbtn ${x.winner ? (won ? 'win' : 'loss') : 'unknown'} ${round === x.n ? 'on' : ''} ${x.n > 25 && x.n % 2 === 1 ? 'half' : ''}`}
+                    onClick={() => onRound(x.n)}
+                    title={`Round ${x.n}: ${side === 'attacker' ? 'attack' : 'defense'}, ${x.winner ? (won ? 'won' : 'lost') : 'no result'}${economyText(game, x)}`}
+                  >
+                    <b>{x.n}</b>
+                    <span>{side === 'attacker' ? 'ATK' : side === 'defender' ? 'DEF' : '–'}</span>
+                    {x.economy?.[us]?.type && <em className={`mv-rt rt-${x.economy[us].type}`}>{ROUND_TYPE_TAG[x.economy[us].type]}</em>}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </div>
         <div className="mv-strip-key">
           <i className="win" /> won <i className="loss" /> lost
-          {game.rounds.some((x) => x.economy) && <span className="dim"> · tag = their buy (eco / force / full)</span>}
+          {game.rounds.some((x) => x.economy) && <span className="dim"> · tag = {game.teams.find((t) => t.id === us)?.name} buy</span>}
         </div>
       </div>
       <div className="mv-from">
@@ -122,12 +125,13 @@ export function GameView({
         {/* ---------------- map column */}
         <div className="card mv-map-card">
           <div className="mv-map-head">
-            <h2>
-              {r ? `Round ${r.n} · ${r.sides[us] === 'attacker' ? 'attacking' : 'defending'}` : `All ${game.rounds.length} rounds`}
-              {r?.economy && <BuyTags game={game} round={r} us={us} />}
-              {game.patch && <span className="mv-patch">patch {game.patch}</span>}
-              {r && <AddToPlaybook teamId={teamId} map={game.map.name.toLowerCase()} evidence={roundEvidence(game, r, teamId)} />}
-            </h2>
+            <h2>{r ? `Round ${r.n} · ${r.sides[us] === 'attacker' ? 'attacking' : 'defending'}` : `All ${game.rounds.length} rounds`}</h2>
+            {r?.economy && <BuyTags game={game} round={r} us={us} />}
+            {r && (
+              <span className="mv-head-end">
+                <AddToPlaybook teamId={teamId} map={game.map.name.toLowerCase()} evidence={roundEvidence(game, r, teamId)} />
+              </span>
+            )}
             <div className="mv-layers">
               {LAYERS.map((l) => (
                 <label key={l.id} title={l.hint} className={layers[l.id] ? 'on' : ''}>
@@ -167,7 +171,7 @@ export function GameView({
             <span>
               <i className="mv-shape diamond" style={{ background: THEM }} /> {them?.name}
             </span>
-            <span>colour = agent · arrow = aim</span>
+            <span>color = agent · arrow = aim</span>
             <span>
               <b className="mv-x">✕</b> death · <i className="mv-ring" /> involved in first contact
             </span>
@@ -230,6 +234,9 @@ function BuyTags({ game, round, us }: { game: GameFile; round: Round; us: string
     </span>
   )
 }
+
+/** First half, second half, overtime: each stays on one line in the round strip. */
+const halves = (rounds: Round[]) => [rounds.filter((x) => x.n <= 12), rounds.filter((x) => x.n > 12 && x.n <= 24), rounds.filter((x) => x.n > 24)].filter((h) => h.length)
 
 function economyText(game: GameFile, r: Round): string {
   if (!r.economy) return ''

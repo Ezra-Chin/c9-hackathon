@@ -10,7 +10,8 @@
   font-weight: 600; font-size: 13px; white-space: nowrap;
 }
 .mv-all.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.mv-strip { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+.mv-strip { display: flex; gap: 6px 12px; flex-wrap: wrap; flex: 1; }
+.mv-half { display: flex; gap: 4px; }
 .mv-rbtn {
   width: 34px; padding: 4px 0 3px; border-radius: 6px; border: 1px solid var(--border);
   display: flex; flex-direction: column; align-items: center; line-height: 1.15; background: var(--panel-2);
@@ -26,7 +27,7 @@
 .mv-rt.rt-eco { background: #4a1f1a; color: #ffb4a6; }
 .mv-rt.rt-force { background: #4a3a12; color: #ffd98a; }
 .mv-rt.rt-full { background: #103e2f; color: #8ff0c4; }
-.mv-buys { margin-left: 12px; font: 500 12px var(--mono); }
+.mv-buys { font: 500 12px var(--mono); white-space: nowrap; }
 .mv-buys .mv-rt { font-size: 10px; padding: 1px 5px; }
 .mv-buy-team { color: #9fb2c6; }
 .mv-rbtn.half { margin-left: 12px; }
@@ -41,9 +42,16 @@
 /* body */
 .mv-body { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; margin-top: 14px; align-items: start; }
 .mv-map-card { padding: 14px 16px 16px; }
-.mv-map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.mv-map-head h2 { font: 600 17px var(--display); margin: 0; }
-.mv-layers { display: flex; gap: 6px; flex-wrap: wrap; }
+/* laptop widths: a narrower story column so the map gets the room */
+@media (max-width: 1500px) {
+  .mv-body { grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+  .mv-map-card { padding: 12px 12px 14px; }
+  .mv-details dl > div { grid-template-columns: 96px 1fr; }
+}
+.mv-map-head { display: flex; align-items: center; gap: 8px 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.mv-map-head h2 { font: 600 17px var(--display); margin: 0; white-space: nowrap; }
+.mv-head-end { margin-left: auto; }
+.mv-layers { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
 .mv-layers label {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; cursor: pointer;
   background: var(--panel-2); border: 1px solid var(--border); font-size: 13px; font-weight: 500; color: var(--muted);
@@ -55,12 +63,13 @@
   position: relative; aspect-ratio: 1; background: #070b11; border: 1px solid var(--border);
   border-radius: 10px; overflow: hidden; width: min(100%, 860px); margin: 0 auto;
 }
+/* the map sits 3% inside the frame so edge callouts and player labels aren't cut off */
 .mv-minimap img.mv-base {
-  position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5;
+  position: absolute; inset: 3%; width: 94%; height: 94%; opacity: .5;
   filter: sepia(1) hue-rotate(170deg) saturate(1.6) brightness(.85);
 }
-.mv-minimap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mv-callout { font: 500 17px var(--mono); fill: #a9bacb; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #04070b; stroke-width: 3px; }
+.mv-minimap svg { position: absolute; inset: 3%; width: 94%; height: 94%; overflow: visible; }
+.mv-callout { font: 500 15px var(--mono); fill: #a9bacb; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #04070b; stroke-width: 3px; }
 .mv-label { font: 600 14px 'Inter', system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #04070b; stroke-width: 4px; pointer-events: none; }
 .mv-label-sm { font-size: 12px; font-weight: 500; fill: #dbe6f0; }
 .mv-label-strong { font-size: 15px; font-weight: 700; }
@@ -104,7 +113,7 @@
 .mv-story-card { padding: 14px 8px 8px 14px; }
 .mv-story-card h3 { font: 600 16px var(--display); margin: 0 0 8px; }
 .mv-story { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: 640px; overflow-y: auto; }
-.mv-story li { display: grid; grid-template-columns: 62px 12px 1fr auto; gap: 8px; align-items: start; padding: 6px 6px; border-radius: 7px; font-size: 13px; border-top: 1px solid #121b26; }
+.mv-story li { display: grid; grid-template-columns: 40px 12px 1fr auto; gap: 8px; align-items: start; padding: 6px 6px; border-radius: 7px; font-size: 13px; border-top: 1px solid #121b26; }
 .mv-story li.click { cursor: pointer; }
 .mv-story li.click:hover { background: var(--panel-2); }
 .mv-story li.on { background: #0d2335; box-shadow: inset 2px 0 0 var(--accent); }

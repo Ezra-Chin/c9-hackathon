@@ -20,7 +20,7 @@ export function RoundTypeSeg({
       {types.map((rt) => {
         const n = count?.(rt)
         return (
-          <button key={rt} className={value === rt ? 'on' : ''} aria-pressed={value === rt} onClick={() => onChange(rt)}>
+          <button key={rt} className={value === rt ? 'on' : ''} aria-pressed={value === rt} disabled={n === 0 && value !== rt} onClick={() => onChange(rt)}>
             {ROUND_TYPE_LABEL[rt]}
             {n !== undefined && <span className="seg-n">{n}</span>}
           </button>

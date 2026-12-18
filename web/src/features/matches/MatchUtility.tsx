@@ -9,6 +9,7 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { Heatmap } from '../../components/Heatmap'
 import { href } from '../../lib/state'
 import { SampleWarn } from '../../components/ui'
+import { plural, pluralWord } from '../../lib/text'
 import { agentColor } from './agents'
 import type { Cast, GameFile } from './types'
 
@@ -141,7 +142,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div>
-          <div className="filter-label">ROUND TYPE (rounds)</div>
+          <div className="filter-label">ROUND TYPE</div>
           {hasEconomy ? (
             <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOfType} bonus />
           ) : (
@@ -171,7 +172,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div className="span-all">
-          <div className="filter-label">AGENTS (click to focus; none picked = all)</div>
+          <div className="filter-label">AGENTS</div>
           <div className="mu-chips">
             {teamPlayers.map(([pid, p]) => {
               const n = base.filter((c) => c.p === pid).length
@@ -215,7 +216,8 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
             </h2>
             <span>
               {roundType !== 'all' && `${ROUND_TYPE_LABEL[roundType]}: `}
-              {shown.length} casts · {rounds} rounds{rounds < 5 && <SampleWarn>few rounds</SampleWarn>}
+              {plural(shown.length, 'cast')} · {plural(rounds, 'round')}
+              {rounds < 5 && <SampleWarn>few rounds</SampleWarn>}
             </span>
           </div>
           <div className="minimap">
@@ -236,22 +238,19 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
               })}
           </div>
           <div className="map-legend">
-            {view === 'dots' ? <span>dot colour = agent · position = where the caster stood</span> : <span>Fewer<span className="ramp" />More casts</span>}
+            {view === 'dots' ? <span>dot color = agent</span> : <span>Fewer<span className="ramp" />More casts</span>}
           </div>
         </div>
 
         <div className="side-col">
           <a className="card read across" href={href(teamId, 'utility', [], { map: mapKey, agent: isUs ? acrossAgent : undefined })}>
-            <div className="eyebrow">Is this a habit?</div>
             <h3>
               See {isUs && acrossName ? `${acrossName} on ` : ''}
               {game.map.name} across all games →
             </h3>
-            <p>One game is one data point. The Utility tab stacks every game this team played on {game.map.name}, with sample sizes.</p>
           </a>
           <div className="card spots">
             <h3>Top spots in this game</h3>
-            <div className="sub">Same agent + ability, grouped by nearest callout · hover to highlight</div>
             {spots.length === 0 && <div className="dim small">No casts with these filters.</div>}
             {spots.map((sp, i) => {
               const p = game.players[sp.c.p]
@@ -260,15 +259,16 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
                   <div className="rank">{String(i + 1).padStart(2, '0')}</div>
                   <div>
                     <div className="name">
-                      <span style={{ color: agentColor(p?.agent ?? '') }}>{p?.agentName}</span> · {game.abilityNames[sp.c.ab] ?? sp.c.ab}
+                      <span style={{ color: agentColor(p?.agent ?? '') }}>{p?.agentName}</span> <span className="who-player">({p?.name})</span> ·{' '}
+                      {game.abilityNames[sp.c.ab] ?? sp.c.ab}
                     </div>
                     <div className="toward">
-                      at {sp.c.at} · {sp.rounds} {sp.rounds === 1 ? 'round' : 'rounds'} <span className="who-player">({p?.name})</span>
+                      at {sp.c.at} · {plural(sp.rounds, 'round')}
                     </div>
                   </div>
                   <div className="pct">
                     {sp.count}
-                    <span className="cnt">casts</span>
+                    <span className="cnt">{pluralWord(sp.count, 'cast')}</span>
                   </div>
                 </div>
               )

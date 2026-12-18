@@ -11,6 +11,7 @@ import { href, navigate } from '../../lib/state'
 import { Empty } from '../../components/ui'
 import { inSel, majorLabel, majorOf, patchKey, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
+import { plural } from '../../lib/text'
 
 // the match index is ~1 MB; data.ts caches it until the data changes (an upload)
 function useMatchIndex() {
@@ -106,7 +107,7 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
           g.major !== null && (
             <div key={`h${g.major}`} className="mt-group-head">
               {majorLabel(g.major)} <span className="dim small">
-                {g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'} · {g.rows.reduce((n, s) => n + s.maps.length, 0)} maps
+                {plural(g.rows.length, 'match')} · {plural(g.rows.reduce((n, s) => n + s.maps.length, 0), 'map')}
               </span>
             </div>
           ),
@@ -210,15 +211,6 @@ function MatchPage({
             )}
           </p>
         </div>
-        {view === 'viewer' ? (
-          <a className="primary" href={href(id, 'matches', [s.series_id, gameNo, 'utility'])}>
-            Utility in this map →
-          </a>
-        ) : (
-          <a className="primary ghost" href={href(id, 'matches', [s.series_id, gameNo])}>
-            ← Round by round
-          </a>
-        )}
       </div>
 
       <div className="map-tabs">

@@ -144,9 +144,10 @@ export interface MatchIndex {
 export const loadMatchIndex = () => getJson<MatchIndex>('match/index')
 export const loadGame = (file: string) => getJson<GameFile>(`match/${encodeURIComponent(file)}`)
 
-/** Round clock: 0:00 is when the barriers drop; buy phase is shown as "buy". */
+/** Round clock: 0:00 is when the barriers drop; anything earlier is just "buy". Seconds before the
+ * barriers drop aren't a buy-phase clock: pauses and timeouts during the buy phase stretch it (3:00 and more). */
 export function clock(t: number): string {
-  if (t < 0) return `buy ${fmt(-t)}`
+  if (t < 0) return 'buy'
   return fmt(t)
 }
 function fmt(s: number) {
