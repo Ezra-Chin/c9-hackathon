@@ -151,9 +151,13 @@ function AddTeamModal({
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && results[0] && onPick(results[0].id)}
         />
-        <div className="modal-sub">
-          {results.length} of {TEAMS.length} teams · sorted by maps in the data
-        </div>
+        {results.length ? (
+          <div className="modal-sub">
+            {results.length === TEAMS.length ? plural(TEAMS.length, 'team') : `${results.length} of ${plural(TEAMS.length, 'team')}`} · most maps first
+          </div>
+        ) : (
+          <div className="pick-empty">No team matches “{q.trim()}”</div>
+        )}
         <div className="team-list">
           {results.map((t) => {
             const added = myTeams.includes(t.id)
@@ -171,7 +175,7 @@ function AddTeamModal({
                 </span>
                 <span className="pick-maps">
                   {plural(t.maps, 'map')}
-                  <span className="dim">{t.series} series</span>
+                  <span className="dim">{plural(t.series, 'match')}</span>
                 </span>
                 <span className={added ? 'pick-state added' : 'pick-state'}>{added ? 'Added' : 'Add'}</span>
               </button>

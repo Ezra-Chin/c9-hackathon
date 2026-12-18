@@ -122,7 +122,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
           <Report report={state.report} onClose={onClose} />
         ) : (
           <>
-            <p className="modal-sub">Adds one GRID series to the database on this computer.</p>
+            <p className="modal-sub">Adds one GRID match to the database on this computer.</p>
             <label className="upload-field">
               <span className="filter-label">EVENTS FILE (required)</span>
               <input

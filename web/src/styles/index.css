@@ -94,6 +94,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pick-maps .dim { font-weight: 400; font-size: 11px; }
 .pick-state { text-align: center; font-size: 12px; font-weight: 600; color: var(--accent); border: 1px solid #1b4a66; border-radius: 6px; padding: 4px 0; }
 .pick-state.added { color: var(--dim); border-color: var(--border); }
+.pick-empty { padding: 26px 4px 22px; text-align: center; color: var(--muted); font-size: 14px; }
 
 /* ---------- main column */
 .main { padding: 36px 44px 48px; max-width: 1320px; }
