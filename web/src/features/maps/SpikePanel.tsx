@@ -57,7 +57,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
         </div>
       ) : (
         <>
-          <section className="stats">
+          <section className="stats four">
             <Stat k="Plant rate" v={pctText(m.attack.plant_rate.pct)} sub={vsText(m.attack.plant_rate, 'attack rounds with a plant')} />
             <Stat k="Win after planting" v={pctText(m.attack.post_plant.pct)} tone="accent" sub={vsText(m.attack.post_plant, 'post-plant rounds won')} />
             <Stat
@@ -65,8 +65,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               v={m.attack.time.median == null ? '–' : `${Math.round(m.attack.time.median)} s`}
               sub={`median after barriers drop · league ${m.attack.time.league_median == null ? '–' : `${Math.round(m.attack.time.league_median)} s`}`}
             />
-            <Stat k="Retake win" v={pctText(m.defense.retake.pct)} tone="warm" sub={vsText(m.defense.retake, 'rounds won after the opponent planted')} />
-            <Stat k="Defuses" v={m.defense.defuses.k} sub={`${pctText(m.defense.defuses.pct)} of ${m.defense.opp_plants} opponent plants · league ${pctText(m.defense.defuses.league_pct)}`} />
+            <Stat k="Retake win" v={pctText(m.defense.retake.pct)} tone="warm" sub={retakeText(m.defense.retake, m.defense.defuses.k)} />
           </section>
 
           <section className="spike-grid">
@@ -166,6 +165,12 @@ function StandOut({ r }: { r: Rate }) {
   if (!r.conf) return <span />
   const word = `${r.conf === 'low' ? '' : 'well '}${r.diff >= 0 ? 'above' : 'below'} league`
   return <span className={`vs-tag ${r.diff >= 0 ? 'up' : 'down'}`}>{word}</span>
+}
+
+/** Retakes and defuses are almost always the same rounds: one line, the defuse count only when it differs. */
+function retakeText(r: Rate, defuses: number) {
+  const won = defuses === r.k ? `${r.k} of ${r.n} opponent plants defused` : `${r.k} of ${r.n} opponent plants won back, ${defuses} defused`
+  return `${won} · league ${pctText(r.league_pct)}`
 }
 
 function vsText(r: Rate, what: string) {
