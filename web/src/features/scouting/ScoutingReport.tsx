@@ -71,10 +71,20 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
         <div className="scout-grid">
           <section className="scout-panel">
             <SectionTitle title="Map win rates" detail="95% Wilson-ranked · 3+ games" />
-            <div className="scout-map-pair">
-              <MapRate label="Best" entry={best} empty="No map played 3+ times" />
-              <MapRate label="Weakest" entry={worst} empty={best ? 'Only one map has 3+ games' : 'No map played 3+ times'} />
-            </div>
+            {best ? (
+              <>
+                <div className="scout-map-pair">
+                  <MapRate label="Best" entry={best} tone="good" />
+                  {worst && <MapRate label="Weakest" entry={worst} tone="bad" />}
+                </div>
+                <MapList pool={team.map_pool} />
+              </>
+            ) : (
+              <>
+                <p className="scout-empty">No map played 3+ times yet</p>
+                <MapList pool={team.map_pool} />
+              </>
+            )}
           </section>
 
           <section className="scout-panel scout-findings">
@@ -164,18 +174,30 @@ function SectionTitle({ title, detail }: { title: string; detail: string }) {
   )
 }
 
-function MapRate({ label, entry, empty }: { label: string; entry: MapPoolEntry | null; empty: string }) {
+function MapRate({ label, entry, tone }: { label: string; entry: MapPoolEntry; tone: 'good' | 'bad' }) {
   return (
     <div className="scout-map-rate">
       <span>{label}</span>
-      {entry ? (
-        <>
-          <b>{mapName(entry.map)}</b>
-          <strong>{pctText(entry.win_pct)}</strong>
-          <small>{entry.won}-{entry.lost} · {entry.played} maps</small>
-        </>
-      ) : <small>{empty}</small>}
+      <b>{mapName(entry.map)}</b>
+      <strong className={tone}>{pctText(entry.win_pct)}</strong>
+      <small>{entry.won}-{entry.lost} · {entry.played} maps</small>
     </div>
+  )
+}
+
+/** Every map they played, most played first: map, record, map win %. */
+function MapList({ pool }: { pool: MapPoolEntry[] }) {
+  if (!pool.length) return null
+  return (
+    <ul className="scout-map-list">
+      {pool.map((m) => (
+        <li key={m.map}>
+          <b>{mapName(m.map)}</b>
+          <span>{m.won}-{m.lost}</span>
+          <span>{pctText(m.win_pct)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
