@@ -50,7 +50,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
           <button
             className="team-open"
             onClick={() => onOpen(t.id)}
-            title={tip(`${t.name} · ${t.league}`)}
+            title={`${t.name} · ${t.maps} maps · ${t.league}`}
             aria-label={collapsed ? t.name : undefined}
             aria-current={t.id === activeId ? 'page' : undefined}
           >
@@ -58,7 +58,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
             <span className="team-text">
               <span className="team-name">{t.name}</span>
               <span className="team-meta">
-                {t.league} · {t.maps} maps
+                {t.maps} maps · {t.league}
               </span>
             </span>
           </button>
