@@ -210,15 +210,6 @@ function MatchPage({
             )}
           </p>
         </div>
-        {view === 'viewer' ? (
-          <a className="primary" href={href(id, 'matches', [s.series_id, gameNo, 'utility'])}>
-            Utility in this map →
-          </a>
-        ) : (
-          <a className="primary ghost" href={href(id, 'matches', [s.series_id, gameNo])}>
-            ← Round by round
-          </a>
-        )}
       </div>
 
       <div className="map-tabs">
