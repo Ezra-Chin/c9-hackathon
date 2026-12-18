@@ -7,6 +7,8 @@ import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
 import { MIN_MAPS, rankMaps } from './mapRank'
+import { plural } from '../../lib/text'
+import './team.css'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
@@ -153,11 +155,16 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           <h1>{team.team.name}</h1>
           <p className="lede">
             {note && <b className="patch-note">{note}: </b>}
-            {team.sample.maps} maps ({team.sample.series} matches, {team.sample.rounds.toLocaleString()} rounds) from{' '}
-            {events.slice(0, 2).join(' and ')}
-            {events.length > 2 && ` and ${events.length - 2} more`}, {monthYear(team.sample.first)} –{' '}
-            {monthYear(team.sample.last)}.
-            {team.team.other_names.length > 0 && ` Also played as ${team.team.other_names.join(', ')}.`}
+            {plural(team.sample.maps, 'map')} · {plural(team.sample.series, 'match')} ·{' '}
+            {events.length === 1 ? (
+              events[0]
+            ) : (
+              <span className="lede-tip" title={events.join('\n')}>
+                {plural(events.length, 'event')}
+              </span>
+            )}{' '}
+            · {monthRange(team.sample.first, team.sample.last)}
+            {team.team.other_names.length > 0 && ` · also played as ${team.team.other_names.join(', ')}`}
           </p>
         </div>
         <a className="primary" href={href(team.team.id, 'utility')}>
@@ -185,4 +192,14 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
       <Overview team={team} />
     </>
   )
+}
+
+/** "Jan–Aug 2025", "Oct 2025" (one month), "Nov 2025 – Feb 2026" (two years). */
+function monthRange(first: string, last: string): string {
+  const a = new Date(first)
+  const b = new Date(last)
+  const mon = (d: Date) => d.toLocaleDateString('en-US', { month: 'short' })
+  if (a.getFullYear() !== b.getFullYear()) return `${monthYear(first)} – ${monthYear(last)}`
+  if (a.getMonth() === b.getMonth()) return monthYear(last)
+  return `${mon(a)}–${mon(b)} ${b.getFullYear()}`
 }
