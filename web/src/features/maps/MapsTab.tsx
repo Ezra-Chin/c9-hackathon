@@ -109,13 +109,21 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
         <div className="section-head">
           <h2>First contact on {mapName(map)}</h2>
           <div className="fc-filters">
-            {stats?.by_patch && <RoundTypeSeg value={fcRt} onChange={setFcRt} count={fcCount} bonus />}
-            <div className="seg">
-              {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
-                <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
-                  {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
-                </button>
-              ))}
+            {stats?.by_patch && (
+              <div className="fc-filter">
+                <span className="filter-label">ROUND</span>
+                <RoundTypeSeg value={fcRt} onChange={setFcRt} count={fcCount} bonus />
+              </div>
+            )}
+            <div className="fc-filter">
+              <span className="filter-label">SIDE</span>
+              <div className="seg">
+                {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
+                  <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
+                    {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>

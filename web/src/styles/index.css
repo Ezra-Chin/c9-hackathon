@@ -381,7 +381,10 @@ a.read.across h3 { color: var(--accent); }
 .map-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 8, 13, .95), rgba(5, 8, 13, .55)); }
 .map-hero > * { position: relative; }
 .fc-grid { display: grid; grid-template-columns: 1fr 1fr 340px; gap: 16px; margin-top: 16px; align-items: start; }
-.fc-filters { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.fc-filters { display: flex; gap: 12px 28px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+/* round type and side read as two filters: a small label in front of each button group */
+.fc-filter { display: flex; align-items: center; gap: 10px; }
+.fc-filter .filter-label { margin: 0; }
 .fc-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12.5px; }
 .fc-legend b { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #fff; color: #05080d; font: 700 10px var(--mono); margin-right: 3px; }
 
