@@ -46,7 +46,22 @@ def _rate(k: int, n: int, bk: int, bn: int) -> dict:
 def team_spike(con, tid: str, patches, rt: str | None, league_spike: dict, maps_ref: dict[str, MapInfo],
                league_bonus: dict | None = None) -> dict:
     """{maps: {map: {attack: {...}, defense: {...}}}, settings} for one team (see the module docstring).
-    rt "bonus" reads league_bonus (baseline spike_bonus) instead of league_spike."""
+    rt "bonus" reads league_bonus (baseline spike_bonus) instead of league_spike.
+
+    round_counts = {map: {all, pistol, eco, force, full, bonus: this team's rounds there, attack + defense}}, the
+    same whatever rt is (sample sizes for the round type buttons); "bonus" repeats rounds already under their type,
+    and "all" also holds rounds without a buy snapshot."""
+    round_counts: dict = defaultdict(lambda: dict.fromkeys(("all", *FILTERS), 0))
+    for src, is_bonus in ((league_spike, False), (league_bonus or {}, True)):
+        for (mk, t, _side, r), v in src.items():
+            if t != tid:
+                continue
+            if is_bonus:
+                round_counts[mk]["bonus"] += v["rounds"]
+                continue
+            round_counts[mk]["all"] += v["rounds"]
+            if r in ROUND_TYPES:
+                round_counts[mk][r] += v["rounds"]
     if rt == "bonus":
         league_spike = league_bonus or {}
     ok_rt = (lambda r: True) if not rt else (lambda r: r == rt)  # noqa: E731
@@ -126,5 +141,6 @@ def team_spike(con, tid: str, patches, rt: str | None, league_spike: dict, maps_
             },
         }
     return {"team": tid, "patches": patches, "round_type": rt, "maps": maps_out,
+            "round_counts": {mk: round_counts[mk] for mk in sorted(round_counts)},
             "settings": {"heatmap_bins": HEATMAP_BINS, "plant_timing": [lab for *_, lab in PLANT_TIMING],
                          "round_types": list(ROUND_TYPES), "filters": list(FILTERS)}}

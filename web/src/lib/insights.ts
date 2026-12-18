@@ -83,6 +83,8 @@ export interface SpikeFile {
   team: string
   round_type: RoundType | 'bonus' | null
   maps: Record<string, SpikeMap>
+  /** this team's rounds per map and filter (attack + defense), whatever round type was asked for */
+  round_counts: Record<string, Record<RoundTypeFilter, number>>
   settings: { heatmap_bins: number; plant_timing: string[]; round_types: RoundType[] }
 }
 

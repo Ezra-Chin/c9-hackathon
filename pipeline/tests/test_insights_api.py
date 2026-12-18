@@ -86,6 +86,21 @@ def test_spike_bonus_filter(client):
     assert (them["attack"]["rounds"], them["defense"]["rounds"]) == (0, 1)
 
 
+def test_spike_round_counts(client):
+    # sample sizes for the round type buttons: the same whatever rt is, attack + defense rounds per map
+    d = client.get(f"/api/spike/{US}").json()
+    haven = d["round_counts"]["haven"]
+    assert set(haven) == {"all", "pistol", "eco", "force", "full", "bonus"}
+    assert haven["all"] == 12 + 4                                   # attack + defense rounds on Haven
+    assert sum(haven[t] for t in ("pistol", "eco", "force", "full")) == haven["all"]   # bonus is never in All
+    assert haven["bonus"] == 0 and d["round_counts"]["lotus"]["bonus"] == 1
+    for rt in ("full", "bonus", "eco"):
+        assert client.get(f"/api/spike/{US}", params={"rt": rt}).json()["round_counts"] == d["round_counts"], rt
+    full = client.get(f"/api/spike/{US}", params={"rt": "full"}).json()["maps"]["haven"]
+    assert haven["full"] == full["attack"]["rounds"] + full["defense"]["rounds"]
+    assert list(client.get(f"/api/spike/{US}", params={"patches": "12.07"}).json()["round_counts"]) == ["haven"]
+
+
 def test_spike_unknown_round_type_means_every_round(client):
     d = client.get(f"/api/spike/{US}", params={"rt": "bogus"})
     assert d.status_code == 200 and d.json()["round_type"] is None

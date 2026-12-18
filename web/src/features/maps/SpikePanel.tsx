@@ -18,7 +18,8 @@ const SMALL = 15
 export function SpikePanel({ teamId, map, query }: { teamId: string; map: string; query: Record<string, string> }) {
   const { sel, note } = usePatch()
   const rt = roundFilterOf(query.rt)
-  const key = `${teamId}|${sel ? [...sel].sort().join(',') : 'all'}|${rt}`
+  const base = `${teamId}|${sel ? [...sel].sort().join(',') : 'all'}`
+  const key = `${base}|${rt}`
   const [state, setState] = useState<{ key: string; data: SpikeFile | null } | null>(null)
   useEffect(() => {
     let live = true
@@ -36,12 +37,15 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
 
   const data = state?.key === key ? state.data : undefined
   const m = data?.maps[map]
+  // sample sizes on the buttons: the same for every round type, so keep the last ones while the next type loads
+  const counts = state?.key.startsWith(`${base}|`) && state.data ? (state.data.round_counts?.[map] ?? null) : undefined
+  const count = counts === undefined ? undefined : (t: RoundTypeFilter) => counts?.[t] ?? 0
   const rtWord = rt === 'all' ? '' : ` ${ROUND_TYPE_LABEL[rt].toLowerCase()}`
   return (
     <section className="section" id="spike">
       <div className="section-head">
         <h2>Spike on {mapName(map)}</h2>
-        <RoundTypeSeg value={rt} onChange={setRt} bonus />
+        <RoundTypeSeg value={rt} onChange={setRt} count={count} bonus />
       </div>
       {data === undefined ? (
         <p className="dim">Loading spike numbers…</p>
