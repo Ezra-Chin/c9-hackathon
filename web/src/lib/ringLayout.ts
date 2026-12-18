@@ -3,17 +3,15 @@
 // Works in pixels at the minimap's real width. Each badge tries the ring's edge first, then steps further out
 // (with a thin leader line back to its ring); every candidate is scored and the cheapest one wins.
 
+import { layoutCallouts, type CalloutPos } from './calloutLayout'
+
 export interface RingSpot {
   x: number // 0-1 across the minimap
   y: number // 0-1 down the minimap
   size: number // ring diameter, px
 }
 
-export interface Label {
-  name: string
-  x: number // 0-1 across the minimap
-  y: number // 0-1 down the minimap
-}
+export type Label = CalloutPos
 
 export interface Badge {
   dx: number // px from the ring's centre
@@ -24,13 +22,14 @@ export interface Badge {
 const NOMINAL_W = 640 // px, when the minimap hasn't been measured yet
 const BADGE = 22 // px: badge diameter + a little air
 const ANGLES = [-45, -135, 45, 135, -90, 90, 0, 180, -22, -158, 22, 158, -68, -112, 68, 112].map((d) => (d * Math.PI) / 180)
-const STEPS = [2, 14, 28, 44, 62] // px beyond the ring's edge
+const STEPS = [2, 14, 28, 44, 62, 84] // px beyond the ring's edge
 
 /** Badge offsets from each ring's centre, in the same order as `spots` (rank 1 first gets the best place). */
 export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width = 0): Badge[] {
   const W = width || NOMINAL_W
   const font = W < 520 ? 10 : 10.5
-  const boxes = labels.map((l) => {
+  // the callout names actually drawn (same layout as CalloutLabels), not every callout
+  const boxes = layoutCallouts(labels, W, font).map((l) => {
     const w = l.name.length * font * 0.66 + 6
     const h = font * 1.5
     return { x0: l.x * W - w / 2, x1: l.x * W + w / 2, y0: l.y * W - h / 2, y1: l.y * W + h / 2 }
@@ -56,7 +55,7 @@ export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width =
           if (j !== k && Math.hypot(bx - o.x, by - o.y) < o.r + br) cost += 150
         })
         // not on a callout name
-        for (const b of boxes) if (bx + br > b.x0 && bx - br < b.x1 && by + br > b.y0 && by - br < b.y1) cost += 120
+        for (const b of boxes) if (bx + br > b.x0 && bx - br < b.x1 && by + br > b.y0 && by - br < b.y1) cost += 300
         if (cost < best.cost) best = { dx, dy, leader: step > STEPS[0], cost }
       }
     }
