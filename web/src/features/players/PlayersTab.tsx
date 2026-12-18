@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { agentName, mapName, pctText, weaponName, type PlayerStats, type Side, type StatsFile, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
+import { plural } from '../../lib/text'
 import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
 import { GUN_TYPE_LABEL, GUN_TYPE_ORDER, usePlayerProfile, type PlayerProfile, type ProfileGun } from './playerProfile'
 
@@ -35,17 +36,15 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
         <table className="ptable">
           <thead>
             <tr>
-              <th className="l">Main agent (player)</th>
-              <th>Maps</th>
-              <th>Rounds</th>
-              <th className="l">Agents (maps)</th>
+              <th className="l" title="main agent (player)">Player</th>
+              <th title="maps (rounds)">Maps</th>
+              <th className="l" title="agents played (maps)">Agents</th>
               <th title="kills / deaths / assists">K / D / A</th>
               <th title="kills per round">KPR</th>
               <th title="average damage per round">ADR</th>
               <th title="average combat score (estimate)">ACS≈</th>
-              <th title="first kills of the round">FK</th>
-              <th title="first deaths of the round">FD</th>
-              <th>FK−FD</th>
+              <th title="first kills / first deaths of the round">FK / FD</th>
+              <th title="first kills minus first deaths">FK−FD</th>
               <th title="kills with the Operator">Op K</th>
               <th title="rounds holding an Operator when the buy phase ended">Op buy</th>
             </tr>
@@ -57,20 +56,23 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                   <a href={href(id, 'players', [p.id])}>
                     <AgentWho agent={p.agents[0]?.agent} player={p.name} />
                   </a>
-                  {!p.current && <span className="tag">not in last map</span>}
-                  {p.maps < SMALL_MAPS && <SampleWarn>{p.maps} map{p.maps === 1 ? '' : 's'}</SampleWarn>}
+                  {(!p.current || p.maps < SMALL_MAPS) && (
+                    <div className="dim small">
+                      {!p.current && 'not in last map'}
+                      {p.maps < SMALL_MAPS && <SampleWarn>{plural(p.maps, 'map')}</SampleWarn>}
+                    </div>
+                  )}
                 </td>
-                <td>{p.maps}</td>
-                <td>{p.rounds}</td>
+                <td title={plural(p.rounds, 'round')}>{p.maps}</td>
                 <td className="l">
                   <span className="agent-row">
-                    {p.agents.slice(0, 4).map((a) => (
+                    {p.agents.slice(0, 3).map((a) => (
                       <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${a.maps} maps`}>
                         <AgentIcon agent={a.agent} size={22} />
                         {a.maps}
                       </span>
                     ))}
-                    {p.agents.length > 4 && <span className="dim small">+{p.agents.length - 4}</span>}
+                    {p.agents.length > 3 && <span className="dim small" title={p.agents.slice(3).map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')}>+{p.agents.length - 3}</span>}
                   </span>
                 </td>
                 <td className="mono">
@@ -79,8 +81,9 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                 <td>{p.kpr?.toFixed(2) ?? '–'}</td>
                 <td>{p.adr?.toFixed(0) ?? '–'}</td>
                 <td>{p.acs ?? '–'}</td>
-                <td>{p.fk}</td>
-                <td>{p.fd}</td>
+                <td className="mono">
+                  {p.fk} / {p.fd}
+                </td>
                 <td className={p.fk_fd > 0 ? 'pos' : p.fk_fd < 0 ? 'neg' : ''}>{p.fk_fd > 0 ? `+${p.fk_fd}` : p.fk_fd}</td>
                 <td>{p.op_kills}</td>
                 <td>{pctText(p.op_buy_pct)}</td>
