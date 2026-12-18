@@ -477,22 +477,6 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
             {layers.length > 0 && ` · ${layers.length} data ${layers.length === 1 ? 'layer' : 'layers'} under the drawing`}
           </div>
         )}
-        <div className="map-legend">
-          <span>
-            <i style={{ background: TEAM_COLOUR.us }} />
-            Us
-          </span>
-          <span>
-            <i style={{ background: TEAM_COLOUR.them }} />
-            Them ({team.team.name})
-          </span>
-          {UTIL_KINDS.filter((k) => k !== 'other').map((k) => (
-            <span key={k}>
-              <i style={{ background: UTIL[k].stroke }} />
-              {UTIL[k].label}
-            </span>
-          ))}
-        </div>
         <div className="pb-quick">
           Data for {mapName(meta.map)}: <a href={href(team.team.id, 'maps', [meta.map])}>map page + first contact</a> ·{' '}
           <a href={href(team.team.id, 'utility', [], { map: meta.map })}>utility</a> ·{' '}
