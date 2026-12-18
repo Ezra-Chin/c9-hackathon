@@ -20,6 +20,8 @@
 }
 
 * { box-sizing: border-box; }
+/* always keep room for the scrollbar, so the header doesn't jump between short and long pages */
+html { scrollbar-gutter: stable; }
 body { margin: 0; min-width: 1200px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 
