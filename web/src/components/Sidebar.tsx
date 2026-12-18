@@ -1,4 +1,5 @@
 // Left sidebar: the coach's "My teams" list and the "+ Add team" picker.
+// Collapsible to a narrow icon rail (team badges + icons, names as tooltips); the choice is kept in localStorage.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -7,6 +8,8 @@ import { useUpload } from '../lib/upload'
 import { LegalFooter } from '../features/legal/Legal'
 
 interface Props {
+  collapsed: boolean
+  onToggle: () => void
   myTeams: string[]
   activeId: string | null
   onOpen: (id: string) => void
@@ -14,22 +17,40 @@ interface Props {
   onRemove: (id: string) => void
 }
 
-export function Sidebar({ myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
+export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
   const [picking, setPicking] = useState(false)
   const upload = useUpload()
   const teams = myTeams.map(teamById).filter((t): t is TeamSummary => !!t)
+  // names/labels become hover tooltips only when the text is hidden
+  const tip = (text: string) => (collapsed ? text : undefined)
 
   return (
-    <aside className="sidebar">
+    <aside className={collapsed ? 'sidebar collapsed' : 'sidebar'} aria-label="My teams">
       <div className="brand">
-        <img src="/favicon.svg" alt="" /> RECON
+        <img src="/favicon.svg" alt="" />
+        <span className="brand-name">RECON</span>
+        <button
+          className="sidebar-toggle"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          <ChevronIcon />
+        </button>
       </div>
 
       <div className="nav-label">MY TEAMS</div>
       {teams.length === 0 && <div className="empty-teams">No teams yet. Add one to start scouting.</div>}
       {teams.map((t) => (
         <div key={t.id} className={t.id === activeId ? 'team-item active' : 'team-item'}>
-          <button className="team-open" onClick={() => onOpen(t.id)}>
+          <button
+            className="team-open"
+            onClick={() => onOpen(t.id)}
+            title={tip(`${t.name} · ${t.league}`)}
+            aria-label={collapsed ? t.name : undefined}
+            aria-current={t.id === activeId ? 'page' : undefined}
+          >
             <span className="team-badge">{initials(t.name)}</span>
             <span className="team-text">
               <span className="team-name">{t.name}</span>
@@ -43,12 +64,19 @@ export function Sidebar({ myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
           </button>
         </div>
       ))}
-      <button className="add-team" onClick={() => setPicking(true)}>
-        + Add team
+      <button className="add-team" onClick={() => setPicking(true)} title={tip('Add team')} aria-label={collapsed ? 'Add team' : undefined}>
+        <PlusIcon />
+        <span className="side-label">Add team</span>
       </button>
 
-      <button className="add-team upload-btn" onClick={upload} title="Add a new GRID match file to the local database">
-        ⬆ Upload match
+      <button
+        className="add-team upload-btn"
+        onClick={upload}
+        title={collapsed ? 'Upload match' : 'Add a new GRID match file to the local database'}
+        aria-label={collapsed ? 'Upload match' : undefined}
+      >
+        <UploadIcon />
+        <span className="side-label">Upload match</span>
       </button>
 
       <LegalFooter />
@@ -146,6 +174,35 @@ function AddTeamModal({
     document.body,
   )
 }
+
+// Small inline icons (no icon library in the project); they inherit the text colour.
+const iconProps = {
+  width: 16,
+  height: 16,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+  className: 'side-icon',
+}
+const ChevronIcon = () => (
+  <svg {...iconProps}>
+    <path d="M10 3.5 5.5 8l4.5 4.5" />
+  </svg>
+)
+const PlusIcon = () => (
+  <svg {...iconProps}>
+    <path d="M8 3v10M3 8h10" />
+  </svg>
+)
+const UploadIcon = () => (
+  <svg {...iconProps}>
+    <path d="M8 10.5V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" />
+  </svg>
+)
 
 /** "Cloud9 GC" -> "CG", "Sentinels" -> "SE": a short badge for team lists. */
 function initials(name: string) {

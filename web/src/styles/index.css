@@ -23,7 +23,9 @@
 body { margin: 0; min-width: 1200px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 
-.app { display: grid; grid-template-columns: 256px 1fr; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .18s ease; }
+.app.rail { grid-template-columns: 64px minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) { .app { transition: none; } }
 
 /* ---------- sidebar: My teams */
 .sidebar {
@@ -52,6 +54,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .team-remove:hover { color: var(--hot); }
 .add-team { margin-top: 6px; padding: 9px 12px; border-radius: 8px; border: 1px dashed #24405a; background: none; color: var(--accent); text-align: left; font-weight: 500; }
 .add-team:hover { background: #0b1a28; }
+
+/* collapse toggle + icon rail (.sidebar.collapsed) */
+.brand-name { flex: 1; white-space: nowrap; }
+.sidebar-toggle { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; border: 1px solid transparent; background: none; color: var(--muted); }
+.sidebar-toggle:hover { background: var(--panel); border-color: var(--border); color: var(--text); }
+.sidebar-toggle svg { transition: transform .18s ease; }
+.sidebar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.side-icon { flex: none; }
+.add-team { display: flex; align-items: center; gap: 8px; }
+.side-label { white-space: nowrap; }
+.sidebar.collapsed { padding: 24px 10px; overflow-x: hidden; }
+.sidebar.collapsed .brand { flex-direction: column; gap: 14px; padding: 0 0 12px; }
+.sidebar.collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+.sidebar.collapsed :is(.brand-name, .nav-label, .empty-teams, .team-text, .team-remove, .side-label, .legal) { display: none; }
+.sidebar.collapsed .team-open { justify-content: center; padding: 6px 0; }
+.sidebar.collapsed .add-team { justify-content: center; padding: 9px 0; }
+.sidebar.collapsed .team-item + .add-team { margin-top: 10px; }
 .dim { color: var(--dim); }
 .small { font-size: 12px; }
 
