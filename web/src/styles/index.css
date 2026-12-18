@@ -348,6 +348,8 @@ a.read.across h3 { color: var(--accent); }
 .ptable tbody tr { cursor: pointer; }
 .ptable tbody tr:hover { background: var(--panel-2); }
 .ptable tr.past { opacity: .6; }
+.ptable tbody tr.static { cursor: default; }
+.ptable tbody tr.group-row td { background: var(--panel-2); font: 700 13px var(--display); }
 .ptable td a { color: inherit; }
 .ptable .pos { color: var(--accent); font-weight: 600; }
 .ptable .neg { color: var(--warm); font-weight: 600; }

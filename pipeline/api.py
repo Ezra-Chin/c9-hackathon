@@ -14,6 +14,7 @@ Endpoints (the JSON shapes are the ones the website reads; see web/src/lib/data.
     GET  /api/utility/{team}                      which map + agent utility summaries exist
     GET  /api/utility/{team}/{map}_{agent}.json   one utility summary;  .../points = the raw cast points (dots)
     GET  /api/weapons/{gun}/{team}                every kill with that gun, both positions (Pinpoint view)
+    GET  /api/player/{team}/{player}?patches=     one player: every gun, opening duels, agents (queries/player.py)
     GET  /api/match/index                         every game the Match Viewer can open
     GET  /api/match/{series}_{game}.json          one game, round by round
     GET  /api/insights/{team}?patches=            key findings vs the league baseline (insights_api.py)
@@ -54,6 +55,7 @@ from common import OUT, REPO, UPLOADS, ZSTD_MAGIC
 from geometry import load_maps
 from queries import match as q_match
 from queries import names as q_names
+from queries import player as q_player
 from queries import stats as q_stats
 from queries import teams as q_teams
 from queries import utility as q_utility
@@ -244,6 +246,21 @@ class Store:
             raise NotFound(f"gun {gun}")
         return b
 
+    def player(self, tid: str, pid: str, patches: tuple[str, ...] | None = None) -> bytes:
+        maps = self.base()["by_team"].get(tid)
+        if not maps:
+            raise NotFound(f"team {tid}")
+        if not any(p["id"] == pid for m in maps for t in m["teams"] if t["id"] == tid for p in t["players"]):
+            raise NotFound(f"player {pid} in team {tid}")
+
+        def compute():
+            with self.cursor() as con:
+                data = q_player.player_profile(con, tid, insights_api.team_name(self, tid), pid, maps, patches)
+            # in the team but not on the picked patches: an empty profile (the page shows "–")
+            return dumps(data or {"player": None, "agents": [], "guns": [], "types": [], "opening": None,
+                                  "patches": list(patches) if patches is not None else None})
+        return self.cached(("player", tid, pid, patches), compute)
+
     def _utility(self, tid: str) -> dict:
         base = self.base()
         if tid not in base["by_team"]:
@@ -430,6 +447,11 @@ def utility_points(tid: str, file: str):
 @app.get("/api/weapons/{gun}/{tid}")
 def weapon(gun: str, tid: str):
     return respond(get_store().weapon, gun, tid)
+
+
+@app.get("/api/player/{tid}/{pid}")
+def player(tid: str, pid: str, patches: str | None = None):
+    return respond(get_store().player, tid, pid, insights_api.parse_patches(patches))
 
 
 @app.get("/api/match/index")
