@@ -1,8 +1,9 @@
-// Weapons tab → "Timing and aggression": for the chosen gun, how each player's kills split over 0-20 s / 20-40 s /
-// 40 s+ and how many were aggressive (shot from further forward than the league's median kill with that gun on that
-// map and side; pipeline/queries/aggression.py). Three levels:
-//   1. "The read": brief-style sentences ("Jett (OXY) holds aggressive angles at B Main on Pearl: 70% of Op kills
-//      0-20s"), from the strongest player x spot rows on the chosen map, else from player-level numbers;
+// Weapons tab → "Timing and aggression": for the chosen gun, how each player's kills split over Early / Mid / Late
+// (0-20 s / 20-40 s / 40 s+) and how many were Forward ("aggressive" in the data: shot from further forward than the
+// league's median kill with that gun on that map and side; pipeline/queries/aggression.py) or Deep. Three levels:
+//   1. "The read": one line each ("Jett (OXY) Haven · Deep · defense  8 of 10 kills from a deep spot · early-heavy: 4 of
+//      10 in the first 20s (most players 28%)"), from the strongest player x spot rows on the chosen map, else from
+//      player-level numbers; counts out of the total, never two percentages that look like they should add up;
 //   2. per player on every map (enough kills for a real read), each next to its league baseline;
 //   3. per player x spot on the chosen map.
 // Follows the page's player / side / first-kills filters and the patch filter (the cube is per patch).
@@ -110,40 +111,44 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
     const shares = r.t.map((n) => (100 * n) / r.kills)
     let i = shares.indexOf(Math.max(...shares))
     let best = 5
+    let standout = false
     shares.forEach((sh, j) => {
       const l = r.lt?.[j]
       if (l != null && sh - l > best && r.t[j] >= 3) {
         best = sh - l
         i = j
+        standout = true
       }
     })
-    return i
+    return { i, standout }
   }
   // how much a row says: distance from the league's 50/50 split, weighted by sample (~ a z-score)
   const lean = (r: Row) => {
     const a = aggPct(r)
     return a == null ? 0 : (Math.abs(a - 50) / 50) * Math.sqrt(r.agg + r.pas)
   }
-  const sentence = (r: Row, where: string) => {
-    const i = peak(r)
+  const killNoun = fbOnly ? 'first kills' : 'kills'
+  // one line per read: "Haven · Deep · defense — 8 of 10 kills from deep spots · early-heavy: 4 of 10 in the first 20s (most players 28%)"
+  const readLine = (r: Row) => {
+    const { i, standout } = peak(r)
     const st = styleOf(r)
-    const a = aggPct(r)
-    const verb = st === 'aggressive' ? 'holds aggressive angles' : st === 'passive' ? 'plays passive, deep angles' : 'mixes aggressive and passive angles'
+    const word = timeWord(labels, i)
     const l = r.lt?.[i]
     return (
       <>
-        <b>
-          {nameOf(r.player)} {verb} {where}
+        {r.player && <AgentWho agent={whoOf(r.player)} player={nameOf(r.player)} size={22} />}
+        <b className="aggr-where">
+          {r.spot ? `${r.spot}, ${mapName(r.map)}` : r.map ? mapName(r.map) : 'Every map'} · <span className={`style-tag ${st}`}>{STYLE_WORD[st]}</span> · {SIDE_WORD[r.side]}
         </b>
-        : {pctText((100 * r.t[i]) / r.kills)} of {killWord} {labels[i]}
-        {l != null && <span className="dim"> (league {pctText(l)})</span>}, {pctText(st === 'passive' && a != null ? 100 - a : a)}{' '}
-        {st === 'passive' ? 'passive' : 'aggressive'} (n = {r.kills}, {SIDE_WORD[r.side]}).
+        <span className="aggr-detail">
+          {spotCounts(r, st, killNoun)} · {standout ? `${word.toLowerCase()}-heavy` : `mostly ${word.toLowerCase()}`}: {r.t[i]} of {r.kills} {timePhrase(labels, i)}
+          {l != null && <span className="dim"> (most players {pctText(l)})</span>}
+        </span>
       </>
     )
   }
   // the read: the clearest rows among (spot on this map) / (player on one map) / (player on every map), at most
   // one per player x side x map, the most telling first; mixed rows only if nothing clearer exists
-  const where = (r: Row) => (r.spot ? `at ${r.spot} on ${mapName(r.map)}` : r.map ? `on ${mapName(r.map)}` : 'on every map')
   const cands = [
     ...spots.filter((r) => r.kills >= MIN_READ_KILLS),
     ...[...byPlayerMap.values()].filter((r) => r.kills >= MIN_READ_KILLS),
@@ -156,17 +161,28 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
     reads.push(r)
   }
 
+  const info =
+    `Forward = shot from further forward than the league's median ${G} kill on that map and side; Deep = further back. ` +
+    `${labels.map((lab, i) => `${timeWord(labels, i)} = ${lab}`).join(', ')} after barriers drop. ` +
+    `Tick on the bar = every team's split. Spot = nearest callout to the shooter.`
   return (
     <section className="section">
       <div className="section-head">
-        <h2>Timing and aggression: {G}</h2>
-        <span className="dim">aggressive = shot from further forward than the league's median {G} kill on that map and side</span>
+        <h2>
+          Timing and aggression: {G}{' '}
+          <span className="info-tip" tabIndex={0} title={info} aria-label={info}>
+            i
+          </span>
+        </h2>
+        <TimeLegend labels={labels} />
       </div>
       {reads.length > 0 && (
         <div className="card read aggr-reads">
           <div className="eyebrow">The read</div>
           {reads.map((r) => (
-            <p key={`${r.player}|${r.side}|${r.map}|${r.spot}`}>{sentence(r, where(r))}</p>
+            <div key={`${r.player}|${r.side}|${r.map}|${r.spot}`} className="aggr-read">
+              {readLine(r)}
+            </div>
           ))}
         </div>
       )}
@@ -174,19 +190,15 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
       {players.length > 0 && (
         <div className="card list-card aggr-card">
           <h3 className="sub-h">Per player, every map</h3>
-          <AggrHead labels={labels} />
           {players.map((r) => (
-            <AggrRow key={`${r.player}|${r.side}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={SIDE_WORD[r.side]} />
+            <AggrRow key={`${r.player}|${r.side}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={SIDE_WORD[r.side]} noun={killNoun} />
           ))}
         </div>
       )}
 
       <div className="card list-card aggr-card">
         <h3 className="sub-h">
-          Per spot on {mapName(map)}{' '}
-          <span className="dim small">
-            · {total} {killWord} · spot = nearest callout to the shooter
-          </span>
+          Per spot on {mapName(map)} <span className="dim small">· {total} {total === 1 ? killWord.replace(/s$/, '') : killWord}</span>
         </h3>
         {total === 0 ? (
           <div className="dim small">
@@ -194,21 +206,15 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
           </div>
         ) : (
           <>
-            <AggrHead labels={labels} />
             {(['defender', 'attacker'] as Side[])
               .filter((s) => sideTot[s].kills > 0)
               .map((s) => (
-                <AggrRow key={s} r={sideTot[s]} labels={labels} name={`All ${SIDE_WORD[s]}`} where={`whole team on ${mapName(map)}`} />
+                <AggrRow key={s} r={sideTot[s]} labels={labels} name="Whole team" where={SIDE_WORD[s]} noun={killNoun} />
               ))}
             {spots.length === 0 && <div className="dim small">No player has {MIN_SPOT_KILLS}+ kills from one spot here.</div>}
             {spots.map((r) => (
-              <AggrRow key={`${r.player}|${r.side}|${r.spot}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={`${r.spot} · ${SIDE_WORD[r.side]}`} />
+              <AggrRow key={`${r.player}|${r.side}|${r.spot}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={`${r.spot} · ${SIDE_WORD[r.side]}`} noun={killNoun} />
             ))}
-            {spots.length > 0 && spots[0].kills < 10 && (
-              <p className="dim small">
-                <SampleWarn>small sample</SampleWarn> spots with fewer than 10 kills are hints, not habits.
-              </p>
-            )}
           </>
         )}
       </div>
@@ -216,46 +222,82 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
   )
 }
 
-function AggrHead({ labels }: { labels: string[] }) {
+const STYLE_WORD: Record<ReturnType<typeof styleOf>, string> = { aggressive: 'Forward', passive: 'Deep', mixed: 'Mixed', unknown: 'No spot' }
+const TIME_WORDS = ['Early', 'Mid', 'Late']
+/** Early / Mid / Late for the usual three buckets, else the bucket's own label */
+const timeWord = (labels: string[], i: number) => (labels.length === 3 ? TIME_WORDS[i] : labels[i])
+/** "in the first 20s" / "at 20-40s" / "after 40s" (from the bucket labels "0-20s", "20-40s", "40s+") */
+function timePhrase(labels: string[], i: number) {
+  const lab = labels[i] ?? ''
+  const m0 = /^0-(\d+)s$/.exec(lab)
+  if (m0) return `in the first ${m0[1]}s`
+  const mPlus = /^(\d+)s\+$/.exec(lab)
+  if (mPlus) return `after ${mPlus[1]}s`
+  return `at ${lab}`
+}
+/** Deep / forward kills as counts out of the kills with a known spot: "8 of 10 kills from deep spots". */
+function spotCounts(r: Row, st: ReturnType<typeof styleOf>, noun: string) {
+  const known = r.agg + r.pas
+  const of = known === r.kills ? `${r.kills} ${noun}` : `${known} with a known spot`
+  if (st === 'aggressive') return `${r.agg} of ${of} from a forward spot`
+  if (st === 'passive') return `${r.pas} of ${of} from a deep spot`
+  if (st === 'mixed') return `${r.pas} of ${of} deep, ${r.agg} forward`
+  return `no known spot for these ${r.kills} ${noun}`
+}
+
+function TimeLegend({ labels }: { labels: string[] }) {
   return (
-    <div className="aggr-row aggr-headrow dim small">
-      <span>Player · where</span>
-      <span>Kills</span>
-      <span>{labels.join(' / ')} (tick = league)</span>
-      <span>Aggressive</span>
-      <span>Style</span>
-    </div>
+    <span className="aggr-legend dim small">
+      {labels.map((lab, i) => (
+        <span key={lab} title={lab}>
+          <i className={`tseg t${i}`} /> {timeWord(labels, i)}
+        </span>
+      ))}
+      <span>
+        <i className="tick-key" /> most players
+      </span>
+    </span>
   )
 }
 
-function AggrRow({ r, labels, agent, name, where }: { r: Row; labels: string[]; agent?: string; name: string; where: string }) {
+const FEW_KILLS = 10
+
+function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: string[]; agent?: string; name: string; where: string; noun: string }) {
   const st = styleOf(r)
   const known = r.agg + r.pas
+  const tagTip =
+    st === 'unknown'
+      ? `no known spot for these ${r.kills} ${noun}`
+      : `${r.agg} of ${known} forward, ${r.pas} deep` + (known < r.kills ? ` (${r.kills - known} without a known spot)` : '')
   return (
     <div className="aggr-row">
-      <span>
+      <span className="aggr-who">
         {agent ? <AgentWho agent={agent} player={name} size={22} /> : <b>{name}</b>}
-        <span className="dim small"> · {where}</span>
+        <span className="dim small">· {where}</span>
       </span>
-      <span>{r.kills}</span>
-      <span className="tbar-wrap" title={labels.map((lab, i) => `${lab}: ${r.t[i]} (${pctText((100 * r.t[i]) / r.kills)}; league ${pctText(r.lt?.[i])})`).join(', ')}>
+      <span className="aggr-n">
+        {r.kills} {r.kills === 1 ? noun.replace(/s$/, '') : noun}
+        {r.kills < FEW_KILLS && <SampleWarn>few kills</SampleWarn>}
+      </span>
+      <span
+        className="tbar-wrap"
+        title={labels.map((lab, i) => `${timeWord(labels, i)} (${lab}): ${r.t[i]} of ${r.kills} · most players ${pctText(r.lt?.[i])}`).join('\n')}
+      >
         <span className="tbar">
           {r.t.map((n, i) => (
             <span key={i} className={`tseg t${i}`} style={{ width: `${(100 * n) / r.kills}%` }}>
-              {n && (100 * n) / r.kills >= 12 ? pctText((100 * n) / r.kills) : ''}
+              {n && (100 * n) / r.kills >= 15 ? pctText((100 * n) / r.kills) : ''}
             </span>
           ))}
         </span>
-        {/* the league's cumulative timing shares as ticks: where its 0-20s | 20-40s | 40s+ boundaries fall */}
+        {/* the league's cumulative timing shares as ticks: where its early | mid | late boundaries fall */}
         {r.lt?.slice(0, -1).map((_, i) => (
           <span key={i} className="tbar-tick" style={{ left: `${r.lt!.slice(0, i + 1).reduce<number>((x, y) => x + (y ?? 0), 0)}%` }} />
         ))}
       </span>
-      <span>
-        {pctText(aggPct(r))}
-        {known < r.kills && <span className="dim small"> ({known} placed)</span>}
+      <span className={`style-tag ${st}`} title={tagTip}>
+        {STYLE_WORD[st]}
       </span>
-      <span className={`style-tag ${st}`}>{st}</span>
     </div>
   )
 }

@@ -30,14 +30,27 @@
 #spike { scroll-margin-top: 120px; }
 
 /* ---------- weapons: timing and aggression */
-.aggr-reads p { margin: 6px 0 0; }
+.aggr-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid #16324a; font-size: 14px; }
+.eyebrow + .aggr-read { border-top: none; padding-top: 6px; }
+.aggr-where { white-space: nowrap; }
+.aggr-where .style-tag { font-size: 12.5px; }
+.aggr-detail { color: #c4cfdb; }
+.aggr-legend { display: flex; gap: 14px; align-items: center; }
+.aggr-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.aggr-legend .tseg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.aggr-legend .tick-key { display: inline-block; width: 2px; height: 14px; background: #fff; border-radius: 1px; }
+.info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border: 1px solid var(--border); border-radius: 50%; font: 600 11px var(--mono); color: var(--muted); vertical-align: middle; cursor: help; }
+.info-tip:hover, .info-tip:focus { color: var(--text); border-color: var(--accent); outline: none; }
 .aggr-card { margin-top: 14px; }
 .aggr-card .sub-h { margin-top: 0; }
 .tbar-wrap { position: relative; display: block; }
 .tbar-tick { position: absolute; top: -3px; width: 2px; height: 26px; background: #fff; opacity: .85; transform: translateX(-1px); border-radius: 1px; }
 .op-time .side-n { white-space: nowrap; }
-.aggr-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 60px minmax(0, 1.4fr) 90px 100px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
-.aggr-headrow { border-top: none; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.aggr-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1.6fr) 72px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.aggr-row:first-of-type { border-top: none; }
+.aggr-who { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+.aggr-n { white-space: nowrap; }
+.aggr-row .style-tag { text-align: right; cursor: help; }
 .tbar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: #15202d; }
 .tseg { display: grid; place-items: center; font: 600 11px var(--mono); color: #04121c; overflow: hidden; white-space: nowrap; }
 .tseg.t0 { background: #00aeef; }
