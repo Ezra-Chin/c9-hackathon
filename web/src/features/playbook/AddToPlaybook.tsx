@@ -8,6 +8,7 @@ import { Dropdown } from '../../components/Dropdown'
 import { createPortal } from 'react-dom'
 import { mapName, teamById } from '../../lib/data'
 import { href } from '../../lib/state'
+import { plural } from '../../lib/text'
 import { addEvidence, createBoard, listBoards } from './api'
 import './playbook.css'
 import { boardMaps } from './boardMaps'
@@ -101,7 +102,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
         {done ? (
           <div className="pb-picker-done">
             <p>
-              On <b>{done.title}</b> ({mapName(done.map)}), now with {done.evidence.length} {done.evidence.length === 1 ? 'piece' : 'pieces'} of evidence
+              On <b>{done.title}</b> ({mapName(done.map)}), now with {plural(done.evidence.length, 'piece')} of evidence
               {evidence.layer && done.map === evidence.layer.map && ', and its data is drawn as a layer under the board'}.
             </p>
             <div className="upload-actions">
@@ -141,7 +142,6 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
                 Create + add
               </button>
             </div>
-            <p className="modal-sub">Boards are saved on this computer only (pipeline/out/playbook.duckdb).</p>
           </>
         )}
       </div>

@@ -305,7 +305,6 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
     [],
   )
   const draftShape = draft && (tool === 'arrow' || tool === 'zone') ? { kind: tool, points: cursor ? [...draft, cursor] : draft, colour, dashed } : null
-  const toolInfo = TOOLS.find((t) => t.id === tool)!
 
   return (
     <div className="pb-editor">
@@ -343,27 +342,32 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
               </button>
             ))}
             <span className="pb-sep" />
-            <button onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">
-              ↶
-            </button>
-            <button onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Y)">
-              ↷
-            </button>
-            <button onClick={() => items.length && history.set(() => [])} disabled={!items.length} title="Clear the drawing (Ctrl+Z brings it back)">
-              Clear
-            </button>
+            <span className="pb-group">
+              <button onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">
+                ↶
+              </button>
+              <button onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Y)">
+                ↷
+              </button>
+              <button onClick={() => items.length && history.set(() => [])} disabled={!items.length} title="Clear the drawing (Ctrl+Z brings it back)">
+                Clear
+              </button>
+            </span>
             <span className="pb-sep" />
             <label className={callouts ? 'pb-check on' : 'pb-check'} title="Callout names on the minimap">
               <input type="checkbox" checked={callouts} onChange={() => setCallouts(!callouts)} />
               Callouts
             </label>
-            <button
-              className="pb-export"
-              onClick={() => exportBoardPng({ ...initial, ...meta, items, evidence }, mapRef.current!, callouts, team.team.name).catch((e: Error) => alert(`Couldn't export: ${e.message}`))}
-              title="Download this board as a PNG (map, layers, drawing, title and notes)"
-            >
-              Export PNG
-            </button>
+            <span className="pb-tools-end">
+              <Shortcuts />
+              <button
+                className="pb-export"
+                onClick={() => exportBoardPng({ ...initial, ...meta, items, evidence }, mapRef.current!, callouts, team.team.name).catch((e: Error) => alert(`Couldn't export: ${e.message}`))}
+                title="Download this board as a PNG (map, layers, drawing, title and notes)"
+              >
+                Export PNG
+              </button>
+            </span>
           </div>
 
           {/* options for the current tool */}
@@ -439,9 +443,6 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
                 )}
               </>
             )}
-            <span className="dim small pb-hint">
-              <b>{toolInfo.label}:</b> {toolInfo.hint}
-            </span>
           </div>
         </div>
 
@@ -471,20 +472,9 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         </div>
 
         {/* ---------------- the selected shape */}
-        {sel ? (
+        {sel && (
           <Inspector key={sel.id} item={sel} focus={focusText} patch={patchItem} checkpoint={history.checkpoint} dropEmpty={history.dropEmptyCheckpoint} onDelete={() => remove(sel.id)} />
-        ) : (
-          <div className="pb-inspector dim small">
-            {items.length} {items.length === 1 ? 'shape' : 'shapes'} on the board · click one with Select to change it · <b>Del</b> deletes ·{' '}
-            <b>Ctrl+Z</b> / <b>Ctrl+Y</b> undo / redo
-            {layers.length > 0 && ` · ${layers.length} data ${layers.length === 1 ? 'layer' : 'layers'} under the drawing`}
-          </div>
         )}
-        <div className="pb-quick">
-          Data for {mapName(meta.map)}: <a href={href(team.team.id, 'maps', [meta.map])}>map page + first contact</a> ·{' '}
-          <a href={href(team.team.id, 'utility', [], { map: meta.map })}>utility</a> ·{' '}
-          <a href={href(team.team.id, 'weapons', [], { map: meta.map })}>weapons</a> · use <b>+ Playbook</b> there to add evidence to this board
-        </div>
       </div>
 
       <BoardPanel
@@ -493,6 +483,11 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         evidence={evidence}
         setEvidence={setEvidence}
         boardMap={meta.map}
+        sources={[
+          { label: 'Map', href: href(team.team.id, 'maps', [meta.map]) },
+          { label: 'Utility', href: href(team.team.id, 'utility', [], { map: meta.map }) },
+          { label: 'Weapons', href: href(team.team.id, 'weapons', [], { map: meta.map }) },
+        ]}
       />
     </div>
   )
@@ -530,6 +525,35 @@ function SaveBadge({ save, onRetry }: { save: SaveState; onRetry: () => void }) 
     <div className={flash ? 'pb-save saved' : 'pb-save saved hide'} aria-live="polite">
       ✓ Saved
     </div>
+  )
+}
+
+/** The keyboard shortcuts, behind a small keyboard button (hover or focus shows them). */
+function Shortcuts() {
+  const rows: [string, string][] = [
+    ...TOOLS.map((t): [string, string] => [t.key, t.label]),
+    ['Del', 'Delete the selected shape'],
+    ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
+    ['Enter / double-click', 'Finish an arrow or zone'],
+    ['Esc', 'Cancel / deselect'],
+  ]
+  return (
+    <span className="pb-keys">
+      <button type="button" className="pb-keys-btn" aria-label="Keyboard shortcuts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+          <rect x="2.5" y="6" width="19" height="12" rx="2" />
+          <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6.5 14h11" />
+        </svg>
+      </button>
+      <span className="pb-keys-pop" role="tooltip">
+        {rows.map(([k, what]) => (
+          <span key={k} className="pb-keys-row">
+            <kbd>{k}</kbd>
+            <span>{what}</span>
+          </span>
+        ))}
+      </span>
+    </span>
   )
 }
 

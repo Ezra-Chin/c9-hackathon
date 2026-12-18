@@ -85,11 +85,25 @@
 
 .pb-toolbar { padding: 8px 10px; margin-bottom: 10px; }
 .pb-tools { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-.pb-tools > button { background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
-.pb-tools > button:hover:not(:disabled) { border-color: #1b4a66; }
-.pb-tools > button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.pb-tools > button:disabled { color: var(--dim); cursor: default; }
-.pb-tools > .pb-export { margin-left: auto; }
+.pb-tools button:not(.pb-keys-btn) { background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.pb-tools button:not(.pb-keys-btn):hover:not(:disabled) { border-color: #1b4a66; }
+.pb-tools button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pb-tools button:not(.pb-keys-btn):disabled { color: var(--dim); cursor: default; }
+.pb-tools-end { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
+.pb-group { display: inline-flex; gap: 4px; }
+/* keyboard shortcuts: a small button, the list shows on hover / focus */
+.pb-keys { position: relative; display: inline-flex; }
+.pb-keys-btn { display: inline-grid; place-items: center; background: none; border: 1px solid transparent; border-radius: 7px; padding: 4px 7px; line-height: 0; color: var(--muted); cursor: help; }
+.pb-keys-btn:hover, .pb-keys-btn:focus-visible { color: var(--text); border-color: var(--border); }
+.pb-keys-pop {
+  position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; display: none; width: max-content; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(6, 11, 17, .98); box-shadow: 0 16px 40px rgba(0, 0, 0, .6);
+}
+.pb-keys:hover .pb-keys-pop, .pb-keys:focus-within .pb-keys-pop { display: grid; }
+.pb-keys-row { display: contents; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pb-keys-row > span { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pb-keys-row kbd { justify-self: start; white-space: nowrap; min-width: 22px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--panel-2); font: 500 11px var(--mono); color: var(--text); text-align: center; }
+.pb-ev-empty { margin: 10px 0 0; }
 .pb-ico { font-size: 13px; width: 14px; text-align: center; }
 .pb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
 .pb-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
@@ -98,7 +112,7 @@
 .pb-options { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .pb-options .seg button { padding: 5px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
 .pb-options .mv-mini { margin-left: 0; }
-.pb-hint { margin-left: auto; }
+.pb-options:empty { display: none; }
 .pb-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .5); }
 .pb-swatches { display: inline-flex; gap: 5px; }
 .pb-swatches button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--panel); padding: 0; box-shadow: 0 0 0 1px var(--border); }
@@ -138,7 +152,6 @@
 .pb-map.tool-eraser .pb-item:hover { opacity: .45; }
 
 .pb-inspector { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-height: 44px; margin-top: 10px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
-.pb-inspector.dim { border-style: dashed; background: none; }
 .pb-inspector .dd-btn { padding: 5px 9px; }
 .pb-inspector .seg button { padding: 4px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
 .pb-sel-label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; }
@@ -148,7 +161,6 @@
 .pb-text-input:focus { border-color: var(--accent); }
 .pb-del { margin-left: auto; background: #2a0f0c; border: 1px solid #6b2318; color: #ffc9bd; border-radius: 7px; padding: 4px 11px; font-size: 12.5px; }
 .pb-confirm .pb-del { margin-left: 0; }
-.pb-quick { margin-top: 10px; font-size: 12.5px; color: var(--dim); }
 
 /* ---------- right panel */
 .pb-panel { display: flex; flex-direction: column; gap: 14px; }

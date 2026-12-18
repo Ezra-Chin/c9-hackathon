@@ -17,12 +17,15 @@ export function BoardPanel({
   evidence,
   setEvidence,
   boardMap,
+  sources,
 }: {
   meta: Meta
   setMeta: (m: Meta) => void
   evidence: Evidence[]
   setEvidence: (e: Evidence[]) => void
   boardMap: string
+  /** where evidence for this map comes from (each tab has + Playbook buttons) */
+  sources: { label: string; href: string }[]
 }) {
   const [error, setError] = useState('')
   const set = <K extends keyof Meta>(k: K, v: Meta[K]) => setMeta({ ...meta, [k]: v })
@@ -97,9 +100,14 @@ export function BoardPanel({
         )}
         {error && <div className="upload-msg bad">{error}</div>}
         {evidence.length === 0 && (
-          <p className="dim small">
-            Nothing yet. Use <b>+ Playbook</b> on the Overview habit cards, the Utility and Weapons tabs, a map's first contact maps or a Match
-            Viewer round: the stat and its sample size land here, with a link back to that exact view.
+          <p className="pb-ev-empty dim small">
+            Add with <b>+ Playbook</b> from{' '}
+            {sources.map((s, i) => (
+              <span key={s.label}>
+                {i > 0 && ' · '}
+                <a href={s.href}>{s.label}</a>
+              </span>
+            ))}
           </p>
         )}
         {evidence.map((e) => {
