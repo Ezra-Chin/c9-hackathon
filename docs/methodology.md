@@ -46,6 +46,10 @@ number on the site uses them.
   no "bought" events).
   Cloud9: 55 Op kills (49 by OXY, 16 first bloods); Cloud9 GC: 75 (58 by marceline, 25 first bloods).
   Odin: Cloud9 3 kills (mitch 2, v1c 1, no first bloods); Cloud9 GC 9 (marceline 8, 2 first bloods).
+- Player page "Every gun": "Rounds as main" = rounds the gun was their main gun at buy end (the priciest gun held, so a
+  sidearm next to a primary doesn't count; a Shorty carried with a Vandal is a sidearm round). "Kills / round" = kills
+  with it in those rounds per such round, shown as "–" under 5 such rounds or when most of its kills came in other
+  rounds (carried as a sidearm, or picked up mid-round).
 - Overview "top habits" only make a claim when the numbers allow it: best/worst map needs 3+ games, a side lean needs a
   5-point gap and 48+ rounds per side, the utility habit needs 15+ defense casts that are mostly set up early.
 - Utility match scope: each utility file also holds per-game cells (`games`, `zones`, `per_game`: per game x ability

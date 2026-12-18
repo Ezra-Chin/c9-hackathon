@@ -57,6 +57,20 @@ def test_every_gun(client):
     assert {t["type"]: t["kills"] for t in d["types"]} == {"rifle": 2, "sniper": 1, "smg": 0, "pistol": 1, "other": 1}
 
 
+def test_main_gun_and_kills_per_main_round(client, monkeypatch):
+    assert q_player.main_gun(["shorty", "vandal"]) == "vandal"          # a sidearm next to a primary isn't the main
+    assert q_player.main_gun(["sheriff", "bucky"]) == "bucky" and q_player.main_gun(["classic"]) == "classic"
+    assert q_player.main_gun([]) is None and q_player.main_gun(["melee"]) is None
+    monkeypatch.setattr(q_player, "MIN_MAIN_ROUNDS", 1)                 # the fixture has 5 rounds (the API caches)
+    guns = {g["gun"]: g for g in client.get(f"/api/player/{US}/p1").json()["guns"]}
+    v, op, cl = guns["vandal"], guns["operator"], guns["classic"]
+    assert (v["main_rounds"], v["main_kills"], v["kpr_main"]) == (3, 2, 0.67)
+    assert (op["main_rounds"], op["kpr_main"]) == (1, 1.0)
+    assert (cl["held_rounds"], cl["main_rounds"], cl["kpr_main"]) == (4, 0, None)     # only ever a sidearm
+    assert (guns["sheriff"]["main_rounds"], guns["sheriff"]["kpr_main"]) == (0, None)   # picked up
+    assert (guns["spectre"]["main_rounds"], guns["spectre"]["kpr_main"]) == (1, 0.0)
+
+
 def test_opening_duels(client):
     o = client.get(f"/api/player/{US}/p1").json()["opening"]
     assert (o["fk"], o["fd"], o["net"], o["rounds"], o["fk_pct"]) == (2, 2, 0, 5, 40.0)
