@@ -5,7 +5,7 @@
 //      10 in the first 20s (most players 28%)"), from the strongest player x spot rows on the chosen map, else from
 //      player-level numbers; counts out of the total, never two percentages that look like they should add up;
 //   2. per player on every map (enough kills for a real read), each next to its league baseline;
-//   3. per player x spot on the chosen map.
+//   3. on the chosen map: the whole team, each player (these add up to the team), then per player x spot.
 // Follows the page's player / side / first-kills filters and the patch filter (the cube is per patch).
 
 import { mapName, pctText, type Side, type WeaponBlock } from '../../lib/data'
@@ -104,6 +104,10 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
   const spots = [...bySpot.values()].filter((r) => r.spot && r.kills >= MIN_SPOT_KILLS).sort((a, b) => b.kills - a.kills)
   const players = [...byPlayer.values()].filter((r) => r.kills >= MIN_PLAYER_KILLS).sort((a, b) => b.kills - a.kills)
   const total = sideTot.attacker.kills + sideTot.defender.kills
+  // each player's kills on the chosen map (every spot): they add up to the whole-team rows, and they're the rows the
+  // read quotes ("Pearl · Forward · defense  10 of 15 kills" = OXY's 15 of the team's 17); one player = the team row
+  const mapPlayers = [...byPlayerMap.values()].filter((r) => r.map === map).sort((a, b) => b.kills - a.kills)
+  const showMapPlayers = new Set(mapPlayers.map((r) => r.player)).size > 1
   const killWord = fbOnly ? `${g} first kills` : `${g} kills`
 
   // the timing bucket that stands out against the league (5+ points above it, 3+ kills), else the biggest one
@@ -198,7 +202,7 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
 
       <div className="card list-card aggr-card">
         <h3 className="sub-h">
-          Per spot on {mapName(map)} <span className="dim small">· {total} {total === 1 ? killWord.replace(/s$/, '') : killWord}</span>
+          Per player and spot on {mapName(map)} <span className="dim small">· {total} {total === 1 ? killWord.replace(/s$/, '') : killWord}</span>
         </h3>
         {total === 0 ? (
           <div className="dim small">
@@ -210,6 +214,10 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
               .filter((s) => sideTot[s].kills > 0)
               .map((s) => (
                 <AggrRow key={s} r={sideTot[s]} labels={labels} name="Whole team" where={SIDE_WORD[s]} noun={killNoun} />
+              ))}
+            {showMapPlayers &&
+              mapPlayers.map((r) => (
+                <AggrRow key={`${r.player}|${r.side}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={SIDE_WORD[r.side]} noun={killNoun} />
               ))}
             {spots.length === 0 && <div className="dim small">No player has {MIN_SPOT_KILLS}+ kills from one spot here.</div>}
             {spots.map((r) => (

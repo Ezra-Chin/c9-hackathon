@@ -100,8 +100,6 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
     return { rounds: sum(hs, (r) => r[3]), op: sum(hs, (r) => r[4]) }
   }
   const opRounds = sum(held, (r) => r[4])
-  const timing = o.timing.map((t, i) => ({ label: t.label, kills: sum(rows, (r) => (r[4] === i ? r[5] : 0)) }))
-  const maxT = Math.max(1, ...timing.map((t) => t.kills))
   // every row is labelled with the agent the player's kills with this gun came on (most of them; ties by name), so
   // mitch reads "KAY/O (mitch)" here even though he mains Breach; a player who held the gun without a kill falls back
   // to their main (most-played) agent
@@ -227,7 +225,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         />
       </section>
 
-      <section className="two-col">
+      <section className="section">
         <div className="card list-card">
           <h2>{G} players</h2>
           <div className="sub">
@@ -263,28 +261,6 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               </div>
             </div>
           ))}
-        </div>
-        <div className="card list-card">
-          <h2>When the {G} kills</h2>
-          <div className="sub">
-            Seconds after the barriers drop · {kills} {killWord}
-            {scope && ` · ${scope}`}
-          </div>
-          {timing.map((t) => (
-            <div key={t.label} className="side-bar op-time">
-              <span className="side-label">{t.label}</span>
-              <span className="bar">
-                <span className="good" style={{ width: `${(100 * t.kills) / maxT}%` }} />
-              </span>
-              <span className="side-pct">{t.kills}</span>
-              <span className="dim small side-n">{kills ? pctText((100 * t.kills) / kills) : '–'}</span>
-            </div>
-          ))}
-          {kills < 20 && (
-            <p className="dim small">
-              <SampleWarn>small sample</SampleWarn> only {kills} {killWord} with these filters.
-            </p>
-          )}
         </div>
       </section>
 
