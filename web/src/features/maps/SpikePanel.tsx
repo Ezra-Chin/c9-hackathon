@@ -11,7 +11,8 @@ import { ROUND_TYPE_LABEL, roundFilterOf, type RoundTypeFilter } from '../../lib
 import { loadSpike, type Rate, type SpikeFile, type SpikeSite } from '../../lib/insights'
 import { usePatch } from '../../lib/patchContext'
 import { href, navigate } from '../../lib/state'
-import { ConfBadge, VsLeague } from '../../components/VsLeague'
+import { VsLeague } from '../../components/VsLeague'
+import { plural } from '../../lib/text'
 
 const SMALL = 15
 
@@ -56,7 +57,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
         </div>
       ) : (
         <>
-          <section className="stats">
+          <section className="stats four">
             <Stat k="Plant rate" v={pctText(m.attack.plant_rate.pct)} sub={vsText(m.attack.plant_rate, 'attack rounds with a plant')} />
             <Stat k="Win after planting" v={pctText(m.attack.post_plant.pct)} tone="accent" sub={vsText(m.attack.post_plant, 'post-plant rounds won')} />
             <Stat
@@ -64,8 +65,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               v={m.attack.time.median == null ? '–' : `${Math.round(m.attack.time.median)} s`}
               sub={`median after barriers drop · league ${m.attack.time.league_median == null ? '–' : `${Math.round(m.attack.time.league_median)} s`}`}
             />
-            <Stat k="Retake win" v={pctText(m.defense.retake.pct)} tone="warm" sub={vsText(m.defense.retake, 'rounds won after the opponent planted')} />
-            <Stat k="Defuses" v={m.defense.defuses.k} sub={`${pctText(m.defense.defuses.pct)} of ${m.defense.opp_plants} opponent plants · league ${pctText(m.defense.defuses.league_pct)}`} />
+            <Stat k="Retake win" v={pctText(m.defense.retake.pct)} tone="warm" sub={retakeText(m.defense.retake, m.defense.defuses.k)} />
           </section>
 
           <section className="spike-grid">
@@ -74,8 +74,8 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               <div className="map-head">
                 <h2>Where they plant</h2>
                 <span>
-                  {m.attack.plants} plants in {m.attack.rounds}
-                  {rtWord} attack rounds{m.attack.plants < SMALL && <SampleWarn>few plants</SampleWarn>}
+                  {plural(m.attack.plants, 'plant')} in {m.attack.rounds}
+                  {rtWord} attack {m.attack.rounds === 1 ? 'round' : 'rounds'}{m.attack.plants < SMALL && <SampleWarn>few plants</SampleWarn>}
                 </span>
               </div>
               <Minimap map={map} callouts={false}>
@@ -99,17 +99,16 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               <div className="map-legend">
                 <span>
                   Fewer<span className="ramp" />
-                  More · plant spots (coarse 40×40 grid); numbers = nearest callout zones
+                  More
                 </span>
               </div>
             </div>
             <div className="card list-card">
               <h2>After they plant (attack)</h2>
-              <div className="sub">Attack rounds won after planting vs every team's plants on {mapName(map)}</div>
               <div className="rate-row">
                 <span>All sites</span>
                 <VsLeague r={m.attack.post_plant} />
-                <ConfBadge conf={m.attack.post_plant.conf} />
+                <StandOut r={m.attack.post_plant} />
               </div>
               <SiteRows sites={m.attack.sites} won />
             </div>
@@ -118,10 +117,8 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
             <div className="side-col">
               <div className="card list-card">
                 <h2>Site split on attack</h2>
-                <div className="sub">Share of their plants per site vs every team's plants on {mapName(map)}</div>
                 <SiteRows sites={m.attack.sites} />
                 <h3 className="sub-h">Time of plant</h3>
-                <div className="sub">Share of their plants per window vs the league</div>
                 {m.attack.time.buckets.map((b) => {
                   const tot = m.attack.time.buckets.reduce((n, x) => n + x.n, 0)
                   const ltot = m.attack.time.buckets.reduce((n, x) => n + x.league, 0)
@@ -149,7 +146,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
                 <div className="rate-row">
                   <span>Retake win, all sites</span>
                   <VsLeague r={m.defense.retake} />
-                  <ConfBadge conf={m.defense.retake.conf} />
+                  <StandOut r={m.defense.retake} />
                 </div>
                 <SiteRows sites={m.defense.sites} won />
                 <h3 className="sub-h">Where opponents plant against them</h3>
@@ -161,6 +158,19 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
       )}
     </section>
   )
+}
+
+/** A plain tag only when the row really stands out from the league (confidence from the API); nothing otherwise. */
+function StandOut({ r }: { r: Rate }) {
+  if (!r.conf) return <span />
+  const word = `${r.conf === 'low' ? '' : 'well '}${r.diff >= 0 ? 'above' : 'below'} league`
+  return <span className={`vs-tag ${r.diff >= 0 ? 'up' : 'down'}`}>{word}</span>
+}
+
+/** Retakes and defuses are almost always the same rounds: one line, the defuse count only when it differs. */
+function retakeText(r: Rate, defuses: number) {
+  const won = defuses === r.k ? `${r.k} of ${r.n} opponent plants defused` : `${r.k} of ${r.n} opponent plants won back, ${defuses} defused`
+  return `${won} · league ${pctText(r.league_pct)}`
 }
 
 function vsText(r: Rate, what: string) {
@@ -178,10 +188,10 @@ function SiteRows({ sites, won = false }: { sites: SpikeSite[]; won?: boolean })
           <div key={s.site} className="rate-row">
             <span className="site-tag">
               {s.site}
-              {won && <span className="dim small"> · {s.k} plants</span>}
+              {won && <span className="dim small"> · {plural(s.k, 'plant')}</span>}
             </span>
             {r.n ? <VsLeague r={r} /> : <span className="dim small">no plants here</span>}
-            {r.n ? <ConfBadge conf={r.conf} /> : <span />}
+            {r.n ? <StandOut r={r} /> : <span />}
           </div>
         )
       })}

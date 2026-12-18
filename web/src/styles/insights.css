@@ -23,6 +23,11 @@
 .rate-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
 .rate-row:first-of-type { border-top: none; }
 .site-tag { font: 700 14px var(--mono); color: var(--text); }
+.spot-cols { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 4px 6px 6px; font: 500 10.5px var(--mono); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+.spot-cols span:first-child { grid-column: 2; }
+.vs-tag { justify-self: start; font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 5px; padding: 2px 8px; border: 1px solid; }
+.vs-tag.up { color: var(--accent); border-color: rgba(0, 174, 239, .35); background: rgba(0, 174, 239, .08); }
+.vs-tag.down { color: var(--warm); border-color: #5a3a1a; background: #1c1208; }
 .sub-h { margin: 16px 0 2px; font-size: 14px; }
 .bar { position: relative; }
 .bar .vs-tick { top: -3px; }

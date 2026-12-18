@@ -294,13 +294,16 @@ export function tourSteps(team: string | null): { steps: Step[]; ctx: TourCtx } 
       chapter: 'Maps',
       id: 'first-contact',
       title: 'First contact',
-      text: 'Where they take the first fight, and where they lose it. Flip attack and defense up top.',
-      target: section('First contact'),
+      text: 'Where they take the first fight, and where they lose it. Switch attack and defense with Side above.',
+      // just the two heatmaps, card to their right (over the zone list): the whole section fills the screen,
+      // so the card would land on top of the maps
+      target: () => [...document.querySelectorAll('main .fc-grid > .map-card')],
+      all: true,
+      side: 'right',
       route: async () => {
         const m = await mapId()
         return m ? tab('maps', [m]) : null
       },
-      interactive: true,
     },
     {
       chapter: 'Maps',

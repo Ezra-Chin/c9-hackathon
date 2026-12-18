@@ -14,6 +14,7 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { usePatch } from '../../lib/patchContext'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { SpikePanel } from './SpikePanel'
+import { plural } from '../../lib/text'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
@@ -70,7 +71,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
           <h1>{mapName(map)}</h1>
           <p className="lede">
             {note && <b className="patch-note">{note}: </b>}
-            {m.played} {m.played === 1 ? 'map' : 'maps'}, {m.rounds_played} rounds · last played {shortDate(m.last_played)}
+            {plural(m.played, 'map')}, {plural(m.rounds_played, 'round')} · last played {shortDate(m.last_played)}
             {small && <SampleWarn>small sample</SampleWarn>}
           </p>
         </div>
@@ -82,7 +83,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
               type: 'map',
               title: `${team.team.name} on ${mapName(map)}: ${m.won}-${m.lost}`,
               stat: `${m.won}-${m.lost} (${pctText(m.win_pct)}); attack ${pctText(m.attack.pct)}, defense ${pctText(m.defense.pct)} of rounds won${m.pistols ? `; pistols ${m.pistols.won}/${m.pistols.played}` : ''}`,
-              sample: `${note ? `${note}: ` : ''}${m.played} ${m.played === 1 ? 'map' : 'maps'}, ${m.rounds_played} rounds`,
+              sample: `${note ? `${note}: ` : ''}${plural(m.played, 'map')}, ${plural(m.rounds_played, 'round')}`,
               route: href(id, 'maps', [map]),
               layer: null,
             }}
@@ -101,7 +102,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
         <Stat
           k="First contact"
           v={pctText(fcAll?.all?.fk_pct)}
-          sub={fcAll?.all ? `first kill in ${fcAll.all.fk} of ${fcAll.all.contacts} rounds` : 'no data'}
+          sub={fcAll?.all ? `first kill in ${fcAll.all.fk} of ${plural(fcAll.all.contacts, 'round')}` : 'no data'}
         />
       </section>
 
@@ -141,7 +142,6 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
       <section className="two-col">
         <div className="card list-card">
           <h2>Comps</h2>
-          <div className="sub">Most-played lineups on {mapName(map)} · times played · maps won</div>
           {m.comps.map((c, i) => (
             <div key={i} className="roster-row">
               <span className="agent-row">
@@ -150,14 +150,13 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
                 ))}
               </span>
               <span className="dim small">
-                {c.count} of {m.played} maps · {c.won}W {c.count - c.won}L
+                {c.count} of {plural(m.played, 'map')} · {c.won}W {c.count - c.won}L
               </span>
             </div>
           ))}
         </div>
         <div className="card list-card">
           <h2>Results on {mapName(map)}</h2>
-          <div className="sub">Newest first</div>
           {results.map(({ s, x }) => (
             <a key={`${s.series_id}-${x.game}`} className="result-row link-row" href={href(id, 'matches', [s.series_id, x.game ?? 1])}>
               <span className={x.won ? 'wl win' : 'wl loss'}>{x.won ? 'W' : 'L'}</span>
@@ -190,36 +189,39 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
       type: 'first_contact' as const,
       title: `Where ${teamName} ${which === 'fk' ? 'get the first kill' : 'lose the first duel'} on ${mapName(map)}${sideText}`,
       stat:
-        (which === 'fk' ? `First kill in ${pctText(fc.fk_pct)} of rounds` : `First death in ${fc.fd} of ${fc.contacts} rounds`) +
+        (which === 'fk' ? `First kill in ${pctText(fc.fk_pct)} of rounds` : `First death in ${fc.fd} of ${plural(fc.contacts, 'round')}`) +
         (zones[0] ? `; top zone ${zones[0].zone} (${zones[0].count} of ${n})` : '') +
         (zones[1] ? `, then ${zones[1].zone} (${zones[1].count})` : ''),
-      sample: `${note ? `${note}: ` : ''}${fc.contacts} rounds with a first kill · ${n} ${which === 'fk' ? 'first kills' : 'first deaths'}`,
+      sample: `${note ? `${note}: ` : ''}${plural(fc.contacts, 'round')} with a first kill · ${plural(n, which === 'fk' ? 'first kill' : 'first death')}`,
       route: href(teamId, 'maps', [map], { side: side === 'all' ? undefined : side, fcrt: rt === 'all' ? undefined : rt }),
       layer: { kind: 'first_contact' as const, team: teamId, map, side, which, patches: patchesParam(sel, available), round_type: rt },
     }
   }
   return (
     <>
-      {small && <div className="low-sample">Only {fc.contacts} rounds with a first kill here. Treat the zones as hints, not habits.</div>}
+      {small && <div className="low-sample">Only {plural(fc.contacts, 'round')} with a first kill here. Treat the zones as hints, not habits.</div>}
       <section className="stats four">
-        <Stat k="First kills won" v={pctText(fc.fk_pct)} sub={`${fc.fk} first kills, ${fc.fd} first deaths (${fc.contacts} rounds)`} tone="accent" />
-        <Stat k="Round win after first kill" v={pctText(fc.won_after_fk_pct)} sub={`${fc.won_after_fk} of ${fc.fk} rounds`} />
-        <Stat k="Round win after first death" v={pctText(fc.won_after_fd_pct)} sub={`${fc.won_after_fd} of ${fc.fd} rounds`} />
-        <Stat k="Typical time" v={fc.median_time == null ? '–' : `${Math.round(fc.median_time)} s`} sub="median time of the first kill after barriers drop" />
+        <Stat k="First kills won" v={pctText(fc.fk_pct)} sub={`${plural(fc.fk, 'first kill')}, ${plural(fc.fd, 'first death')} (${plural(fc.contacts, 'round')})`} tone="accent" />
+        <Stat k="Round win after first kill" v={pctText(fc.won_after_fk_pct)} sub={`${fc.won_after_fk} of ${plural(fc.fk, 'round')}`} />
+        <Stat k="Round win after first death" v={pctText(fc.won_after_fd_pct)} sub={`${fc.won_after_fd} of ${plural(fc.fd, 'round')}`} />
+        <Stat k="Typical time" v={fc.median_time == null ? '–' : `${Math.round(fc.median_time)} s`} sub="median after barriers drop" />
       </section>
       <div className="fc-grid">
-        <FcMap title="Where they get the first kill" sub={`${fc.fk} first kills · position of their player`} map={map} bins={fc.fk_heatmap} zones={fc.fk_zones ?? []} add={<AddToPlaybook teamId={teamId} map={map} evidence={evidence('fk')} />} />
-        <FcMap title="Where they lose the first duel" sub={`${fc.fd} first deaths · position of their player`} map={map} bins={fc.fd_heatmap} zones={fc.fd_zones ?? []} add={<AddToPlaybook teamId={teamId} map={map} evidence={evidence('fd')} />} />
+        <FcMap title="Where they get the first kill" sub={plural(fc.fk, 'first kill')} map={map} bins={fc.fk_heatmap} zones={fc.fk_zones ?? []} add={<AddToPlaybook teamId={teamId} map={map} evidence={evidence('fk')} />} />
+        <FcMap title="Where they lose the first duel" sub={plural(fc.fd, 'first death')} map={map} bins={fc.fd_heatmap} zones={fc.fd_zones ?? []} add={<AddToPlaybook teamId={teamId} map={map} evidence={evidence('fd')} />} />
         <div className="card spots">
           <h3>First contact zones</h3>
-          <div className="sub">Nearest callout to their player · share of first contacts · % of those they won</div>
+          <div className="spot-cols">
+            <span>Zone</span>
+            <span>Share</span>
+          </div>
           {fc.zones.map((z, i) => (
             <div key={z.zone} className="spot-row">
               <div className="rank">{String(i + 1).padStart(2, '0')}</div>
               <div>
                 <div className="name">{z.zone}</div>
                 <div className="toward">
-                  {z.count} first contacts · won {z.won}
+                  {plural(z.count, 'first contact')} · won {z.won}
                 </div>
                 <div className="bar">
                   <span style={{ width: `${z.won_pct ?? 0}%` }} />
