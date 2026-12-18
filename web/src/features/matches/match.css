@@ -111,7 +111,7 @@
 .mv-story-card { padding: 14px 8px 8px 14px; }
 .mv-story-card h3 { font: 600 16px var(--display); margin: 0 0 8px; }
 .mv-story { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: 640px; overflow-y: auto; }
-.mv-story li { display: grid; grid-template-columns: 62px 12px 1fr auto; gap: 8px; align-items: start; padding: 6px 6px; border-radius: 7px; font-size: 13px; border-top: 1px solid #121b26; }
+.mv-story li { display: grid; grid-template-columns: 40px 12px 1fr auto; gap: 8px; align-items: start; padding: 6px 6px; border-radius: 7px; font-size: 13px; border-top: 1px solid #121b26; }
 .mv-story li.click { cursor: pointer; }
 .mv-story li.click:hover { background: var(--panel-2); }
 .mv-story li.on { background: #0d2335; box-shadow: inset 2px 0 0 var(--accent); }

@@ -49,7 +49,8 @@ export function GameView({
   const us = game.teams.some((t) => t.id === team) ? team : game.teams[0].id
   const them = game.teams.find((t) => t.id !== us)
   const r = round !== 'all' ? (game.rounds.find((x) => x.n === round) ?? game.rounds[0]) : null
-  const tMin = r ? -Math.ceil(r.buyPhase) : 0
+  // the whole buy phase is one step on the slider (its length includes pauses, see clock())
+  const tMin = r && (r.buyPhase > 0 || r.casts.some((c) => c.t < 0)) ? -1 : 0
   const tMax = r ? Math.ceil(r.length) + 2 : 0
 
   // "play" walks the slider forward at 5x speed
