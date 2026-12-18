@@ -21,6 +21,7 @@ interface Row extends Cast {
   round: number
   side: 'attacker' | 'defender' | null
   rt: RoundTypeFilter | null
+  bonus: boolean
 }
 
 export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string }) {
@@ -41,8 +42,10 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
     .sort((a, b) => a[1].agentName.localeCompare(b[1].agentName))
 
   const hasEconomy = game.rounds.some((r) => r.economy)
-  // the caster's team's round type (pistol / eco / force / full buy)
-  const rtOf = (r: (typeof game.rounds)[number]) => r.economy?.[team]?.type ?? null
+  // the caster's team's round type (pistol / eco / force / full buy); Bonus = its round 3 / 15 after winning
+  // pistol + conversion (economy.bonus from the API, on top of the type)
+  const isType = (r: (typeof game.rounds)[number], rt: RoundTypeFilter) =>
+    rt === 'all' || (rt === 'bonus' ? !!r.economy?.[team]?.bonus : r.economy?.[team]?.type === rt)
   const inRange = (r: (typeof game.rounds)[number]) => r.n >= from && r.n <= to && (side === 'all' || r.sides[team] === side)
 
   // every cast of this team in the round range + side + timing (before the round type / agent / ability filter)
@@ -56,18 +59,18 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         if (game.players[c.p]?.team !== team) continue
         if (phase === 'setup' && c.t > SETUP_S) continue
         if (phase === 'later' && c.t <= SETUP_S) continue
-        out.push({ ...c, round: r.n, side: s, rt: r.economy?.[team]?.type ?? null })
+        out.push({ ...c, round: r.n, side: s, rt: r.economy?.[team]?.type ?? null, bonus: !!r.economy?.[team]?.bonus })
       }
     }
     return out
   }, [game, team, side, phase, from, to])
-  const base = useMemo(() => (roundType === 'all' ? pre : pre.filter((c) => c.rt === roundType)), [pre, roundType])
+  const base = useMemo(() => (roundType === 'all' ? pre : pre.filter((c) => (roundType === 'bonus' ? c.bonus : c.rt === roundType))), [pre, roundType])
 
   const byPlayer = useMemo(() => base.filter((c) => players.size === 0 || players.has(c.p)), [base, players])
   const abilities = countBy(byPlayer, (c) => `${c.p}|${c.ab}`)
   const shown = useMemo(() => byPlayer.filter((c) => !ability || `${c.p}|${c.ab}` === ability), [byPlayer, ability])
-  const rounds = game.rounds.filter((r) => inRange(r) && (roundType === 'all' || rtOf(r) === roundType)).length
-  const roundsOfType = (rt: RoundTypeFilter) => game.rounds.filter((r) => inRange(r) && (rt === 'all' || rtOf(r) === rt)).length
+  const roundsOfType = (rt: RoundTypeFilter) => game.rounds.filter((r) => inRange(r) && isType(r, rt)).length
+  const rounds = roundsOfType(roundType)
 
   // top spots: same player + ability + nearest callout
   const spots = [...groupBy(shown, (c) => `${c.p}|${c.ab}|${c.at}`).entries()]
@@ -140,7 +143,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         <div>
           <div className="filter-label">ROUND TYPE (rounds)</div>
           {hasEconomy ? (
-            <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOfType} />
+            <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOfType} bonus />
           ) : (
             <div className="dim small">no buy-phase data for this map</div>
           )}
