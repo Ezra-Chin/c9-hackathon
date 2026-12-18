@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Dropdown } from '../../components/Dropdown'
 import { mapName, shortDate, type TeamFile } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
+import { plural } from '../../lib/text'
 import { Empty } from '../../components/ui'
 import { BoardEditor } from './BoardEditor'
 import { PrintPlaybook } from './PrintPlaybook'
@@ -101,10 +102,6 @@ function Boards({ team, boardId }: { team: TeamFile; boardId?: string }) {
         <div>
           <div className="eyebrow">Playbook · vs {team.team.name}</div>
           <h1>Your counter-strats</h1>
-          <p className="lede">
-            Draw your own plans against {team.team.name} on the real minimap and pin Recon's numbers next to them. Recon doesn't make up the
-            strategy: the ideas are yours, the evidence is theirs. Saved on this computer only.
-          </p>
         </div>
         <div className="pb-head-actions">
           {!!boards?.length && (
@@ -123,9 +120,7 @@ function Boards({ team, boardId }: { team: TeamFile; boardId?: string }) {
         <p className="lede">Loading boards…</p>
       ) : boards.length === 0 ? (
         <Empty title={`No boards against ${team.team.name} yet`}>
-          A board is one idea on one map: drop agents and utility, draw the routes, write the plan and the checklist for practice. Start one with{' '}
-          <b>+ New board</b>, or press <b>+ Playbook</b> on any habit card, utility map, weapon map, first contact map or Match Viewer round to start
-          from the data.
+          Start one with <b>+ New board</b>, or <b>+ Playbook</b> next to any stat.
         </Empty>
       ) : (
         <div className="pb-layout">
@@ -191,7 +186,7 @@ function BoardList({
         />
       </div>
       <div className="filter-label pb-list-count">
-        {filtering ? `${filtered.length} OF ${boards.length} BOARDS` : `${boards.length} ${boards.length === 1 ? 'BOARD' : 'BOARDS'}`}
+        {(filtering ? `${filtered.length} of ${plural(boards.length, 'board')}` : plural(boards.length, 'board')).toUpperCase()}
       </div>
       {filtered.map((b) => (
         <div key={b.id} className={b.id === active ? 'pb-row on' : 'pb-row'}>
@@ -210,7 +205,9 @@ function BoardList({
           ) : (
             <>
               <a className="pb-row-main" href={href(teamId, 'playbook', [b.id])}>
-                <span className="pb-row-title">{b.title || 'Untitled'}</span>
+                <span className="pb-row-title" title={b.title}>
+                  {b.title || 'Untitled'}
+                </span>
                 <span className="pb-row-meta">
                   {mapName(b.map)} · {SIDE_LABEL[b.side]}
                   {b.round_type !== 'any' && ` · ${ROUND_LABEL[b.round_type]}`}

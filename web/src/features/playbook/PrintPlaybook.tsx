@@ -10,6 +10,7 @@ import { href } from '../../lib/state'
 import { DataLayer } from './DataLayers'
 import { Drawing } from './Drawing'
 import { Notes } from './Notes'
+import { evidenceHeading } from './titles'
 import { listBoardsFull } from './api'
 import { EVIDENCE_LABEL, ROUND_LABEL, SIDE_LABEL, STATUS_LABEL, type Board } from './types'
 
@@ -128,7 +129,7 @@ function Sheet({ board: b, n, teamName }: { board: Board; n: number; teamName: s
                   <span className="eyebrow">{EVIDENCE_LABEL[e.type]}</span>
                   {layers.includes(e) && <span className="pb-on-map"> · on the map</span>}
                   <div>
-                    <b>{e.title}</b>
+                    <b>{evidenceHeading(e)}</b>
                   </div>
                   {e.stat && <div>{e.stat}</div>}
                   <div className="dim small">{e.sample}</div>

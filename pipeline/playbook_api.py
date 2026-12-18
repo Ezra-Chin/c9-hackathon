@@ -43,7 +43,7 @@ def get_playbook() -> PlaybookDB:
 DB = Annotated[PlaybookDB, Depends(get_playbook)]
 
 Side = Literal["atk", "def", "both"]
-RoundType = Literal["any", "pistol", "eco", "force", "full"]
+RoundType = Literal["any", "pistol", "eco", "force", "full", "bonus"]
 Status = Literal["idea", "practising", "ready"]
 EvidenceType = Literal["habit", "utility", "weapons", "first_contact", "match_round", "map"]
 

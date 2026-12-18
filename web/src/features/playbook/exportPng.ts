@@ -5,6 +5,7 @@
 
 import { MAPS, mapName } from '../../lib/data'
 import { layoutCallouts } from '../../lib/calloutLayout'
+import { evidenceHeading } from './titles'
 import { EVIDENCE_LABEL, ROUND_LABEL, SIDE_LABEL, STATUS_LABEL, type Board } from './types'
 
 const W = 1500
@@ -201,7 +202,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
       y += 22
       ctx.fillStyle = C.text
       ctx.font = `600 17px ${FONT}`
-      y = wrap(ctx, e.title, x, y, w, 23, 2)
+      y = wrap(ctx, evidenceHeading(e), x, y, w, 23, 2)
       if (e.stat) {
         ctx.fillStyle = '#c4cfdb'
         ctx.font = `400 16px ${FONT}`
