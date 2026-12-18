@@ -20,12 +20,15 @@ HOW A ROUND IS LABELLED (per team, from the AVERAGE loadout per player at the en
     full-buy line a little under 20k (3,900 a player = 19.5k) so a full rifle buy with one light shield
     still counts as full. The cut-offs sit in the quiet parts of the real distribution
     (see README, "Round types").
-    bonus    sub-label (not its own filter): round 2 / 14 after the team WON that half's pistol, when the
-             round is eco or force (they kept their cheap pistol-round guns instead of buying rifles).
+    bonus    extra flag on top of the type above (a bonus round is still eco / force / full): round 3 / 15 when
+             the team WON that half's pistol (1 / 13) AND the conversion round after it (2 / 14).
+             Queries work it out from the round winners (BONUS_SQL / is_bonus), so it never depends on how old
+             the database is; team_rounds.bonus stores the same flag for new loads.
 """
 from __future__ import annotations
 
 PISTOL_ROUNDS = (1, 13)
+BONUS_ROUNDS = (3, 15)   # after winning pistol + conversion (rounds 1-2 / 13-14)
 ECO_MAX = 1000      # average loadout per player below this = eco
 FULL_MIN = 3900     # average loadout per player at or above this = full buy
 
@@ -83,6 +86,18 @@ def classify(round_no: int, avg_loadout: float | None) -> str | None:
     return "full"
 
 
+def is_bonus(round_no: int, winners: dict[int, str | None], tid: str) -> bool:
+    """Bonus round for this team: round 3 / 15 after it won both the pistol and the conversion round."""
+    return round_no in BONUS_ROUNDS and winners.get(round_no - 2) == tid and winners.get(round_no - 1) == tid
+
+
+# The same as a SQL subquery over team_rounds: one row (game_id, round_number, team_id) per bonus round.
+BONUS_SQL = """(SELECT b.game_id, b.round_number, b.team_id FROM team_rounds b
+    JOIN team_rounds p ON p.game_id = b.game_id AND p.team_id = b.team_id AND p.round_number = b.round_number - 2
+    JOIN team_rounds c ON c.game_id = b.game_id AND c.team_id = b.team_id AND c.round_number = b.round_number - 1
+    WHERE b.round_number IN (3, 15) AND p.won AND c.won)"""
+
+
 def classify_rounds(buys: dict[int, dict[str, list[int]]], winners: dict[int, str | None]) -> dict[int, dict[str, dict]]:
     """buys = {round: {team: [loadout, money, n, fallback]}}, winners = {round: winning team id}.
 
@@ -96,7 +111,7 @@ def classify_rounds(buys: dict[int, dict[str, list[int]]], winners: dict[int, st
             b = (buys.get(n) or {}).get(tid)
             avg = round(b[0] / b[2]) if b and b[2] else None
             rt = classify(n, avg)
-            bonus = (rt in ("eco", "force") and (n - 1) in PISTOL_ROUNDS and winners.get(n - 1) == tid)
+            bonus = is_bonus(n, winners, tid)
             out[n][tid] = {"type": rt, "avg": avg, "bonus": bonus}
     return out
 

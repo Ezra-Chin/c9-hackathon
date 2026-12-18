@@ -87,7 +87,7 @@ export interface Round {
 export interface RoundEconomy {
   type: 'pistol' | 'eco' | 'force' | 'full' | null
   avg: number | null // average loadout value per player at the end of the buy phase
-  bonus: boolean // round 2/14 after winning the pistol, on cheap guns
+  bonus: boolean // round 3/15 after winning the pistol AND the conversion round (any buy)
 }
 
 export interface Team {

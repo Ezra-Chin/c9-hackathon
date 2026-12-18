@@ -22,6 +22,7 @@ import math
 from collections import Counter
 
 import db
+from economy import is_bonus
 from geometry import MapInfo, load_agent_names, load_maps
 
 DEFAULT_TEAMS = ["3429", "79"]   # Cloud9 GC, Cloud9
@@ -61,8 +62,11 @@ def load_rounds(con, gid: str) -> dict[int, dict]:
             rounds[n]["sides"][tid] = side
         if bonus is not None:                    # economy.classify_rounds() result
             rounds[n]["economy"][tid] = {"type": rt, "avg": avg, "bonus": bonus}
-    for R in rounds.values():                    # teams sorted by id, like classify_rounds()
-        R["economy"] = dict(sorted(R["economy"].items()))
+    winners = {n: R["winner"] for n, R in rounds.items()}
+    for n, R in rounds.items():                  # teams sorted by id, like classify_rounds()
+        # bonus from the round winners (economy.is_bonus), not the stored column: a database built before the
+        # bonus definition changed (round 2 / 14 then) still shows the right rounds
+        R["economy"] = {tid: {**e, "bonus": is_bonus(n, winners, tid)} for tid, e in sorted(R["economy"].items())}
     for n, *c in con.execute("""
             SELECT round_number, cast_id, round_time_s, player_id, ability, feed_x, feed_y, feed_z
             FROM ability_casts WHERE game_id = ? AND in_feed ORDER BY round_number, cast_no""", [gid]).fetchall():

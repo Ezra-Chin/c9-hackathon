@@ -76,9 +76,24 @@ def test_utility_points_one_dot_per_cast(client):
     assert r.status_code == 200
     pts = r.json()["points"]["nanoswarm"]
     assert (len(pts["attacker"]), len(pts["defender"])) == (12, 4)
-    x, y, in_buy, round_type, game = pts["attacker"][0]
+    x, y, in_buy, round_type, game, bonus = pts["attacker"][0]
     assert 0 <= x <= 1 and 0 <= y <= 1 and in_buy in (0, 1)
-    assert isinstance(round_type, str) and game == "9001_1"
+    assert isinstance(round_type, str) and game == "9001_1" and bonus == 0
+
+
+def test_utility_bonus_rounds(client):
+    # Lotus: Us defend rounds 1-12 and win 1-5, so round 3 is Us' only bonus round (one Nanoswarm in it)
+    d = client.get(f"/api/utility/{US}/lotus_killjoy.json").json()
+    assert d["sample"]["rounds_by_type"]["bonus"] == {"defender": 1}
+    assert d["sample"]["casts_by_type"]["bonus"] == 1
+    assert d["by_round_type"]["bonus"]["nanoswarm"]["defender"]["casts"] == 1
+    # bonus is extra: the four round types still add up to all rounds
+    four = sum(v.get("defender", 0) for k, v in d["sample"]["rounds_by_type"].items() if k != "bonus")
+    assert four == d["sample"]["rounds"]["defender"] == 12
+    (g,) = d["games"]
+    assert g["rounds"]["bonus"] == {"defender": 1} and d["per_game"][g["key"]]["nanoswarm"]["defender"]["bonus"][0] == 1
+    # Haven: Us lose round 2 and round 14, so no bonus round
+    assert "bonus" not in client.get(f"/api/utility/{US}/haven_killjoy.json").json()["sample"]["rounds_by_type"]
 
 
 def test_utility_points_unknown_file_returns_404(client):

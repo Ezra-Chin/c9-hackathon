@@ -67,3 +67,31 @@ def test_match_malformed_file_name_returns_404(client):
 
 def test_match_game_without_a_database_returns_404(empty_client):
     assert empty_client.get("/api/match/9001_1.json").status_code == 404
+
+
+# ---------------------------------------------------------------- bonus rounds (economy.is_bonus)
+
+def bonus_rounds(client, file):
+    return sorted((r["n"], tid) for r in client.get(f"/api/match/{file}").json()["rounds"]
+                  for tid, e in (r.get("economy") or {}).items() if e["bonus"])
+
+
+def test_bonus_is_round_3_or_15_after_winning_pistol_and_conversion(client):
+    # Lotus: Us win rounds 1-5 (pistol + conversion -> round 3), Them win 6-18 (13 + 14 -> round 15)
+    assert bonus_rounds(client, "9001_2.json") == [(3, US), (15, THEM)]
+    # Haven: Us win round 1 but lose 2 (and win 13, lose 14): no bonus round for anyone
+    assert bonus_rounds(client, "9001_1.json") == []
+
+
+def test_bonus_does_not_replace_the_round_type(client):
+    r3 = client.get("/api/match/9001_2.json").json()["rounds"][2]
+    assert r3["n"] == 3 and r3["economy"][US] == {"type": "full", "avg": 4500, "bonus": True}
+
+
+def test_is_bonus_rule():
+    from economy import classify_rounds, is_bonus
+    w = {1: "a", 2: "a", 3: "b", 13: "b", 14: "a", 15: "a"}
+    assert is_bonus(3, w, "a") and not is_bonus(3, w, "b")
+    assert not is_bonus(15, w, "a") and not is_bonus(2, w, "a") and not is_bonus(4, w, "a")
+    out = classify_rounds({3: {"a": [4500, 0, 5, 0]}}, w)
+    assert out[3]["a"] == {"type": "eco", "avg": 900, "bonus": True}     # a flag on top of the type

@@ -20,7 +20,7 @@ import {
   type UtilityFile,
 } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
-import { ROUND_TYPE_LABEL, ROUND_TYPES, type RoundTypeFilter } from '../../lib/economy'
+import { ROUND_TYPE_LABEL, roundFilterOf, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { gamesOnPatches, scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
 import { countIn, patchLabel } from '../../lib/patch'
@@ -149,7 +149,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const [ability, setAbility] = useState(() => urlParam('ability'))
   const [roundType, setRoundType] = useState<RoundTypeFilter>(() => {
     const rt = urlParam('rt')
-    return (ROUND_TYPES as string[]).includes(rt) ? (rt as RoundTypeFilter) : 'all'
+    return roundFilterOf(rt)
   })
   const [hoverSpot, setHoverSpot] = useState<number | null>(null)
   const { sel, note: patchNote } = usePatch()
@@ -192,7 +192,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     !current ? undefined : keys ? scopedSummary(data, keys, current, side, rt, mapRef) : source(rt)[current]?.[side]
   const s = summaryOf(roundType)
   const allPoints = local?.points[current]?.[side] ?? []
-  const points = allPoints.filter((p) => (roundType === 'all' || p[3] === roundType) && (!keys || keys.has(p[4] ?? '')))
+  const points = allPoints.filter((p) => (roundType === 'all' || (roundType === 'bonus' ? p[5] === 1 : p[3] === roundType)) && (!keys || keys.has(p[4] ?? '')))
   const roundsOf = (rt: RoundTypeFilter) =>
     keys ? scopedRounds(games, keys, side, rt) : rt === 'all' ? (data.sample.rounds[side] ?? 0) : (data.sample.rounds_by_type?.[rt]?.[side] ?? 0)
   const castsOf = (rt: RoundTypeFilter) => summaryOf(rt)?.casts ?? 0
@@ -278,7 +278,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       <div>
         <div className="filter-label">ROUND TYPE</div>
         {data.by_round_type ? (
-          <RoundTypeSeg value={roundType} onChange={setRoundType} count={castsOf} />
+          <RoundTypeSeg value={roundType} onChange={setRoundType} count={castsOf} bonus />
         ) : (
           <div className="dim small">not available for this sample</div>
         )}

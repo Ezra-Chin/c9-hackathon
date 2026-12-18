@@ -10,7 +10,9 @@ What it does, step by step (team_utility):
   3. Group nearby casts into "spots", name each spot after the nearest callout from
      valorant-api.com, and build a coarse heatmap grid.
   4. Do the same again per ROUND TYPE of the caster's team (pistol / eco / force / full buy:
-     team_rounds.round_type, see economy.py), so the Utility tab can filter by how much the team spent.
+     team_rounds.round_type, see economy.py), so the Utility tab can filter by how much the team spent, and for
+     the team's BONUS rounds (round 3 / 15 after winning pistol + conversion; economy.BONUS_SQL). "bonus" is an
+     extra key next to the four types: a bonus round is also counted under its own type, so never add it to them.
 
 The spot clustering depends on the order the casts are read in. Casts are read series by series in one fixed
 global order (series_order(): the order a full run over every team meets the series), so a team's spots don't
@@ -33,7 +35,7 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
-from economy import ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES
+from economy import BONUS_ROUNDS, BONUS_SQL, ECO_MAX, FULL_MIN, LABELS as ROUND_TYPE_LABELS, PISTOL_ROUNDS, ROUND_TYPES
 from geometry import MapInfo, load_map
 
 SETUP_WINDOW_S = 15     # a cast within 15 s of the buy phase ending still counts as "setup"
@@ -169,7 +171,7 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
     }
 
 
-def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, game_key: dict):
+def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, game_key: dict, bonus: set):
     """Per-game aggregates the website can add up for any set of games (the Utility tab's match scope).
 
     games    [{key, date, event, patch, opponent, score: [us, them], won, rounds: {round type: {side: n}}}], newest first
@@ -178,6 +180,7 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
     per_game {game key: {ability: {side: {round type: [casts, buy phase casts, setup casts, rounds with a cast,
              [[heatmap col, row, count], ...], [[zone index, casts, rounds], ...]]}}}}
     Every number in a cell is a count over distinct rounds of one game, so summing cells is exact.
+    The round type "bonus" (in games[].rounds and per_game) repeats the team's bonus rounds: skip it for "all".
     """
     games = []
     for m in sorted(c.maps, key=lambda m: m["date"], reverse=True):
@@ -187,6 +190,8 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
         for n, _w, sides in m["round_log"]:
             if c.team_id in sides:
                 rounds[round_type.get((m["game_id"], n), "unknown")][sides[c.team_id]] += 1
+                if (m["game_id"], n) in bonus:
+                    rounds["bonus"][sides[c.team_id]] += 1
         games.append({"key": game_key[m["game_id"]], "date": m["date"], "event": m["event"], "patch": m.get("patch"),
                       "opponent": them["name"], "score": [us["score"], them["score"]],
                       "won": m["winner"] == c.team_id, "rounds": {rt: dict(v) for rt, v in rounds.items()}})
@@ -196,8 +201,11 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for x in casts:
         groups[(game_key[x["game_id"]], x["ability"], x["side"], x["round_type"])].append(x)
+        if x["bonus"]:
+            groups[(game_key[x["game_id"]], x["ability"], x["side"], "bonus")].append(x)
     per_game: dict = {}
-    for (gk, ability, side, rt), sel in sorted(groups.items()):
+    # bonus cells last, so the zone list (and its indices) for the four round types is the same as without them
+    for (gk, ability, side, rt), sel in sorted(groups.items(), key=lambda kv: (kv[0][3] == "bonus", kv[0])):
         buy = sum(x["in_buy_phase"] for x in sel)
         setup = sum(x["in_buy_phase"] or (x["secs_after_buy"] is not None and x["secs_after_buy"] <= SETUP_WINDOW_S)
                     for x in sel)
@@ -328,7 +336,7 @@ def collect_casts(con, per_series: dict[str, dict[str, list[str]]],
 # ---------------------------------------------------------------- one combo
 
 def prepare(c: Combo, casts: list[dict], dropped: Counter,
-            round_types: dict[tuple[str, int, str], str | None]) -> dict:
+            round_types: dict[tuple[str, int, str], str | None], bonus_rounds: set[tuple[str, int]] = frozenset()) -> dict:
     """The cheap part of one team/map/agent: its usable casts (with player + round type), round counts and the
     index entry. combo_summary() does the expensive part (spots, heatmaps, per-game cells) when it's asked for."""
     # round type of THIS team in every round of these maps (pistol / eco / force / full, see economy.py)
@@ -343,6 +351,8 @@ def prepare(c: Combo, casts: list[dict], dropped: Counter,
         dropped = Counter(dropped)
         dropped["round_dropped"] += len(casts) - len(kept)
     casts = kept
+    bonus = {gr for gr in bonus_rounds if gr in round_type}     # this team's bonus rounds on these maps
+    casts = [{**cast, "bonus": (cast["game_id"], cast["round"]) in bonus} for cast in casts]   # (rows are shared)
     for cast in casts:
         cast["player"] = c.players.get((cast["game_id"], cast["player_id"]), "?")
         cast["round_type"] = round_type[(cast["game_id"], cast["round"])]
@@ -353,6 +363,8 @@ def prepare(c: Combo, casts: list[dict], dropped: Counter,
             if c.team_id in sides:
                 rounds_per_side[sides[c.team_id]] += 1
                 rounds_by_type[round_type.get((m["game_id"], n), "unknown")][sides[c.team_id]] += 1
+                if (m["game_id"], n) in bonus:
+                    rounds_by_type["bonus"][sides[c.team_id]] += 1
 
     players = Counter(cast["player"] for cast in casts)
     abilities = {ability: {side: n for side in ("defender", "attacker")
@@ -366,7 +378,8 @@ def prepare(c: Combo, casts: list[dict], dropped: Counter,
         "players": [p for p, _ in players.most_common()],
         "abilities": abilities,
     }
-    return {"combo": c, "casts": casts, "dropped": dropped, "round_type": round_type, "rounds_per_side": rounds_per_side,
+    return {"combo": c, "casts": casts, "dropped": dropped, "round_type": round_type, "bonus": bonus,
+            "rounds_per_side": rounds_per_side,
             "rounds_by_type": rounds_by_type, "players": players, "entry": entry}
 
 
@@ -376,7 +389,7 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
     rounds_per_side, rounds_by_type, players = prep["rounds_per_side"], prep["rounds_by_type"], prep["players"]
     main_player = players.most_common(1)[0][0] if players else next(iter(c.players.values()), c.agent)
     game_key = {m["game_id"]: f'{m["series_id"]}_{m["game_number"]}' for m in c.maps}
-    games, zones, per_game = per_game_cells(c, casts, mp, round_type, game_key)
+    games, zones, per_game = per_game_cells(c, casts, mp, round_type, game_key, prep.get("bonus", set()))
 
     abilities: dict[str, dict] = {}
     local_points: dict[str, dict] = {}
@@ -389,15 +402,16 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
             abilities[ability][side] = summarise(sel, rounds_per_side[side], mp, ability, side, main_player)
             local_points[ability][side] = [
                 [*(round(v, 4) for v in mp.to_minimap(x["x"], x["y"])), int(x["in_buy_phase"]), x["round_type"],
-                 game_key[x["game_id"]]]
+                 game_key[x["game_id"]], int(x["bonus"])]
                 for x in sel
             ]
-    # the same summaries split by the team's round type (only types with at least one cast)
+    # the same summaries split by the team's round type (only types with at least one cast), plus its bonus rounds
     by_round_type: dict[str, dict] = {}
-    for rt in ROUND_TYPES:
+    for rt in (*ROUND_TYPES, "bonus"):
         for ability in abilities:
             for side in ("defender", "attacker"):
-                sel = [x for x in casts if x["ability"] == ability and x["side"] == side and x["round_type"] == rt]
+                sel = [x for x in casts if x["ability"] == ability and x["side"] == side
+                       and (x["bonus"] if rt == "bonus" else x["round_type"] == rt)]
                 if sel:
                     by_round_type.setdefault(rt, {}).setdefault(ability, {})[side] = slim(summarise(
                         sel, rounds_by_type[rt][side], mp, ability, side, main_player))
@@ -413,14 +427,17 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
             "events": sorted({m["event"] for m in c.maps}),
             "first": c.maps[0]["date"], "last": c.maps[-1]["date"],
             "rounds": dict(rounds_per_side),
-            # {round type: {side: rounds}}; types add up to "rounds" ("unknown" = no buy snapshot)
+            # {round type: {side: rounds}}; types add up to "rounds" ("unknown" = no buy snapshot); "bonus" is
+            # extra (those rounds are also under their own type)
             "rounds_by_type": {rt: dict(v) for rt, v in rounds_by_type.items()},
-            "casts_by_type": dict(Counter(x["round_type"] for x in casts)),
+            "casts_by_type": {**Counter(x["round_type"] for x in casts),
+                              **({"bonus": n} if (n := sum(x["bonus"] for x in casts)) else {})},
             "casts_used": len(casts),
             "casts_skipped": dict(dropped),
         },
         "settings": {"setup_window_s": SETUP_WINDOW_S, "cluster_radius_m": CLUSTER_RADIUS_CM / 100,
-                     "round_types": {"pistol_rounds": list(PISTOL_ROUNDS), "eco_max": ECO_MAX, "full_min": FULL_MIN,
+                     "round_types": {"pistol_rounds": list(PISTOL_ROUNDS), "bonus_rounds": list(BONUS_ROUNDS),
+                                     "eco_max": ECO_MAX, "full_min": FULL_MIN,
                                      "labels": ROUND_TYPE_LABELS}},
         "abilities": abilities,
         "by_round_type": by_round_type,
@@ -431,7 +448,8 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
         "per_game": per_game,
         "note": "Positions are where the player was standing when they used the ability, not where it landed.",
     }
-    points = {"format": "[x, y, in_buy_phase, round_type, game key] in 0-1 minimap coords", "points": local_points}
+    points = {"format": "[x, y, in_buy_phase, round_type, game key, bonus round 0/1] in 0-1 minimap coords",
+              "points": local_points}
     return summary, points
 
 
@@ -483,9 +501,14 @@ def team_utility(con, maps: list[dict], order: dict[str, int], team_id: str,
         "SELECT game_id, round_number, team_id, round_type FROM team_rounds JOIN rounds USING (game_id, round_number) "
         "WHERE counted AND team_id = $1 AND game_id IN (SELECT unnest($2))", [team_id, games]).fetchall()}
 
+    # this team's bonus rounds (round 3 / 15 after winning pistol + conversion; economy.BONUS_SQL)
+    bonus_rounds = set(con.execute(
+        f"SELECT game_id, round_number FROM {BONUS_SQL} b WHERE team_id = $1 AND game_id IN (SELECT unnest($2))",
+        [team_id, games]).fetchall())
+
     entries, prepared, name = [], {}, ""
     for c in sorted(combos, key=lambda c: c.key):
-        prep = prepare(c, casts[c.key], dropped[c.key], round_types)
+        prep = prepare(c, casts[c.key], dropped[c.key], round_types, bonus_rounds)
         entries.append(prep["entry"])
         prepared[prep["entry"]["file"]] = prep
         name = c.team_name

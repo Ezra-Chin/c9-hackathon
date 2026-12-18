@@ -75,8 +75,11 @@ far: 0 of 83,738 team-rounds).
 The cut-offs follow the usual stats-site bands (vlr.gg: eco under 5k, full buy 20k+ team loadout) and sit where the
 real distribution is quiet: there is a clear dip at 1,000-1,200 between saves and half buys, and full buys pile up from
 ~3,900 to 6,000. Real full saves are rare in pro play (teams half-buy instead), so eco is ~5%, not 10-20%.
-"Bonus" is a sub-label, not a filter: round 2 / 14 after winning that half's pistol, on an eco or force buy (2,526
-team-rounds). Every cast gets the **caster's team's** round type; casts from a remade round that GRID never finished
+**Bonus** is an extra flag on top of the type: a team's round 3 / 15 when it won that half's pistol (1 / 13) **and**
+the conversion round after it (2 / 14). Queries work it out from the round winners (`economy.BONUS_SQL`), so older
+databases get it right too. 3,450 bonus team-rounds (84% of the 4,089 pistol wins convert): 52% full buy, 48% force,
+no ecos (median 3,930 a player), won 43%. The Utility tab and the map page (spike, first contact) filter by it.
+Every cast gets the **caster's team's** round type; casts from a remade round that GRID never finished
 (dropped by ingest) are now left out (71 casts in 30 of 3,158 utility files; all other "All" numbers are unchanged).
 The Match Viewer round strip shows each round's tag (PISTOL / ECO / FORCE / FULL) for the point-of-view team, and the
 round header shows both teams' tags (hover for the average loadout).

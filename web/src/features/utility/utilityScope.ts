@@ -3,8 +3,8 @@
 // the utility file (counts only). Spots for a selection are grouped
 // by nearest callout and drawn at the callout's own (public valorant-api.com) position.
 
-import type { MapRef, RoundType, Side, SideSummary, Spot, UtilityFile, UtilityGame } from '../../lib/data'
-import type { RoundTypeFilter } from '../../lib/economy'
+import type { MapRef, RoundTypeKey, Side, SideSummary, Spot, UtilityFile, UtilityGame } from '../../lib/data'
+import { typeCounts, type RoundTypeFilter } from '../../lib/economy'
 import { inSel, type PatchSel } from '../../lib/patch'
 import { pyPct, pyRound } from '../../lib/round'
 
@@ -31,7 +31,7 @@ export function scopedRounds(games: UtilityGame[], keys: Set<string>, side: Side
   let n = 0
   for (const g of games) {
     if (!keys.has(g.key)) continue
-    for (const [t, sides] of Object.entries(g.rounds)) if (rt === 'all' || t === rt) n += sides?.[side] ?? 0
+    for (const [t, sides] of Object.entries(g.rounds)) if (typeCounts(rt, t)) n += sides?.[side] ?? 0
   }
   return n
 }
@@ -54,8 +54,8 @@ export function scopedSummary(
   for (const key of keys) {
     const cells = data.per_game?.[key]?.[ability]?.[side]
     if (!cells) continue
-    for (const [t, cell] of Object.entries(cells) as [RoundType, NonNullable<(typeof cells)[RoundType]>][]) {
-      if (rt !== 'all' && t !== rt) continue
+    for (const [t, cell] of Object.entries(cells) as [RoundTypeKey, NonNullable<(typeof cells)[RoundTypeKey]>][]) {
+      if (!typeCounts(rt, t)) continue
       const [n, b, s, w, cellsHeat, cellZones] = cell
       casts += n
       buy += b

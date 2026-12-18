@@ -133,7 +133,7 @@ TABLES: list[tuple[str, str, str]] = [
         players_priced  INTEGER,     -- players without a loadout value, priced from their inventory
         avg_loadout     INTEGER,     -- loadout_total / players_counted, rounded
         round_type      VARCHAR,     -- 'pistol' | 'eco' | 'force' | 'full' (economy.py); NULL without a snapshot
-        bonus           BOOLEAN,     -- eco/force round right after winning that half's pistol
+        bonus           BOOLEAN,     -- round 3 / 15 after winning that half's pistol AND conversion round (2 / 14)
         PRIMARY KEY (game_id, round_number, team_id)
     """, "Each team in each round: side, result and economy (round type)."),
 

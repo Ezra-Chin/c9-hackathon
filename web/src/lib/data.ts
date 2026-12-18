@@ -304,6 +304,8 @@ export interface LocalWeaponKill {
 
 /** How much a team spent in a round (pipeline/economy.py). */
 export type RoundType = 'pistol' | 'eco' | 'force' | 'full'
+/** a round type, or "bonus" (round 3 / 15 after winning pistol + conversion; those rounds also count under their type) */
+export type RoundTypeKey = RoundType | 'bonus'
 
 export interface Spot {
   label: string // nearest callout, e.g. "C Site"
@@ -342,9 +344,9 @@ export interface UtilityFile {
     first: string
     last: string
     rounds: Partial<Record<Side, number>>
-    /** rounds per round type of this team (types add up to `rounds`) */
-    rounds_by_type?: Partial<Record<RoundType, Partial<Record<Side, number>>>>
-    casts_by_type?: Partial<Record<RoundType, number>>
+    /** rounds per round type of this team (types add up to `rounds`; "bonus" is extra) */
+    rounds_by_type?: Partial<Record<RoundTypeKey, Partial<Record<Side, number>>>>
+    casts_by_type?: Partial<Record<RoundTypeKey, number>>
     casts_used: number
   }
   settings: {
@@ -354,11 +356,11 @@ export interface UtilityFile {
   }
   abilities: Record<string, Partial<Record<Side, SideSummary>>>
   /** the same summaries split by the team's round type (slimmer: top 5 spots, no `read`) */
-  by_round_type?: Partial<Record<RoundType, Record<string, Partial<Record<Side, SideSummary>>>>>
+  by_round_type?: Partial<Record<RoundTypeKey, Record<string, Partial<Record<Side, SideSummary>>>>>
   /** match scope: the games in this sample (newest first) + summable per-game cells (utilityScope.ts) */
   games?: UtilityGame[]
   zones?: [string, string][] // [callout name, region]
-  per_game?: Record<string, Record<string, Partial<Record<Side, Partial<Record<RoundType, GameCell>>>>>>
+  per_game?: Record<string, Record<string, Partial<Record<Side, Partial<Record<RoundTypeKey, GameCell>>>>>>
   note: string
 }
 
@@ -370,7 +372,7 @@ export interface UtilityGame {
   opponent: string
   score: [number, number] // [this team, opponent]
   won: boolean
-  rounds: Partial<Record<RoundType, Partial<Record<Side, number>>>>
+  rounds: Partial<Record<RoundTypeKey, Partial<Record<Side, number>>>>
 }
 
 /** [casts, buy-phase casts, setup casts, rounds with a cast, heatmap [col,row,n][], zones [zoneIdx, casts, rounds][]] */
@@ -390,9 +392,9 @@ export interface UtilityEntry {
   patches?: Record<string, number>
 }
 
-/** Raw cast points ([x, y, inBuyPhase, roundType, gameKey]); per-event, served by the local API only. */
+/** Raw cast points ([x, y, inBuyPhase, roundType, gameKey, bonus round 0/1]); per-event, served by the local API only. */
 export interface LocalPoints {
-  points: Record<string, Partial<Record<Side, [number, number, number, RoundType?, string?][]>>>
+  points: Record<string, Partial<Record<Side, [number, number, number, RoundType?, string?, number?][]>>>
 }
 
 // ---------------------------------------------------------------- reference data (valorant-api.com)
