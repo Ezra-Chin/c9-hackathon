@@ -46,6 +46,9 @@
 .scout-player-table th:first-child, .scout-player-table td:first-child { text-align: left; }
 .scout-player-table th { color: var(--dim); font: 500 9.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .scout-past { color: var(--dim); font-weight: 400; }
+.scout-who { color: var(--muted); font-weight: 400; }
+.scout-holder-list li .scout-holder { color: var(--text); text-align: left; }
+.scout-holder-list li .scout-holder .scout-who { color: var(--muted); }
 
 @page scout-report { size: A4 portrait; margin: 8mm; }
 
@@ -65,7 +68,7 @@
   .scout-header .eyebrow { color: #087da8; font-size: 8pt; }
   .scout-summary, .scout-section-title small, .scout-metric small, .scout-op-rates small,
   .scout-holder-list li span, .scout-finding-list li > span, .scout-finding-list small,
-  .scout-player-table th, .scout-past { color: #4a5968; }
+  .scout-player-table th, .scout-past, .scout-who { color: #4a5968; }
   .scout-sample b, .scout-section-title h2, .scout-finding-list li, .scout-holder-list li,
   .scout-player-table, .scout-map-rate b { color: #17212b; }
   .scout-sample { color: #4a5968; }
@@ -89,6 +92,8 @@
   .scout-metric b, .scout-op-rates b { font-size: 12pt; }
   .scout-holder-list { margin-top: 2mm; }
   .scout-holder-list li { padding: 1.5mm 0; border-color: #e0e5e9; font-size: 8pt; }
+  .scout-holder-list li .scout-holder { color: #17212b; }
+  .scout-holder-list li .scout-holder .scout-who { color: #4a5968; }
   .scout-player-table { font-size: 8pt; }
   .scout-player-table th, .scout-player-table td { padding: 1.5mm 2mm; border-color: #e0e5e9; }
   .scout-player-table th { font-size: 7pt; }

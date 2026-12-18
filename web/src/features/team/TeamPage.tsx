@@ -175,12 +175,12 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
 
       {/* 'four' stays: the tour targets .stats.four; team.css makes this one five columns */}
       <section className="stats four ov-stats">
-        <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />
+        <Stat k="Maps played" v={team.sample.maps} sub={`${plural(team.record.won, 'win')}, ${plural(team.record.lost, 'loss')}`} />
         <Stat
           k="Map win rate"
           v={team.sample.maps < MIN_MAPS ? '–' : pctText(team.record.win_pct)}
           tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
-          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost}) · sample-adjusted (Wilson), 3+ maps` : 'No map played 3+ times'}
+          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : 'No map played 3+ times yet'}
         />
         <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
         <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />

@@ -36,7 +36,7 @@ export function topPlayers<T extends Pick<PlayerStats, 'current' | 'acs' | 'maps
     .slice(0, limit)
 }
 
-export type OperatorHolder = { id: string; name: string; heldRounds: number; rounds: number; pct: number | null; kills: number }
+export type OperatorHolder = { id: string; name: string; agent?: string; heldRounds: number; rounds: number; pct: number | null; kills: number }
 
 export function operatorHolders(stats: PlayerStats[], max = 2): OperatorHolder[] {
   return [...stats]
@@ -46,6 +46,7 @@ export function operatorHolders(stats: PlayerStats[], max = 2): OperatorHolder[]
     .map((player) => ({
       id: player.id,
       name: player.name,
+      agent: player.agents[0]?.agent,
       heldRounds: player.op_rounds,
       rounds: player.rounds,
       pct: player.op_buy_pct,

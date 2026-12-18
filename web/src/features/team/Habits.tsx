@@ -24,9 +24,10 @@ import { usePatch } from '../../lib/patchContext'
 import { gamesOnPatches, scopedSummary } from '../utility/utilityScope'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import type { Layer } from '../playbook/types'
-import { MIN_MAPS, rankMaps } from './mapRank'
+import { rankMaps } from './mapRank'
 import { evidence, WEAK_EVIDENCE, type Evidence } from './habitScore'
 import type { Finding, InsightsFile } from '../../lib/insights'
+import { plural } from '../../lib/text'
 import { findingKicker, keyFindings, SURE } from './keyFindings'
 
 const SIDE_LEAN_PTS = 5 // attack vs defense difference (points) before we call a lean
@@ -148,7 +149,7 @@ function findingCard(id: string, f: Finding, patches: string): Card {
 function mapCard(team: TeamFile): Card | null {
   const id = team.team.id
   // ranked by the Wilson interval, not the raw win %: 10-4 beats 3-1 (mapRank.ts)
-  const { best, worst, ranked: ok } = rankMaps(team.map_pool)
+  const { best, worst } = rankMaps(team.map_pool)
   if (!best) return null // no map played 3+ times: nothing to say yet, so no card
   return {
     kicker: 'Map pool',
@@ -162,10 +163,8 @@ function mapCard(team: TeamFile): Card | null {
         Weakest: <b>{mapName(worst.map)}</b> {worst.won}-{worst.lost} ({pctText(worst.win_pct)}). Attack rounds on {mapName(best.map)}:{' '}
         {pctText(best.attack.pct)}, defense {pctText(best.defense.pct)}.
       </>
-    ) : (
-      'Only one map has been played 3+ times.'
-    ),
-    sample: `${ok.length} maps played ${MIN_MAPS}+ times · ${best.played} games on ${mapName(best.map)}`,
+    ) : null,
+    sample: `${plural(best.played, 'map')} on ${mapName(best.map)}`,
     small: best.played < 5,
     link: href(id, 'maps', [best.map]),
     linkLabel: `${mapName(best.map)} page`,
@@ -216,7 +215,7 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
         {lean && `A ${Math.round(Math.abs(diff))}-point gap.`}
       </>
     ),
-    sample: `${attack.played.toLocaleString()} attack + ${defense.played.toLocaleString()} defense rounds`,
+    sample: `${attack.played.toLocaleString()} attack + ${plural(defense.played, 'defense round')}`,
     small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
@@ -251,11 +250,10 @@ function firstContactCard(id: string, stats: StatsFile, patches: string): Card |
     ),
     evidence: best ? (
       <>
-        League: 50% by definition (every first duel has a winner). Best opening map: <b>{mapName(best[0])}</b>, first kill in{' '}
-        {pctText(best[1].all!.fk_pct)} of {best[1].all!.contacts} rounds.
+        Best opening map: <b>{mapName(best[0])}</b>, first kill in {pctText(best[1].all!.fk_pct)} of {plural(best[1].all!.contacts, 'round')}.
       </>
     ) : null,
-    sample: `${fk} first kills, ${fd} first deaths · ${contacts.toLocaleString()} rounds`,
+    sample: `${plural(fk, 'first kill')}, ${plural(fd, 'first death')} · ${plural(contacts, 'round')}`,
     small: contacts < 100,
     link: href(id, 'maps', best ? [best[0]] : []),
     linkLabel: best ? `${mapName(best[0])} first contact` : 'Maps',
@@ -282,11 +280,11 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
     ),
     evidence: (
       <>
-        {p.kills} Op kills, {p.first_bloods} of them first bloods. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
+        {plural(p.kills, 'Op kill')}, {p.first_bloods} of them first bloods. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
         {pctText(op.held_pct.attacker)} on attack.
       </>
     ),
-    sample: `${p.held_rounds} Op rounds of ${p.rounds}`,
+    sample: `Op in ${p.held_rounds} of ${plural(p.rounds, 'round')}`,
     small: p.held_rounds < 20,
     link: href(id, 'weapons'),
     linkLabel: 'Operator',
@@ -360,7 +358,7 @@ function utilityCard(teamId: string, u: UtilityFile, sel: PatchSel, file: string
         On {u.map.name}. {Math.round(best.setup)}% of their defense {abilityName(u.agent, best.ab)} casts are set up in the buy phase or the first 15 s.
       </>
     ),
-    sample: `${best.casts} casts · ${nMaps} maps on ${u.map.name}`,
+    sample: `${plural(best.casts, 'cast')} · ${plural(nMaps, 'map')} on ${u.map.name}`,
     small: nMaps < 3,
     link: href(teamId, 'utility', [], { map, agent: u.agent, ability: best.ab }),
     linkLabel: 'Utility map',

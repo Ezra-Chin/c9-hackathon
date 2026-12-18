@@ -51,7 +51,6 @@ export function Overview({ team }: { team: TeamFile }) {
       <section className="two-col">
         <div className="card list-card">
           <h2>Roster</h2>
-          <div className="sub">Main agent (player), current five first · maps played on each agent</div>
           {team.roster.map((p) => (
             <div key={p.id} className={p.current ? 'roster-row' : 'roster-row past'}>
               <div className="roster-who">
@@ -63,13 +62,13 @@ export function Overview({ team }: { team: TeamFile }) {
                     {!p.current && <span className="tag">not in last map</span>}
                   </div>
                   <div className="dim small">
-                    {p.maps} maps · last seen {shortDate(p.last_seen)}
+                    {plural(p.maps, 'map')} · last seen {shortDate(p.last_seen)}
                   </div>
                 </div>
               </div>
               <div className="agent-row">
                 {p.agents.map((a) => (
-                  <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${a.maps} maps`}>
+                  <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                     <AgentIcon agent={a.agent} size={26} />
                     {a.maps}
                   </span>
@@ -82,8 +81,8 @@ export function Overview({ team }: { team: TeamFile }) {
         <div className="card list-card">
           <h2>Recent results</h2>
           <div className="sub">
-            Last {team.recent.length} matches ·{' '}
-            <a href={href(team.team.id, 'matches')}>all {team.history.length} matches →</a>
+            Last {plural(team.recent.length, 'match')} ·{' '}
+            <a href={href(team.team.id, 'matches')}>all {plural(team.history.length, 'match')} →</a>
           </div>
           {team.recent.map((s) => {
             const won = s.maps_won > s.maps_lost

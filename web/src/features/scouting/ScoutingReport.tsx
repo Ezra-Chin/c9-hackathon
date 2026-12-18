@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { mapName, pctText, shortDate, type MapPoolEntry, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
+import { agentName, mapName, pctText, shortDate, type MapPoolEntry, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
 import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../../lib/insights'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { rankMaps } from '../team/mapRank'
-import { keyFindings } from '../team/keyFindings'
+import { keyFindings, SURE } from '../team/keyFindings'
+import { plural } from '../../lib/text'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
 
@@ -46,7 +47,6 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
     <div className="scouting-report">
       <div className="scout-toolbar card">
         <a href={href(team.team.id, 'overview')}>← Back to team</a>
-        <span className="dim small">One-page scouting summary · choose “Save as PDF” in the print dialog</span>
         <button className="primary" disabled={loading} onClick={() => window.print()}>
           Print / Save as PDF
         </button>
@@ -58,7 +58,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
             <div className="eyebrow">Recon · Scouting report</div>
             <h1>{team.team.name}</h1>
             <p className="scout-summary">
-              {team.team.league} · {team.team.region} · {team.sample.maps} maps · {team.record.won}-{team.record.lost}
+              {team.team.league} · {team.team.region} · {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
               {note && <> · <b>{note}</b></>} · printed {printed}
             </p>
           </div>
@@ -70,7 +70,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
 
         <div className="scout-grid">
           <section className="scout-panel">
-            <SectionTitle title="Map win rates" detail="95% Wilson-ranked · 3+ games" />
+            <SectionTitle title="Map win rates" />
             {best ? (
               <>
                 <div className="scout-map-pair">
@@ -88,7 +88,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
           </section>
 
           <section className="scout-panel scout-findings">
-            <SectionTitle title="Key findings" detail="Top evidence-ranked signals" />
+            <SectionTitle title="Key findings" detail="vs the league" />
             {report === undefined ? (
               <p className="scout-empty">Loading key findings…</p>
             ) : report.insights === null ? (
@@ -99,19 +99,25 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                   <li key={finding.key}>
                     <b>{finding.head}</b>
                     <span>{finding.evidence}</span>
-                    <small>{pctText(finding.stat.pct)} ({finding.stat.k}/{finding.stat.n}) · {finding.stat.conf ?? 'no confidence label'}</small>
+                    {finding.stat.conf && <small>{SURE[finding.stat.conf]}</small>}
                   </li>
                 ))}
               </ol>
             ) : (
-              <p className="scout-empty">No finding stands out from the league on this patch selection.</p>
+              <p className="scout-empty">Nothing stands out from the league yet.</p>
             )}
           </section>
 
-          <OperatorPanel stats={stats} holders={holders} operator={operator} overallPct={overallOperatorPct} />
+          <OperatorPanel
+            stats={stats}
+            holders={holders}
+            operator={operator}
+            overallPct={overallOperatorPct}
+            sideRounds={{ attack: team.rounds.attack.played, defense: team.rounds.defense.played }}
+          />
 
           <section className="scout-panel">
-            <SectionTitle title="Spike, post-plant & retake" detail="Weighted across the selected maps" />
+            <SectionTitle title="Spike, post-plant & retake" />
             {report === undefined ? (
               <p className="scout-empty">Loading spike statistics…</p>
             ) : report.spike === null ? (
@@ -124,14 +130,14 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                 <div className="scout-metric">
                   <span>Most common plant site</span>
                   <b>{spike!.topSite ? `${spike!.topSite.site} · ${pctText(spike!.topSite.pct)}` : 'No plants recorded'}</b>
-                  {spike!.topSite && <small>{spike!.topSite.count} of {spike!.plant.k} plants</small>}
+                  {spike!.topSite && <small>{spike!.topSite.count} of {plural(spike!.plant.k, 'plant')}</small>}
                 </div>
               </div>
             )}
           </section>
 
           <section className="scout-panel scout-players">
-            <SectionTitle title="Top players" detail="Current roster first · ranked by ACS · sample shown" />
+            <SectionTitle title="Top players" detail="Current roster first, by ACS" />
             {stats === undefined ? (
               <p className="scout-empty">Loading player statistics…</p>
             ) : stats === null ? (
@@ -144,7 +150,10 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                 <tbody>
                   {players.map((player) => (
                     <tr key={player.id}>
-                      <td><b>{player.name}</b>{!player.current && <small className="scout-past"> · past roster</small>}</td>
+                      <td>
+                        <Who agent={player.agents[0]?.agent} name={player.name} />
+                        {!player.current && <small className="scout-past"> · past roster</small>}
+                      </td>
                       <td>{player.maps}</td>
                       <td>{player.k} / {player.d} / {player.a}</td>
                       <td>{player.acs ?? '–'}</td>
@@ -165,12 +174,23 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   )
 }
 
-function SectionTitle({ title, detail }: { title: string; detail: string }) {
+function SectionTitle({ title, detail }: { title: string; detail?: string }) {
   return (
     <div className="scout-section-title">
       <h2>{title}</h2>
-      <small>{detail}</small>
+      {detail && <small>{detail}</small>}
     </div>
+  )
+}
+
+/** Agent first, player muted: "Jett (OXY)" (most-played agent); just the name when unknown. */
+function Who({ agent, name }: { agent?: string; name: string }) {
+  return agent ? (
+    <>
+      <b>{agentName(agent)}</b> <span className="scout-who">({name})</span>
+    </>
+  ) : (
+    <b>{name}</b>
   )
 }
 
@@ -180,7 +200,7 @@ function MapRate({ label, entry, tone }: { label: string; entry: MapPoolEntry; t
       <span>{label}</span>
       <b>{mapName(entry.map)}</b>
       <strong className={tone}>{pctText(entry.win_pct)}</strong>
-      <small>{entry.won}-{entry.lost} · {entry.played} maps</small>
+      <small>{entry.won}-{entry.lost} · {plural(entry.played, 'map')}</small>
     </div>
   )
 }
@@ -206,15 +226,17 @@ function OperatorPanel({
   holders,
   operator,
   overallPct,
+  sideRounds,
 }: {
   stats: StatsFile | null | undefined
   holders: ReturnType<typeof operatorHolders>
   operator: WeaponBlock | undefined
   overallPct: number | null
+  sideRounds: { attack: number; defense: number }
 }) {
   return (
     <section className="scout-panel">
-      <SectionTitle title="Operator habits" detail="Buy rate and most frequent holders" />
+      <SectionTitle title="Operator habits" />
       {stats === undefined ? (
         <p className="scout-empty">Loading Operator statistics…</p>
       ) : stats === null ? (
@@ -224,17 +246,17 @@ function OperatorPanel({
           <div className="scout-op-rates">
             {operator ? (
               <>
-                <div><span>Attack buy</span><b>{pctText(operator.held_pct.attacker)}</b><small>{operator.held_rounds.attacker} holds</small></div>
-                <div><span>Defense buy</span><b>{pctText(operator.held_pct.defender)}</b><small>{operator.held_rounds.defender} holds</small></div>
+                <div><span>Attack buy</span><b>{pctText(operator.held_pct.attacker)}</b><small>{operator.held_rounds.attacker} of {plural(sideRounds.attack, 'round')}</small></div>
+                <div><span>Defense buy</span><b>{pctText(operator.held_pct.defender)}</b><small>{operator.held_rounds.defender} of {plural(sideRounds.defense, 'round')}</small></div>
               </>
             ) : (
-              <div><span>Overall player-round buy rate</span><b>{pctText(overallPct)}</b><small>{stats.players.reduce((n, player) => n + player.op_rounds, 0)} holds</small></div>
+              <div><span>Op buy rate</span><b>{pctText(overallPct)}</b><small>{plural(stats.players.reduce((n, player) => n + player.op_rounds, 0), 'player round')}</small></div>
             )}
           </div>
           {holders.length ? (
             <ul className="scout-holder-list">
               {holders.map((holder) => (
-                <li key={holder.id}><b>{holder.name}</b><span>{pctText(holder.pct)} · {holder.heldRounds}/{holder.rounds} rounds · {holder.kills} kills</span></li>
+                <li key={holder.id}><span className="scout-holder"><Who agent={holder.agent} name={holder.name} /></span><span>Op in {holder.heldRounds} of {plural(holder.rounds, 'round')} · {plural(holder.kills, 'kill')}</span></li>
               ))}
             </ul>
           ) : (
@@ -251,7 +273,7 @@ function Metric({ label, rate }: { label: string; rate: { k: number; n: number; 
     <div className="scout-metric">
       <span>{label}</span>
       <b>{rate.n ? pctText(rate.pct) : '–'}</b>
-      <small>{rate.n ? `${rate.k} of ${rate.n}` : 'No sample'}</small>
+      <small>{rate.n ? `${rate.k} of ${rate.n}` : 'None yet'}</small>
     </div>
   )
 }
