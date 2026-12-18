@@ -27,6 +27,7 @@ import { countIn, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
+import { LoadError } from '../../components/LoadError'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges } from '../../lib/ringLayout'
@@ -173,13 +174,14 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     if (data) scopeToUrl(data.map.name.toLowerCase(), data.agent, scope, picked, { side, ability, rt: roundType })
   }, [data, scope, picked, side, ability, roundType])
 
+  const [attempt, setAttempt] = useState(0) // "Try again" after a failed load
   useEffect(() => {
     loadUtility(teamId, file).then(setData)
     loadLocalPoints(teamId, file).then((p) => {
       setLocal(p)
       if (!p) setView('heatmap')
     })
-  }, [teamId, file])
+  }, [teamId, file, attempt])
 
   const abilities = useMemo(() => {
     if (!data) return []
@@ -191,7 +193,16 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const current = abilities.includes(ability) ? ability : abilities[0]
 
   if (data === undefined) return <section className="card filters util-filters">{selectors}</section>
-  if (data === null) return <p className="lede">Couldn't load this utility file.</p>
+  if (data === null)
+    return (
+      <LoadError
+        title="Couldn't load this utility map"
+        onRetry={() => {
+          setData(undefined)
+          setAttempt((n) => n + 1)
+        }}
+      />
+    )
 
   const mapRef = MAPS[data.map.name.toLowerCase()]
   // games on the selected patches (all games with no patch filter), newest first

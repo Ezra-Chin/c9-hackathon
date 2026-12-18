@@ -1,7 +1,7 @@
 // Full team page: top nav (Overview | Matches | Maps | Players | Utility | Weapons | Playbook),
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
@@ -16,6 +16,7 @@ import { UtilityTab } from '../utility/UtilityTab'
 import { PlaybookTab } from '../playbook/PlaybookTab'
 import { ScoutingReport } from '../scouting/ScoutingReport'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
+import { LoadError } from '../../components/LoadError'
 import { PatchPicker } from '../../components/PatchPicker'
 import { parsePatches, selectionLabel } from '../../lib/patch'
 import { PatchCtx, usePatch, type PatchFilter } from '../../lib/patchContext'
@@ -25,6 +26,13 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
   const summary = teamById(teamId)
   const [team, setTeam] = useState<TeamFile | null | undefined>(undefined)
   const [stats, setStats] = useState<StatsFile | null | undefined>(undefined)
+  // bumped by "Try again" (and by opening another page after a failed load): asks the API again
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => {
+    setTeam((t) => t ?? undefined)
+    setStats((s) => s ?? undefined)
+    setAttempt((n) => n + 1)
+  }, [])
   // App gives this component key={teamId}, so state starts fresh (undefined = loading) per team
   useEffect(() => {
     let live = true
@@ -33,16 +41,35 @@ export function TeamPage({ teamId, route }: { teamId: string; route: Route }) {
     return () => {
       live = false
     }
-  }, [teamId])
+  }, [teamId, attempt])
+  // a failed load retries by itself when the coach moves to another tab or sub-page (state adjusted during render)
+  const where = `${route.tab}/${route.path.join('/')}`
+  const [seenWhere, setSeenWhere] = useState(where)
+  if (seenWhere !== where) {
+    setSeenWhere(where)
+    if (team === null || stats === null) retry()
+  }
 
   if (!summary) return <p className="lede">That team isn't in the data.</p>
   if (team === undefined) return <p className="lede">Loading {summary.name}…</p>
-  if (team === null) return <p className="lede">Couldn't load {summary.name}'s report.</p>
-  return <TeamBody teamId={teamId} fullTeam={team} fullStats={stats} route={route} />
+  if (team === null) return <LoadError title={`Couldn't load ${summary.name}`} onRetry={retry} />
+  return <TeamBody teamId={teamId} fullTeam={team} fullStats={stats} route={route} onRetry={retry} />
 }
 
 /** The page once the team file is loaded: applies the patch filter (?patches=) to every tab. */
-function TeamBody({ teamId, fullTeam, fullStats, route }: { teamId: string; fullTeam: TeamFile; fullStats: StatsFile | null | undefined; route: Route }) {
+function TeamBody({
+  teamId,
+  fullTeam,
+  fullStats,
+  route,
+  onRetry,
+}: {
+  teamId: string
+  fullTeam: TeamFile
+  fullStats: StatsFile | null | undefined
+  route: Route
+  onRetry: () => void
+}) {
   const available = useMemo(() => fullTeam.patches ?? [], [fullTeam])
   const raw = route.query.patches
   const filter = useMemo<PatchFilter>(() => {
@@ -100,6 +127,7 @@ function TeamBody({ teamId, fullTeam, fullStats, route }: { teamId: string; full
         </nav>
       </div>
       {crumbs.length > 1 ? <Breadcrumbs items={crumbs} /> : <div className="crumbs-gap" />}
+      {fullStats === null && <LoadError inline title="Couldn't load player and map stats" onRetry={onRetry} />}
 
       {empty ? (
         <Empty title="No patches selected">Tick at least one patch in the Patches menu next to the team name, or pick All patches.</Empty>
