@@ -1,10 +1,11 @@
 // The board's right-hand panel: title, status, round type, notes, checklist, and the evidence behind the idea
 // (each with its stat, sample size, an Open link back to the exact Recon view, and a data-layer toggle).
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { mapName } from '../../lib/data'
 import { SampleWarn } from '../../components/ui'
 import { layerLabel } from './layers'
+import { evidenceHeading } from './titles'
 import { deleteEvidence, updateEvidence } from './api'
 import { EVIDENCE_LABEL, ROUND_LABEL, STATUS_LABEL, type BoardRoundType, type BoardStatus, type BoardSummary, type Evidence } from './types'
 
@@ -39,7 +40,7 @@ export function BoardPanel({
   return (
     <aside className="pb-panel">
       <div className="card pb-panel-card">
-        <input className="pb-title" value={meta.title} maxLength={120} placeholder="Board title" onChange={(e) => set('title', e.target.value)} aria-label="Board title" />
+        <TitleField value={meta.title} onChange={(v) => set('title', v)} />
         <div className="filter-label">STATUS</div>
         <div className="seg pb-status-seg">
           {(Object.keys(STATUS_LABEL) as BoardStatus[]).map((s) => (
@@ -111,7 +112,7 @@ export function BoardPanel({
                   ×
                 </button>
               </div>
-              <div className="pb-ev-title">{e.title}</div>
+              <div className="pb-ev-title">{evidenceHeading(e)}</div>
               {e.stat && <div className="pb-ev-stat">{e.stat}</div>}
               <div className="dim small">
                 {e.sample}
@@ -135,5 +136,36 @@ export function BoardPanel({
         })}
       </div>
     </aside>
+  )
+}
+
+/** The board title: wraps onto as many lines as it needs (one line of text, Enter just leaves the field). */
+function TitleField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      className="pb-title"
+      rows={1}
+      value={value}
+      maxLength={120}
+      placeholder="Board title"
+      title={value}
+      aria-label="Board title"
+      onChange={(e) => onChange(e.target.value.replace(/\s*\n+\s*/g, ' '))}
+      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
+    />
   )
 }

@@ -11,6 +11,7 @@ import { href } from '../../lib/state'
 import { addEvidence, createBoard, listBoards } from './api'
 import './playbook.css'
 import { boardMaps } from './boardMaps'
+import { boardTitleFor, evidenceHeading } from './titles'
 import { EVIDENCE_LABEL, SIDE_LABEL, STATUS_LABEL, type Board, type BoardListItem, type EvidenceIn } from './types'
 
 export function AddToPlaybook({ teamId, map, evidence, className = '' }: { teamId: string; map?: string; evidence: EvidenceIn; className?: string }) {
@@ -38,7 +39,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
   const [done, setDone] = useState<Board | null>(null)
   const maps = boardMaps(null)
   const [newMap, setNewMap] = useState(map ?? maps[0] ?? 'haven')
-  const [title, setTitle] = useState(map ? `${mapName(map)}: ${evidence.title}` : evidence.title)
+  const [title, setTitle] = useState(() => boardTitleFor(evidence, map))
   const team = teamById(teamId)
 
   useEffect(() => {
@@ -91,7 +92,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
           <span className="eyebrow">
             {EVIDENCE_LABEL[evidence.type]} · vs {team?.name ?? teamId}
           </span>
-          <b>{evidence.title}</b>
+          <b>{evidenceHeading(evidence)}</b>
           {evidence.stat && <span>{evidence.stat}</span>}
           <span className="dim small">{evidence.sample}</span>
         </div>
@@ -121,7 +122,9 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
               {[...here, ...other].map((b) => (
                 <button key={b.id} className={b.map === map || !map ? 'pick-row pb-pick' : 'pick-row pb-pick other'} disabled={busy} onClick={() => put(b.id, b.map)}>
                   <span className="team-text">
-                    <span className="team-name">{b.title}</span>
+                    <span className="team-name" title={b.title}>
+                      {b.title}
+                    </span>
                     <span className="team-meta">
                       {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {b.evidence} evidence
                     </span>

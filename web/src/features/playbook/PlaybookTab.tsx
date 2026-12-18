@@ -210,7 +210,9 @@ function BoardList({
           ) : (
             <>
               <a className="pb-row-main" href={href(teamId, 'playbook', [b.id])}>
-                <span className="pb-row-title">{b.title || 'Untitled'}</span>
+                <span className="pb-row-title" title={b.title}>
+                  {b.title || 'Untitled'}
+                </span>
                 <span className="pb-row-meta">
                   {mapName(b.map)} · {SIDE_LABEL[b.side]}
                   {b.round_type !== 'any' && ` · ${ROUND_LABEL[b.round_type]}`}

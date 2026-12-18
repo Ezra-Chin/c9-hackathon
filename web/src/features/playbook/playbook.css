@@ -49,7 +49,7 @@
 .pb-row.on { background: #0b1a28; border-color: #1b4a66; }
 .pb-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
 .pb-row-main:hover { text-decoration: none; }
-.pb-row-title { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-row-title { font-weight: 600; font-size: 13.5px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .pb-row-meta { color: var(--dim); font-size: 11.5px; }
 .pb-row-actions { display: flex; flex-direction: column; gap: 1px; opacity: 0; }
 .pb-row:hover .pb-row-actions, .pb-row.on .pb-row-actions { opacity: 1; }
@@ -156,7 +156,7 @@
 .pb-panel-card .filter-label { margin: 14px 0 6px; }
 .pb-panel-card .seg { gap: 5px; }
 .pb-panel-card .seg button { padding: 5px 9px; font-size: 12.5px; white-space: nowrap; }
-.pb-title { width: 100%; background: none; border: 1px solid transparent; border-radius: 7px; color: var(--text); font: 600 19px var(--display); padding: 4px 6px; margin-left: -6px; outline: none; }
+.pb-title { display: block; width: calc(100% + 6px); resize: none; overflow: hidden; background: none; border: 1px solid transparent; border-radius: 7px; color: var(--text); font: 600 19px/1.3 var(--display); padding: 4px 6px; margin-left: -6px; outline: none; }
 .pb-title:hover { border-color: var(--border); }
 .pb-title:focus { border-color: var(--accent); background: var(--panel-2); }
 .pb-notes { width: 100%; resize: vertical; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-family: inherit; font-size: 13px; line-height: 1.5; outline: none; }
