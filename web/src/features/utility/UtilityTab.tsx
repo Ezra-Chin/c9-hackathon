@@ -71,16 +71,28 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
   }, [entries])
 
   // a link from another page (match utility, map page) can preselect map and/or agent
-  const [map, setMap] = useState(() => {
-    if (initialMap && maps.includes(initialMap)) return initialMap
-    if (initialAgent) return [...entries].filter((e) => e.agent === initialAgent).sort((a, b) => b.maps - a.maps)[0]?.map ?? maps[0] ?? ''
+  const mapFor = (m?: string, a?: string) => {
+    if (m && maps.includes(m)) return m
+    if (a) return [...entries].filter((e) => e.agent === a).sort((x, y) => y.maps - x.maps)[0]?.map ?? maps[0] ?? ''
     return maps[0] ?? ''
-  })
+  }
+  const [map, setMap] = useState(() => mapFor(initialMap, initialAgent))
   // sentinels, controllers, initiators, duelists; most-played first within each role
   const agentsOnMap = entries
     .filter((e) => e.map === map)
     .sort((a, b) => roleRank(a.agent) - roleRank(b.agent) || b.maps - a.maps || b.casts - a.casts)
   const [agent, setAgent] = useState(initialAgent && agentsOnMap.some((e) => e.agent === initialAgent) ? initialAgent : (agentsOnMap[0]?.agent ?? ''))
+  // the URL's map / agent changed under us (back / forward, a link to another agent): follow it. Picking in the
+  // dropdowns writes the URL too (scopeToUrl), which lands here with the values already picked: a no-op.
+  const [urlSeen, setUrlSeen] = useState(`${initialMap}|${initialAgent}`)
+  if (urlSeen !== `${initialMap}|${initialAgent}`) {
+    setUrlSeen(`${initialMap}|${initialAgent}`)
+    const m = mapFor(initialMap, initialAgent)
+    if (m && m !== map) setMap(m)
+    // (not when the URL only holds this map's fallback agent: the picked one comes back on a map they played it on)
+    const shown = (agentsOnMap.find((e) => e.agent === agent) ?? agentsOnMap[0])?.agent
+    if (initialAgent && initialAgent !== agent && (m !== map || initialAgent !== shown)) setAgent(initialAgent)
+  }
   // if the chosen agent wasn't played on this map, fall back to the most-played one
   const entry = agentsOnMap.find((e) => e.agent === agent) ?? agentsOnMap[0]
   const [missed] = useState(() =>

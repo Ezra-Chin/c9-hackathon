@@ -121,7 +121,7 @@ function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; tea
       {tab === 'players' && <PlayersTab team={team} stats={stats} playerId={path[0]} />}
       {tab === 'utility' && (
         <UtilityTab
-          key={`${teamId}/${query.map ?? ''}/${query.agent ?? ''}/${sel ? [...sel].join(',') : 'all'}`}
+          key={`${teamId}/${sel ? [...sel].join(',') : 'all'}`}
           teamId={teamId}
           teamName={team.team.name}
           initialMap={query.map}
