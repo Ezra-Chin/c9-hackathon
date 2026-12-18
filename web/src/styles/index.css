@@ -517,7 +517,24 @@ a.read.across h3 { color: var(--accent); }
 .upload-btn { margin-top: 2px; border-style: solid; border-color: #1b3550; }
 .upload-modal { width: 720px; max-height: 86vh; overflow-y: auto; padding-bottom: 18px; }
 .upload-field { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 4px; }
-.upload-field input[type=file] { padding: 10px; border: 1px dashed #24405a; border-radius: 8px; background: var(--panel-2); color: var(--text); }
+/* file slot: drop a file or browse (UploadMatch.tsx DropZone); the real <input> stays focusable but invisible */
+.drop-zone { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 16px; border: 1.5px dashed #2a4a66; border-radius: 10px; background: var(--panel-2); color: var(--muted); font-size: 14px; cursor: pointer; transition: border-color .12s, background-color .12s; }
+.drop-zone input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: #0b1a28; }
+.drop-zone.over { border-style: solid; box-shadow: 0 0 0 3px rgba(0, 174, 239, .15); }
+/* keyboard focus only (the modal focuses the first slot on open) */
+.drop-zone:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop-zone.has-file { border-style: solid; border-color: #1b4a66; color: var(--text); }
+.drop-zone.wrong { border-color: #6b2318; }
+.drop-zone.off { opacity: .55; cursor: default; }
+.drop-zone > svg { flex: none; color: var(--accent); }
+.drop-browse { display: inline-block; padding: 3px 10px; margin-left: 2px; border-radius: 6px; border: 1px solid #1b4a66; color: var(--accent); font-weight: 600; font-size: 13px; }
+.drop-zone:hover .drop-browse { background: #0d2335; }
+.drop-zone.has-file .drop-browse { margin-left: auto; }
+.drop-zone .drop-hint { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.drop-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--mono); }
+.drop-clear { flex: none; width: 26px; height: 26px; border: none; border-radius: 6px; background: none; color: var(--dim); font-size: 18px; line-height: 1; }
+.drop-clear:hover { color: var(--hot); background: var(--panel); }
 .upload-field code, .upload-report code { font-family: var(--mono); font-size: 12px; color: var(--accent); }
 .upload-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .upload-actions .primary:disabled { opacity: .45; cursor: default; }
