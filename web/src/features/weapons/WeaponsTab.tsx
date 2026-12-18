@@ -17,13 +17,13 @@ import { inSel, patchesParam } from '../../lib/patch'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { heatCells, topSpots } from './weaponCube'
 import { usePatch } from '../../lib/patchContext'
+import { plural, pluralWord } from '../../lib/text'
 import { AggressionPanel } from './AggressionPanel'
 
 type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const clock = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`
 
 export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: StatsFile | null | undefined; query: Query }) {
@@ -46,15 +46,15 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
         <div className="filter-label">GUN</div>
         <div className="seg">
           {guns.map((g) => (
-            <button key={g} className={g === gun ? 'on' : ''} aria-pressed={g === gun} onClick={() => pick(g)} title={`${weapons[g].kills} ${weaponName(g)} kills`}>
+            <button key={g} className={g === gun ? 'on' : ''} aria-pressed={g === gun} onClick={() => pick(g)} title={plural(weapons[g].kills, `${weaponName(g)} kill`)}>
               {weaponName(g)} <span className="seg-n">{weapons[g].kills}</span>
             </button>
           ))}
         </div>
       </div>
       {o.kills === 0 && o.players.length === 0 ? (
-        <Empty title={`${team.team.name} barely uses the ${G}`}>
-          No {G} kills and no player held one in 5+ rounds across {stats.sample.maps} maps ({rounds} rounds).
+        <Empty title={`${team.team.name} doesn't use the ${G}`}>
+          No {G} kills in {plural(stats.sample.maps, 'map')} ({plural(rounds, 'round')}).
         </Empty>
       ) : (
         <WeaponView key={gun} team={team} stats={stats} gun={gun} o={o} query={query} />
@@ -90,7 +90,8 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const opKills = sum(kRows, (r) => r[5])
   const firstKills = sum(kRows, (r) => (r[3] ? r[5] : 0))
   const kills = sum(rows, (r) => r[5])
-  const killWord = fbOnly ? 'first kills' : `${G} kills`
+  const killOne = fbOnly ? 'first kill' : `${G} kill` // plural(n, killOne): "1 Operator kill", "3 first kills"
+  const killWord = pluralWord(2, killOne)
   const sample = `${plural(firstKills, 'first kill')} of ${plural(opKills, `${G} kill`)}`
   const bySide = (s: Side) => sum(rows, (r) => (r[2] === s ? r[5] : 0))
   // rounds + rounds holding the gun: the team's ('' rows) or one player's; side filter applies, "first kills only" can't
@@ -148,6 +149,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const def = heldOn('defender')
   const atk = heldOn('attacker')
   const scope = [player && nameOf(player), side && SIDE_WORD[side].toLowerCase()].filter(Boolean).join(', ')
+  const roundTip = `${/^[AEIOU]/.test(G) ? 'An' : 'A'} ${G} round = a player held the ${G} when the buy phase ended.`
 
   return (
     <>
@@ -157,7 +159,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           <h1>Who holds the {G}, and where it hits</h1>
           <p className="lede">
             {note && <b className="patch-note">{note}: </b>}
-            {stats.sample.maps} maps, {rounds.toLocaleString()} rounds. {/^[AEIOU]/.test(G) ? 'An' : 'A'} "{G} round" = a player held the {G} when the buy phase ended.
+            {plural(stats.sample.maps, 'map')}, {plural(rounds, 'round')}
+            <span className="info-tip" tabIndex={0} title={roundTip} aria-label={roundTip}>
+              i
+            </span>
           </p>
         </div>
       </div>
@@ -176,7 +181,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                 return {
                   value: p.id,
                   label: ag ? agentName(ag) : p.name,
-                  sub: `${ag ? `(${p.name}) · ` : ''}${p.kills} ${G} kills`,
+                  sub: `${ag ? `(${p.name}) · ` : ''}${plural(p.kills, `${G} kill`)}`,
                   icon: ag ? <AgentIcon agent={ag} size={22} /> : undefined,
                 }
               }),
@@ -205,33 +210,28 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           </div>
         </div>
         <div className="op-sample">
-          <div className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</div>
-          <div>
-            <b>{sample}</b>
-            {fbOnly ? <span className="dim small"> · counting first kills only</span> : <span className="dim small"> · counting all {G} kills</span>}
-          </div>
+          <span className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</span>
+          <b>{sample}</b>
         </div>
       </section>
 
       <section className="stats">
         <Stat k={fbOnly ? `${G} first kills` : `${G} kills`} v={kills} sub={`${bySide('defender')} on defense · ${bySide('attacker')} on attack`} tone="accent" />
         <Stat k="First kills" v={firstKills} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${plural(opKills, `${G} kill`)} open the round` : `no ${G} kills`} />
-        <Stat k={`${G} on defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${def.op} of ${def.rounds} defense rounds${player ? ` (${nameOf(player)})` : ''}`} />
-        <Stat k={`${G} on attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${atk.op} of ${atk.rounds} attack rounds${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={`${G} on defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${def.op} of ${plural(def.rounds, 'defense round')}${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={`${G} on attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${atk.op} of ${plural(atk.rounds, 'attack round')}${player ? ` (${nameOf(player)})` : ''}`} />
         <Stat
           k={fbOnly ? `First kills per ${G} round` : `Kills per ${G} round`}
           v={opRounds ? (kills / opRounds).toFixed(2) : '–'}
-          sub={`${kills} ${killWord} ÷ ${opRounds} rounds the ${G} was held`}
+          sub={`${plural(kills, killOne)} ÷ ${plural(opRounds, `${G} round`)}`}
         />
       </section>
 
       <section className="section">
-        <div className="card list-card">
-          <h2>{G} players</h2>
-          <div className="sub">
-            {fbOnly ? `${G} first kills (of all their ${G} kills)` : `${G} kills, first kills`} and how often they hold it at round start
-            {side && ` · ${SIDE_WORD[side].toLowerCase()} only`}
-          </div>
+        <div className="card list-card op-players">
+          <h2>
+            {G} players{side && <span className="dim small"> · {SIDE_WORD[side].toLowerCase()}</span>}
+          </h2>
           {players.map((p) => (
             <div key={p.id} className={player && p.id !== player ? 'roster-row faded' : 'roster-row'}>
               <a href={href(id, 'players', [p.id])}>
@@ -240,12 +240,12 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               <div className="op-nums">
                 {fbOnly ? (
                   <span>
-                    <b>{p.fb}</b> first kills <span className="dim small">of {p.all}</span>
+                    <b>{p.fb}</b> {pluralWord(p.fb, 'first kill')} <span className="dim small">of {p.all}</span>
                   </span>
                 ) : (
                   <>
                     <span>
-                      <b>{p.all}</b> kills
+                      <b>{p.all}</b> {pluralWord(p.all, 'kill')}
                     </span>
                     <span>
                       <b>{p.fb}</b> first
@@ -274,7 +274,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               onChange={(v) => set({ map: v })}
               options={maps.map((k) => {
                 const h = mapHeld(k)
-                return { value: k, label: mapName(k), sub: `· ${mapKills(k)} ${killWord} · ${G} in ${pctText(h.rounds ? (100 * h.op) / h.rounds : null)} of rounds` }
+                return { value: k, label: mapName(k), sub: `· ${plural(mapKills(k), killOne)} · ${G} in ${pctText(h.rounds ? (100 * h.op) / h.rounds : null)} of rounds` }
               })}
             />
           </div>
@@ -285,7 +285,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                   {mapName(map)}: {G} {fbOnly ? 'first kills' : 'kills'}
                 </h2>
                 <span>
-                  {fbOnly ? `${mk} first kills of ${mapAll(map)} ${G} kills` : `${mk} ${G} kills`} · {mh.op} {G} rounds of {mh.rounds}
+                  {fbOnly ? `${plural(mk, 'first kill')} of ${plural(mapAll(map), `${G} kill`)}` : plural(mk, `${G} kill`)} · {mh.op} {pluralWord(mh.op, `${G} round`)} of {mh.rounds}
                   {mk < 10 && <SampleWarn>few kills</SampleWarn>}
                   <AddToPlaybook
                     teamId={id}
@@ -294,10 +294,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                       type: 'weapons',
                       title: `${G}${player ? ` (${nameOf(player)})` : ''} ${fbOnly ? 'first kills' : 'kills'} on ${mapName(map)}${side ? `, ${SIDE_WORD[side].toLowerCase()}` : ''}`,
                       stat:
-                        `${mk} ${killWord} on ${mapName(map)}` +
+                        `${plural(mk, killOne)} on ${mapName(map)}` +
                         (spots[0] && mk ? `; top spot ${spots[0].zone} (${pctText((100 * spots[0].count) / mk)})` : '') +
                         `; ${G} held in ${pctText(mh.rounds ? (100 * mh.op) / mh.rounds : null)} of rounds`,
-                      sample: `${note ? `${note}: ` : ''}${mk} ${killWord}, ${mh.op} ${G} rounds of ${mh.rounds} on ${mapName(map)} (all maps: ${sample})`,
+                      sample: `${note ? `${note}: ` : ''}${plural(mk, killOne)}, ${mh.op} ${pluralWord(mh.op, `${G} round`)} of ${mh.rounds} on ${mapName(map)} (all maps: ${sample})`,
                       route: href(id, 'weapons', [], { ...query, map }),
                       layer: { kind: 'weapon', team: id, map, gun, player, side, fb: fbOnly, pos: shooter ? 'shooter' : 'victim', patches: patchesParam(sel, available) },
                     }}
@@ -331,7 +331,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                 {view === 'heat' ? (
                   <span>
                     Fewer<span className="ramp" />
-                    More · position = where the {shooter ? `${G} player stood (shot from)` : 'victim was (where it hit)'}
+                    More
                   </span>
                 ) : (
                   <>
@@ -349,16 +349,15 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                         First kill of the round
                       </span>
                     )}
-                    <span className="dim">{pins.length} kills · hover for details, click to open the round</span>
+                    <span className="dim">{plural(pins.length, 'kill')}</span>
                   </>
                 )}
               </div>
               {local === null && <div className="notice">The local API didn't send the kill positions. Showing the heatmap, built from aggregated counts.</div>}
             </div>
             <div className="side-col">
-              <div className="card spots">
+              <div className="card spots op-spots">
                 <h3>Top {G} spots</h3>
-                <div className="sub">Nearest callout to the {G} player · share of {killWord} on this map · how many were first kills</div>
                 {spots.length === 0 && <div className="dim small">No {killWord} on this map with these filters.</div>}
                 {spots.map((z, i) => (
                   <div key={z.zone} className="spot-row">
@@ -369,10 +368,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                         {fbOnly ? plural(z.count, 'first kill') : `${plural(z.count, 'kill')} · ${plural(z.fb, 'first kill')}`}
                       </div>
                     </div>
-                    <div className="pct">
-                      {pctText(mk ? (100 * z.count) / mk : null)}
-                      <span className="cnt">{plural(z.count, 'kill')}</span>
-                    </div>
+                    <div className="pct">{pctText(mk ? (100 * z.count) / mk : null)}</div>
                   </div>
                 ))}
               </div>

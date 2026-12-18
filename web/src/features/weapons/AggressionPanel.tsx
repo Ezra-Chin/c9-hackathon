@@ -10,6 +10,7 @@
 
 import { mapName, pctText, type Side, type WeaponBlock } from '../../lib/data'
 import { AgentWho, SampleWarn } from '../../components/ui'
+import { plural, pluralWord } from '../../lib/text'
 
 const MIN_SPOT_KILLS = 3 // a player x spot row needs this many kills
 const MIN_READ_KILLS = 5 // ... and this many to become a sentence
@@ -108,7 +109,7 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
   // read quotes ("Pearl · Forward · defense  10 of 15 kills" = OXY's 15 of the team's 17); one player = the team row
   const mapPlayers = [...byPlayerMap.values()].filter((r) => r.map === map).sort((a, b) => b.kills - a.kills)
   const showMapPlayers = new Set(mapPlayers.map((r) => r.player)).size > 1
-  const killWord = fbOnly ? `${g} first kills` : `${g} kills`
+  const killWord = fbOnly ? `${g} first kill` : `${g} kill` // singular: plural(n, killWord)
 
   // the timing bucket that stands out against the league (5+ points above it, 3+ kills), else the biggest one
   const peak = (r: Row) => {
@@ -131,7 +132,7 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
     const a = aggPct(r)
     return a == null ? 0 : (Math.abs(a - 50) / 50) * Math.sqrt(r.agg + r.pas)
   }
-  const killNoun = fbOnly ? 'first kills' : 'kills'
+  const killNoun = fbOnly ? 'first kill' : 'kill' // singular: plural(n, killNoun)
   // one line per read: "Haven · Deep · defense — 8 of 10 kills from deep spots · early-heavy: 4 of 10 in the first 20s (most players 28%)"
   const readLine = (r: Row) => {
     const { i, standout } = peak(r)
@@ -202,11 +203,11 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
 
       <div className="card list-card aggr-card">
         <h3 className="sub-h">
-          Per player and spot on {mapName(map)} <span className="dim small">· {total} {total === 1 ? killWord.replace(/s$/, '') : killWord}</span>
+          On {mapName(map)} <span className="dim small">· {plural(total, killWord)}</span>
         </h3>
         {total === 0 ? (
           <div className="dim small">
-            No {killWord} on {mapName(map)} with these filters.
+            No {pluralWord(0, killWord)} on {mapName(map)} with these filters.
           </div>
         ) : (
           <>
@@ -246,11 +247,11 @@ function timePhrase(labels: string[], i: number) {
 /** Deep / forward kills as counts out of the kills with a known spot: "8 of 10 kills from deep spots". */
 function spotCounts(r: Row, st: ReturnType<typeof styleOf>, noun: string) {
   const known = r.agg + r.pas
-  const of = known === r.kills ? `${r.kills} ${noun}` : `${known} with a known spot`
+  const of = known === r.kills ? plural(r.kills, noun) : `${known} with a known spot`
   if (st === 'aggressive') return `${r.agg} of ${of} from a forward spot`
   if (st === 'passive') return `${r.pas} of ${of} from a deep spot`
   if (st === 'mixed') return `${r.pas} of ${of} deep, ${r.agg} forward`
-  return `no known spot for these ${r.kills} ${noun}`
+  return `no known spot for ${r.kills === 1 ? 'this' : 'these'} ${plural(r.kills, noun)}`
 }
 
 function TimeLegend({ labels }: { labels: string[] }) {
@@ -275,7 +276,7 @@ function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: stri
   const known = r.agg + r.pas
   const tagTip =
     st === 'unknown'
-      ? `no known spot for these ${r.kills} ${noun}`
+      ? `no known spot for ${r.kills === 1 ? 'this' : 'these'} ${plural(r.kills, noun)}`
       : `${r.agg} of ${known} forward, ${r.pas} deep` + (known < r.kills ? ` (${r.kills - known} without a known spot)` : '')
   return (
     <div className="aggr-row">
@@ -284,7 +285,7 @@ function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: stri
         <span className="dim small">· {where}</span>
       </span>
       <span className="aggr-n">
-        {r.kills} {r.kills === 1 ? noun.replace(/s$/, '') : noun}
+        {plural(r.kills, noun)}
         {r.kills < FEW_KILLS && <SampleWarn>few kills</SampleWarn>}
       </span>
       <span
