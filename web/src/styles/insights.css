@@ -71,14 +71,6 @@
 .legal a { color: var(--muted); text-decoration: underline; }
 .legal-page { max-width: 860px; padding: 28px 36px 36px; line-height: 1.6; color: #d3dce6; }
 .legal-page h1 { font: 700 28px var(--display); margin: 10px 0 6px; color: var(--text); }
-.legal-page h2 { font: 600 19px var(--display); margin: 26px 0 6px; color: var(--text); }
-.legal-page h3 { font-size: 15px; margin: 18px 0 4px; color: var(--text); }
-.legal-page a { color: var(--accent); }
-.legal-page code { font: 500 13px var(--mono); background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
-.legal-page ul { padding-left: 22px; }
-.legal-table { overflow-x: auto; margin: 10px 0; }
-.legal-page .ptable { width: 100%; }
-.legal-page .ptable th, .legal-page .ptable td { text-align: left; white-space: normal; vertical-align: top; padding: 8px 10px; font-size: 13.5px; }
 .legal-back { font-size: 13px; color: var(--muted); }
 
 /* ---------- habit cards with weak evidence go last and fade a little */

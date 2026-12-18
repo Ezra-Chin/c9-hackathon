@@ -153,15 +153,6 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               </div>
             </div>
           </section>
-          <p className="footnote">
-            <b>How this is counted:</b> a plant's site is the nearest A / B / C callout to where the spike went down. Post-plant win = attack rounds
-            they won after planting; retake win = defense rounds they won after the opponent planted (by defuse or by killing everyone before it blew).
-            League = every team on {mapName(map)}
-            {note ? ` (${note.replace(/ only$/, '')})` : ''}
-            {rt !== 'all' ? `, ${ROUND_TYPE_LABEL[rt].toLowerCase()} rounds of the team in question` : ''}. Bars: the team's rate with its 95% interval
-            (shaded), the white tick is the league. Confidence: exact binomial test vs the league (high p &lt; 0.001, medium p &lt; 0.01, low p &lt; 0.05;
-            otherwise "not significant"). Spots are aggregated (coarse grid, callout zones), never single plants.
-          </p>
         </>
       )}
     </section>

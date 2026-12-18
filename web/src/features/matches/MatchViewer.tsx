@@ -192,14 +192,6 @@ export function GameView({
           </div>
         </div>
       </div>
-
-      <p className="footnote">
-        <b>What the positions mean.</b> The data only tells us where players are at the moment something happens (an ability, a shot, a kill,
-        a plant). There is no continuous tracking, so we can't show paths. A utility dot is where the caster was standing when they used it,
-        not where the ability landed; the arrow shows which way they were looking. "First contact" is the round's first kill; players are
-        marked as involved if they dealt or took damage or used an ability in the {game.settings.involvedWindowS} s before it. Times are from
-        when the barriers drop ("buy" = buy phase). Source: GRID match data + ability supplement, shown locally only.
-      </p>
     </div>
   )
 }

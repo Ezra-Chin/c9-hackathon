@@ -27,8 +27,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
           <h2>Players</h2>
           <div className="dim small">
             <PatchNote />
-            {stats.players.length} players over {stats.sample.maps} maps ({stats.sample.rounds.toLocaleString()} rounds) · current five first · click a
-            player for the per-map breakdown
+            {stats.players.length} players over {stats.sample.maps} maps ({stats.sample.rounds.toLocaleString()} rounds) · current five first
           </div>
         </div>
       </div>
@@ -43,7 +42,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
               <th title="kills / deaths / assists">K / D / A</th>
               <th title="kills per round">KPR</th>
               <th title="average damage per round">ADR</th>
-              <th title="average combat score, our estimate (see footnote)">ACS≈</th>
+              <th title="average combat score (estimate)">ACS≈</th>
               <th title="first kills of the round">FK</th>
               <th title="first deaths of the round">FD</th>
               <th>FK−FD</th>
@@ -90,7 +89,6 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
           </tbody>
         </table>
       </div>
-      <Notes stats={stats} />
     </section>
   )
 }
@@ -206,7 +204,6 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
             </tbody>
           </table>
         </div>
-        <Notes stats={stats} />
       </section>
     </>
   )
@@ -322,10 +319,6 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
           </table>
         </div>
       )}
-      <p className="footnote">
-        <b>How to read it:</b> {profile.notes?.guns} Abilities and ultimates (e.g. Blade Storm) are under "Abilities &amp; other". Sniper rows link to the
-        Weapons tab when that gun has its own page there.
-      </p>
     </section>
   )
 }
@@ -470,16 +463,6 @@ function OpeningSection({ teamId, profile }: { teamId: string; profile: PlayerPr
         </table>
       </div>
     </section>
-  )
-}
-
-function Notes({ stats }: { stats: StatsFile }) {
-  return (
-    <p className="footnote">
-      <b>Where these come from:</b> every kill, assist and damage event in {stats.sample.maps_with_events} validated maps. Checked against GRID's own
-      end-of-map scoreboard on 40 random matches: 896 of 911 player-maps match exactly; the rest have 1–2 fewer deaths here (deaths to the spike or
-      a fall aren't kill events). First kill / death = the round's first kill. {stats.notes.acs} {stats.notes.op_buy}
-    </p>
   )
 }
 

@@ -24,7 +24,7 @@ export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: St
           <h2>Map pool</h2>
           <span className="dim">
             {note && <b className="patch-note">{note}: </b>}
-            {team.map_pool.length} maps · click one for sides, pistols, comps, results and first contact zones · <RoleLegend />
+            {team.map_pool.length} maps · <RoleLegend />
           </span>
         </div>
         <div className="pool-grid">
@@ -137,7 +137,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
         </div>
         <div className="card list-card">
           <h2>Results on {mapName(map)}</h2>
-          <div className="sub">Every validated game on this map, newest first · click to open it round by round</div>
+          <div className="sub">Newest first</div>
           {results.map(({ s, x }) => (
             <a key={`${s.series_id}-${x.game}`} className="result-row link-row" href={href(id, 'matches', [s.series_id, x.game ?? 1])}>
               <span className={x.won ? 'wl win' : 'wl loss'}>{x.won ? 'W' : 'L'}</span>
@@ -213,10 +213,6 @@ function FirstContact({ fc, map, teamId, teamName, side }: { fc: FirstContactSid
           ))}
         </div>
       </div>
-      <p className="footnote">
-        <b>How to read this:</b> first contact = the round's first kill. If this team got it, the position is their killer's; if they lost it, it's
-        their player who died. Heatmaps are built from coarse 40×40 bins over the minimap. Bar = share of first contacts in that zone that they won.
-      </p>
     </>
   )
 }

@@ -149,7 +149,6 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
           </section>
         </div>
 
-        <footer className="scout-foot">All figures are from Recon’s local match data and follow the selected patch filter. Percentages include their sample counts.</footer>
       </article>
     </div>
   )

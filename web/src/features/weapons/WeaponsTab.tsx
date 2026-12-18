@@ -401,13 +401,6 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         </section>
       )}
       {map && <AggressionPanel gun={gun} o={o} map={map} player={player} side={side} fbOnly={fbOnly} whoOf={mainOf} nameOf={nameOf} />}
-      <p className="footnote">
-        <b>How this is counted:</b> {G} kills = kills where GRID's weapon is the {G} (a few % of GRID kills have no weapon and aren't counted
-        for any gun). "First kills only" keeps the {G} kills that were the first kill of the round (first blood). {G} rounds come from every player's
-        inventory at the end of the buy phase (there are no "bought" events), so a picked-up or dropped {G} counts for whoever held it then; the
-        "first kills only" toggle doesn't change them. Heatmap and spots use where the {G} player stood unless you pick "Victim spot". Pinpoints (one
-        line per kill, shooter → victim) are individual GRID events, read from the local database on this computer.
-      </p>
     </>
   )
 }

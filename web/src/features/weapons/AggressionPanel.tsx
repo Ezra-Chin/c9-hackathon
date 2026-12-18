@@ -212,14 +212,6 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
           </>
         )}
       </div>
-      <p className="footnote">
-        <b>Aggressive vs passive:</b> for every kill we measure how far forward the shooter stood between the two spawns (distance from their own spawn ÷
-        distance from both spawns, valorant-api.com spawn callouts). A kill is <i>aggressive</i> if that is further forward than the median {G} kill by every
-        team on the same map and side (all patches), <i>passive</i> otherwise, so the league is 50/50 by definition and a player's share says how far up
-        they play compared with everyone else. A player or spot is called aggressive / passive when {LEAN}%+ of its kills are. Timing = seconds after the
-        barriers drop; the league timing (ticks on the bars) is every team's {G} kills on the same maps and side, weighted by this player's kills per map.
-        Spot rows need {MIN_SPOT_KILLS}+ kills, player rows {MIN_PLAYER_KILLS}+, sentences {MIN_READ_KILLS}+. Agent icon = the player's most-played agent (the same as the Players tab).
-      </p>
     </section>
   )
 }

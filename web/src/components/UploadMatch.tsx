@@ -121,10 +121,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
           <Report report={state.report} onClose={onClose} />
         ) : (
           <>
-            <p className="modal-sub">
-              One match = one GRID series. Recon checks every map the same way as the starter data (see the README: what counts as a match), adds it
-              to the database on this computer and updates every page. Nothing is sent online.
-            </p>
+            <p className="modal-sub">Adds one GRID series to the database on this computer.</p>
             <label className="upload-field">
               <span className="filter-label">EVENTS FILE (required)</span>
               <input
@@ -153,8 +150,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
                 }}
               />
               <span className="dim small">
-                <code>&lt;series id&gt;.jsonl.zst</code>: where each ability was used from. Without it the match still counts everywhere except the
-                Utility tab.
+                <code>&lt;series id&gt;.jsonl.zst</code>: only needed for the Utility tab
               </span>
             </label>
 

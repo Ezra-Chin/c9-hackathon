@@ -59,7 +59,7 @@ export function Overview({ team }: { team: TeamFile }) {
         <div className="card list-card">
           <h2>Recent results</h2>
           <div className="sub">
-            Last {team.recent.length} matches in the data (only validated maps are counted) ·{' '}
+            Last {team.recent.length} matches ·{' '}
             <a href={href(team.team.id, 'matches')}>all {team.history.length} matches →</a>
           </div>
           {team.recent.map((s) => {
@@ -91,12 +91,6 @@ export function Overview({ team }: { team: TeamFile }) {
           })}
         </div>
       </section>
-
-      <p className="footnote">
-        <b>Where these numbers come from:</b> {team.sample.maps} validated maps from GRID's official match data. A map
-        only counts if it has both teams, the map name, a winner and sides for every round, all ten players with their
-        agents, kill events and the buy-phase snapshot; restarted or broken maps are skipped. Map art: valorant-api.com.
-      </p>
     </>
   )
 }

@@ -70,7 +70,7 @@ export function Habits({ team, stats, baseline }: { team: TeamFile; stats: Stats
       <div className="section-head">
         <h2>Top habits</h2>
         <span className="dim">
-          Worked out automatically from the numbers below · strongest evidence first · each card shows its sample
+          Strongest evidence first
           {note && <b className="patch-note"> · {note}</b>}
         </span>
       </div>

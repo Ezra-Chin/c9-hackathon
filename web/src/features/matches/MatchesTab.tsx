@@ -47,9 +47,6 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
   const sort = query.sort === 'patch' ? 'patch' : 'date'
   const grouped = query.group === 'patch'
   const list = sort === 'patch' || grouped ? [...filtered].sort((a, b) => patchKey(b.patch) - patchKey(a.patch) || (a.date < b.date ? 1 : -1)) : filtered
-  const maps = list.reduce((n, s) => n + s.maps.length, 0)
-  const won = list.filter((s) => s.maps_won > s.maps_lost).length
-  const lost = list.filter((s) => s.maps_won < s.maps_lost).length
   const id = team.team.id
   const setQ = (patch: Record<string, string | undefined>) => navigate(href(id, 'matches', [], { ...query, ...patch }), true)
   const groups: { major: string | null; rows: RecentSeries[] }[] = []
@@ -64,11 +61,11 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
       <div className="section-head">
         <div>
           <h2>Match history</h2>
-          <div className="dim small">
-            {note && <b className="patch-note">{note}: </b>}
-            {list.length} matches ({won} won, {lost} lost{list.length - won - lost ? `, ${list.length - won - lost} level` : ''}) · {maps} validated maps ·
-            scores are from {team.team.name}'s side · click a match to open it round by round
-          </div>
+          {note && (
+            <div className="dim small">
+              <b className="patch-note">{note}</b>
+            </div>
+          )}
         </div>
         <div className="mt-controls">
           <span className="filter-label">SORT</span>
@@ -150,10 +147,6 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
           }),
         ])}
       </div>
-      <p className="footnote">
-        Only maps that passed Recon's validation are listed, so a best-of-3 can show fewer than 3 maps (see <code>pipeline/out/validation_report.md</code>
-        ). The round-by-round replay behind each match is worked out on this computer from the local database.
-      </p>
     </section>
   )
 }

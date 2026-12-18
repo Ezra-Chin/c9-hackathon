@@ -19,7 +19,7 @@ import {
   type UtilityFile,
 } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
-import { ROUND_TYPE_LABEL, ROUND_TYPES, roundTypeNote, type RoundTypeFilter } from '../../lib/economy'
+import { ROUND_TYPE_LABEL, ROUND_TYPES, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { gamesOnPatches, scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
 import { countIn, patchLabel } from '../../lib/patch'
@@ -205,7 +205,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     setScope('custom', next)
   }
   const rtWord = roundType === 'all' ? '' : ` ${ROUND_TYPE_LABEL[roundType].toLowerCase()}`
-  const rtNote = roundTypeNote(data.settings.round_types?.eco_max, data.settings.round_types?.full_min)
   // agent first, player second: "Cypher (sarie)"
   const playerName = data.players[0]?.name
   const agentLabel = agentName(data.agent)
@@ -489,15 +488,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
             </p>
           </div>
         )}
-
-        <p className="footnote">
-          <b>How to read this:</b> each position is where {player} was <b>standing</b> when the ability was used, not
-          where the utility ended up (the data doesn't record that; for trapwires and other placed utility the two are
-          usually a few metres apart, for thrown or long-range utility they can be far apart). "Setup" = used in the
-          buy phase or the first {data.settings.setup_window_s} s of the round. Sample{sel ? ' (all patches)' : ''}: {data.sample.maps} maps,{' '}
-          {data.sample.rounds.defender ?? 0} defense and {data.sample.rounds.attacker ?? 0} attack rounds (
-          {data.sample.events.join(', ')}). {keys && `Match scope "${scopeLabel}": numbers are added up from per-game counts; top spots are grouped by nearest callout. `}{rtNote} Data: GRID; minimap and callouts: valorant-api.com.
-        </p>
       </div>
     </>
   )

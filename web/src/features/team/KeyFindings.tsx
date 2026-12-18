@@ -66,8 +66,8 @@ export function KeyFindings({ teamId, data }: { teamId: string; data: InsightsFi
       <div className="section-head">
         <h2>Key findings</h2>
         <span className="dim">
-          {data.maps} maps · strongest habits vs the league baseline (every team, same map / side / agent{note ? `, ${note.replace(/ only$/, '')}` : ''}) ·
-          ranked by evidence
+          {data.maps} maps · vs the league · strongest first
+          {note && <b className="patch-note"> · {note}</b>}
         </span>
       </div>
       {hero.length === 0 ? (
@@ -120,14 +120,6 @@ export function KeyFindings({ teamId, data }: { teamId: string; data: InsightsFi
           )}
         </div>
       )}
-      <p className="footnote">
-        <b>How findings are picked:</b> each one is a rate for this team (k of n) next to the same rate for every team in the data on the same map,
-        side, agent and patches (the league baseline). A two-sided exact binomial test asks how likely a gap that big would be by chance. Shown only
-        when the gap is at least {data.rules.min_diff_pts} points and the test passes:{' '}
-        {data.rules.confidence.map((c) => `${c.label} = p < ${c.max_p} with n ≥ ${c.min_n}`).join(', ')}. The bar is the team's rate with its 95% Wilson
-        interval (shaded); the white tick is the league. Ranked by surprise (−log₁₀ p) × size of the gap. Utility setups count rounds (a setup in the buy
-        phase or the first 15 s), not casts.
-      </p>
     </section>
   )
 }

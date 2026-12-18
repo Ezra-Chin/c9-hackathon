@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { AGENTS, MAPS } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
-import { ROUND_TYPE_LABEL, roundTypeNote, type RoundTypeFilter } from '../../lib/economy'
+import { ROUND_TYPE_LABEL, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { Heatmap } from '../../components/Heatmap'
 import { href } from '../../lib/state'
@@ -273,11 +273,6 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
       </section>
-      <p className="footnote">
-        <b>How to read this:</b> every dot is one ability cast in this game, placed where the player was <b>standing</b> when they used it (the
-        data doesn't record where the utility landed). "Setup" = buy phase or the first {SETUP_S} s after the barriers drop. {roundTypeNote()}{' '}
-        The round type is the casting team's. Source: GRID match data + ability supplement, shown locally only.
-      </p>
     </div>
   )
 }
