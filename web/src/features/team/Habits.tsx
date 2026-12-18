@@ -276,10 +276,11 @@ function useUtilityHabit(teamId: string, sel: PatchSel): Card | null {
   useEffect(() => {
     let live = true
     loadUtilityIndex(teamId).then(async (entries) => {
-      const rank = (a: string) => (AGENTS[a]?.role === 'Sentinel' ? 0 : 1)
+      // sentinel first, else controller (the Utility tab also lists initiators and duelists: not used here)
+      const rank = (a: string) => ({ Sentinel: 0, Controller: 1 } as Record<string, number>)[AGENTS[a]?.role ?? ''] ?? 9
       // with a patch filter, an agent's map count = its maps on those patches
       const maps = (e: (typeof entries)[number]) => (sel ? countIn(e.patches, sel) : e.maps)
-      const pick = [...entries].filter((e) => maps(e) >= 2).sort((a, b) => rank(a.agent) - rank(b.agent) || maps(b) - maps(a))[0]
+      const pick = [...entries].filter((e) => maps(e) >= 2 && rank(e.agent) < 9).sort((a, b) => rank(a.agent) - rank(b.agent) || maps(b) - maps(a))[0]
       if (!pick) return
       const u = await loadUtility(teamId, pick.file)
       if (!u || !live) return

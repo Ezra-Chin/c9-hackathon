@@ -1,8 +1,8 @@
-"""Where does a team's sentinel / controller set up their utility? Computed live from the database (api.py).
+"""Where does a team's player on each agent use their utility? Computed live from the database (api.py).
 
 What it does, step by step (team_utility):
-  1. From the valid maps (db.map_summaries) find every map the team played on each map with someone on a
-     sentinel / controller agent (BATCH_AGENTS), and count the rounds they played on each side.
+  1. From the valid maps (db.map_summaries) find every map + agent the team played (every agent: sentinels,
+     controllers, initiators, duelists), and count the rounds they played on each side.
   2. From the database's ability_casts table get every supplement cast of those players with its round,
      the team's side and whether it happened during the buy phase (the supplement row is joined to its
      main-feed event by GRID event id), and the precise spot where the player was STANDING when they
@@ -41,7 +41,8 @@ CLUSTER_RADIUS_CM = 350  # casts within ~3.5 m of a spot's centre belong to that
 HEATMAP_BINS = 40        # heatmap grid is 40 x 40 over the minimap (~3 m per cell on Haven)
 TOP_SPOTS = 8
 
-# Agents whose utility is set up in fixed spots, so a map of cast positions tells a coach something.
+# The Utility tab used to cover only these (agents whose utility is set up in fixed spots). They still come
+# first in series_order(), so their spots come out exactly as before now that every agent is covered.
 # (Roles from valorant-api.com.)
 SENTINELS = ["cypher", "killjoy", "chamber", "vyse", "deadlock", "sage", "veto"]
 CONTROLLERS = ["omen", "viper", "brimstone", "astra", "harbor", "clove", "miks"]
@@ -248,8 +249,8 @@ class Combo:
 
 
 def find_combos(maps: list[dict], teams: set[str] | None, map_filter: str | None,
-                agents: list[str]) -> list[Combo]:
-    """Every (team, map, agent) with at least one valid map that has ability data."""
+                agents: list[str] | None) -> list[Combo]:
+    """Every (team, map, agent) with at least one valid map that has ability data (agents None = every agent)."""
     combos: dict[tuple, Combo] = {}
     for m in maps:
         if not m["has_supplement"] or (map_filter and m["map"] != map_filter.lower()):
@@ -258,7 +259,7 @@ def find_combos(maps: list[dict], teams: set[str] | None, map_filter: str | None
             if teams and t["id"] not in teams:
                 continue
             for p in t["players"]:
-                if p["agent"] not in agents:
+                if not p["agent"] or (agents is not None and p["agent"] not in agents):
                     continue
                 c = combos.setdefault((t["id"], m["map"], p["agent"]),
                                       Combo(t["id"], t["name"], m["map"], p["agent"], [], {}))
@@ -436,13 +437,14 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
 
 # ---------------------------------------------------------------- one team
 
-def series_order(maps: list[dict], agents: list[str] = BATCH_AGENTS) -> dict[str, int]:
+def series_order(maps: list[dict]) -> dict[str, int]:
     """The fixed order casts are read in: series id -> rank, in the order a run over every team / map / agent
     meets them (combos in find_combos order, each combo's (game, player) pairs in map date order). `maps` =
-    db.map_summaries() sorted by date. This is the order the old all-teams batch build used, so the numbers
-    are the same as before; a newly uploaded match simply joins the order where it falls."""
+    db.map_summaries() sorted by date. Sentinel / controller combos come first: that is the order the old
+    all-teams batch build used, so their numbers are the same as before; series only other agents reach are
+    added after them, and a newly uploaded match simply joins the order where it falls."""
     order: dict[str, int] = {}
-    for c in find_combos(maps, None, None, agents):
+    for c in find_combos(maps, None, None, BATCH_AGENTS) + find_combos(maps, None, None, None):
         if not load_map_cached(c.map_name):
             continue
         game_series = {m["game_id"]: m["series_id"] for m in c.maps}
@@ -461,7 +463,7 @@ def load_map_cached(name: str) -> MapInfo | None:
 
 
 def team_utility(con, maps: list[dict], order: dict[str, int], team_id: str,
-                 agents: list[str] = BATCH_AGENTS) -> dict:
+                 agents: list[str] | None = None) -> dict:
     """Every map + agent combo of one team: {"index": {team, entries}, "prepared": {file: prepare() result}}.
     Turn a prepared combo into its summary + points with combo_summary(prep, load_map_cached(map)).
     maps = db.map_summaries() sorted by date; order = series_order(maps)."""

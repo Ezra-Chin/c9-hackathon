@@ -2,7 +2,7 @@
 
     teams.py     team list + overview / match history (+ per-patch slices)
     stats.py     players, first contact, Weapons tab (+ per-patch slices), per-kill pinpoints
-    utility.py   sentinel / controller utility spots per map + agent, raw cast points
+    utility.py   utility spots per map + agent (every agent), raw cast points
     match.py     Match Viewer: the game list and one game round by round
 
 Each module only reads the database (connection passed in) and returns plain dicts / lists, in exactly the

@@ -1,7 +1,7 @@
 # Recon: VALORANT scouting tool for Cloud9
 
 Recon turns GRID's official VALORANT match data into a scouting report a coach can click through: how a team plays each
-map, where its sentinels and controllers set up, who opens rounds, where the Operator sits, and what happened round by
+map, where each agent sets up their utility, who opens rounds, where the Operator sits, and what happened round by
 round. Built for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VALORANT).
 
 ![Cloud9 GC overview: record, top habits and map pool](docs/screenshots/overview.png)
@@ -20,7 +20,7 @@ team name (`Patches: All ▾`, grouped by 10.x / 11.x / 12.x / 13.x) narrows eve
 - **Matches**: full match history with the patch of every map (sort by date or patch, group by big patch); open a match for the round-by-round **Match Viewer** and every ability cast in a game.
 - **Maps**: one page per map with pistols, comps, results and **first contact** (where first kills and deaths happen).
 - **Players**: agent first, then player: K/D/A, ADR, ACS estimate, first kills/deaths, Op kills and buy rate.
-- **Utility**: where a sentinel or controller stands for each ability, filtered by map, agent, side, ability,
+- **Utility**: where each agent stands for each ability, filtered by map, agent, side, ability,
   **round type** (pistol / eco / force / full buy) and **which matches** (all, last, or a custom pick).
 - **Weapons**: pick a gun (Operator, Odin, Outlaw, Marshal): kills by player, side and timing, how often it's held,
   and a heatmap or pinpoint map of every kill with it.

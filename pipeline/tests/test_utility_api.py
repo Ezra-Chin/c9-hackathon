@@ -34,6 +34,13 @@ def test_utility_index_counts_killjoy_casts(client):
     assert e["lotus_killjoy.json"]["casts"] == 18
 
 
+def test_utility_index_lists_every_agent_played(client):
+    # every role, not just sentinels / controllers: Jett (duelist), Sova + KAY/O (initiators), Omen, Killjoy
+    agents = {e["agent"] for e in entries(client).values() if e["map"] == "haven"}
+    assert agents == {"jett", "sova", "omen", "killjoy", "kayo"}
+    assert {e["agent"] for e in entries(client, THEM).values()} == {"raze", "fade", "viper", "cypher", "breach"}
+
+
 def test_utility_index_unknown_team_returns_404(client):
     assert client.get("/api/utility/999").status_code == 404
 

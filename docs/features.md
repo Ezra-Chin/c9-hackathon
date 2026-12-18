@@ -23,7 +23,7 @@ top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 
   (where this team's first kills and first deaths happen, % won, round win % after winning/losing it).
 - **Players**: per player, agent first: maps, agents, K/D/A, KPR, ADR, ACS (estimate), first kills/deaths, Op kills and
   Op buy rate; click a player for a per-map table.
-- **Utility**: where the team's sentinel or controller stands when using each ability, across all games
+- **Utility**: where the team's player on each agent stands when using each ability, across all games
   (Map / Agent / Side / Ability filters; `?map=haven&agent=cypher` in the URL preselects). Two more filters:
   **Matches** = All matches | Last match on this map | Custom (tick games: date, patch, opponent, score, W/L), and
   **Round type** = All | Pistol | Eco | Force | Full buy (see [Round types](methodology.md#round-types-pistol--eco--force--full-buy)). Every number, the heatmap and the

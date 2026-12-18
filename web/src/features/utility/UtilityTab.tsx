@@ -1,4 +1,4 @@
-// Utility tab: where a team's sentinel / controller stands when they use each ability, on the minimap.
+// Utility tab: where a team's player on each agent stands when they use each ability, on the minimap.
 // Filters (map, agent, side, ability) are driven by the team's utility index (/api/utility/{team}).
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -38,7 +38,13 @@ const SIDES: { id: Side; label: string }[] = [
 const MIN_ABILITY_CASTS = 5 // hide abilities with almost no casts (usually ultimates) unless that's all there is
 const LOW_SAMPLE_ROUNDS = 5 // fewer rounds than this on a side = warn the coach
 
-const roleRank = (agent: string) => (AGENTS[agent]?.role === 'Sentinel' ? 0 : 1)
+// agent picker: grouped by role, in this order
+const ROLES = ['Sentinel', 'Controller', 'Initiator', 'Duelist'] as const
+const roleRank = (agent: string) => {
+  const i = (ROLES as readonly string[]).indexOf(AGENTS[agent]?.role ?? '')
+  return i < 0 ? ROLES.length : i
+}
+const roleGroup = (agent: string) => (AGENTS[agent]?.role ? `${AGENTS[agent].role}s` : 'Other')
 const regionName = (r: string) => (['A', 'B', 'C'].includes(r) ? `${r} site area` : r)
 
 export function UtilityTab({ teamId, teamName, initialMap, initialAgent }: { teamId: string; teamName: string; initialMap?: string; initialAgent?: string }) {
@@ -70,7 +76,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
     if (initialAgent) return [...entries].filter((e) => e.agent === initialAgent).sort((a, b) => b.maps - a.maps)[0]?.map ?? maps[0] ?? ''
     return maps[0] ?? ''
   })
-  // sentinels first (their setups are where they stand), then controllers; most-played first
+  // sentinels, controllers, initiators, duelists; most-played first within each role
   const agentsOnMap = entries
     .filter((e) => e.map === map)
     .sort((a, b) => roleRank(a.agent) - roleRank(b.agent) || b.maps - a.maps || b.casts - a.casts)
@@ -79,7 +85,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
   const entry = agentsOnMap.find((e) => e.agent === agent) ?? agentsOnMap[0]
   const [missed] = useState(() =>
     (initialMap && !maps.includes(initialMap)) || (initialAgent && !entries.some((e) => e.agent === initialAgent && (!initialMap || e.map === initialMap)))
-      ? `No utility data for ${initialAgent ? agentName(initialAgent) : ''}${initialAgent && initialMap ? ' on ' : ''}${initialMap ? mapName(initialMap) : ''}. The Utility tab covers sentinels and controllers in games with ability data, so this shows the closest match.`
+      ? `No utility data for ${initialAgent ? agentName(initialAgent) : ''}${initialAgent && initialMap ? ' on ' : ''}${initialMap ? mapName(initialMap) : ''}. Showing the closest match.`
       : null,
   )
 
@@ -87,7 +93,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
     return (
       <div className="card empty">
         <h3>No utility data for {teamName} on {note.replace(/ only$/, '')}</h3>
-        <p>None of the sentinel or controller games with ability data are on the selected patches. Pick more patches next to the team name.</p>
+        <p>None of the games with ability data are on the selected patches.</p>
       </div>
     )
   }
@@ -95,10 +101,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
     return (
       <div className="card empty">
         <h3>No utility data yet for {teamName}</h3>
-        <p>
-          Utility maps need ability positions from GRID's ability supplement, and a sentinel or controller in the
-          lineup in a match that came with its ability supplement file.
-        </p>
+        <p>Utility maps need matches that came with GRID's ability supplement file.</p>
       </div>
     )
   }
@@ -120,6 +123,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
               label: agentName(e.agent),
               sub: `${e.maps} ${e.maps === 1 ? 'map' : 'maps'} (${e.players.join(', ')})`,
               icon: <AgentIcon agent={e.agent} size={22} />,
+              group: roleGroup(e.agent),
             }))}
           />
         </div>

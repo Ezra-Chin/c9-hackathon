@@ -39,10 +39,9 @@ the ingest and the API at another database file (handy for a test copy).
 
 **Utility spots and read order.** The ~3.5 m spot clusters depend on the order casts are read in. The API reads them
 series by series in one fixed global order (`queries/utility.series_order()`: the order a run over every team, map and
-sentinel / controller agent meets the series), so a team's spots never depend on which team was opened first, and
-they are exactly what the old all-teams batch build produced. Utility covers every map and every sentinel +
-controller agent a team played (Cypher, Killjoy, Chamber, Vyse, Deadlock, Sage, Veto, Omen, Viper, Brimstone, Astra,
-Harbor, Clove, Miks).
+sentinel / controller agent meets the series, then the series only other agents reach), so a team's spots never depend
+on which team was opened first, and the sentinel / controller spots are exactly what the old all-teams batch build
+produced. Utility covers every map and every agent a team played (sentinels, controllers, initiators and duelists).
 
 **Same numbers as before.** When the API replaced the pre-built JSON files, every one of the 9,518 files a full build
 wrote was compared with the API's answer: JSON-identical, also after deleting a match and uploading it again in the app.
