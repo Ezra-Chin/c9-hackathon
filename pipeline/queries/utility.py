@@ -111,8 +111,15 @@ SIDE_WORD = {"defender": "defense", "attacker": "attack"}
 
 
 def area_name(region: str) -> str:
-    """"C" -> "C site area"; other regions (Mid, Attacker Side ...) keep their name."""
-    return f"{region} site area" if region in ("A", "B", "C") else region
+    """"C" -> "the C site area", "Mid" -> "Mid", "Attacker Side" -> "the Attacker Side"."""
+    return f"the {region} site area" if region in ("A", "B", "C") else region if region == "Mid" else f"the {region}"
+
+
+def timing(setup_pct: float) -> str:
+    """\"96% before the round starts\"; 0% / 100% read as \"all mid-round\" / \"all before the round starts\"."""
+    if setup_pct == 0:
+        return "all mid-round"
+    return "all before the round starts" if setup_pct == 100 else f"{setup_pct:.0f}% before the round starts"
 
 
 def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: str, player: str) -> dict:
@@ -168,9 +175,9 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
     per_round = round(n / rounds, 2) if rounds else 0  # round once so the text and the UI agree
     with_cast = len({(c["game_id"], c["round"]) for c in casts})
     read = (f"On {SIDE_WORD[side]}, {player} uses {per_round:.1f} {ability.replace('-', ' ').title()} a round "
-            f"(in {with_cast} of {rounds} {SIDE_WORD[side]} rounds), "
-            f"{pct(setup, n):.0f}% before the round really starts. "
-            f"{pct(top_region_n, n):.0f}% are used from the {area_name(top_region)}"
+            f"(in {with_cast} of {rounds} {SIDE_WORD[side]} round{'' if rounds == 1 else 's'}), "
+            f"{timing(pct(setup, n))}. "
+            f"{pct(top_region_n, n):.0f}% are used from {area_name(top_region)}"
             + (f", most often near {top_spot['label']} ({top_spot['pct']:.0f}%)." if top_spot else "."))
 
     return {

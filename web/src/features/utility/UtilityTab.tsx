@@ -30,7 +30,7 @@ import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges, type Badge } from '../../lib/ringLayout'
-import { plural } from '../../lib/text'
+import { plural, pluralWord } from '../../lib/text'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -47,6 +47,8 @@ const roleRank = (agent: string) => {
 }
 const roleGroup = (agent: string) => (AGENTS[agent]?.role ? `${AGENTS[agent].role}s` : 'Other')
 const regionName = (r: string) => (['A', 'B', 'C'].includes(r) ? `${r} site area` : r)
+/** "the C site area", "Mid", "the Attacker Side": a region inside a sentence */
+const inRegion = (r: string) => (r === 'Mid' ? r : `the ${regionName(r)}`)
 
 export function UtilityTab({ teamId, teamName, initialMap, initialAgent }: { teamId: string; teamName: string; initialMap?: string; initialAgent?: string }) {
   const [entries, setEntries] = useState<UtilityEntry[] | undefined>(undefined)
@@ -114,7 +116,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
     return (
       <div className="card empty">
         <h3>No utility data yet for {teamName}</h3>
-        <p>Utility maps need matches that came with GRID's ability supplement file.</p>
+        <p>None of these matches came with ability data.</p>
       </div>
     )
   }
@@ -134,7 +136,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
             options={agentsOnMap.map((e) => ({
               value: e.agent,
               label: agentName(e.agent),
-              sub: `${e.maps} ${e.maps === 1 ? 'map' : 'maps'} (${e.players.join(', ')})`,
+              sub: `${plural(e.maps, 'map')} (${e.players.join(', ')})`,
               icon: <AgentIcon agent={e.agent} size={22} />,
               group: roleGroup(e.agent),
             }))}
@@ -223,7 +225,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
   const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)} (patch ${patchLabel(g.patch)})`
   const scopeLabel =
-    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${games.length} matches` : 'All matches') +
+    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${plural(games.length, 'match')}` : 'All matches') +
     (patchNote ? ` · ${patchNote}` : '')
   const togglePick = (k: string) => {
     const next = new Set(scope === 'custom' ? picked : scopeGames.map((g) => g.key))
@@ -261,7 +263,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const headline = !s || !topRegion
     ? ''
     : topRegion.pct >= 60
-      ? <>{who} lives in the {regionName(topRegion.region)}</>
+      ? <>{who} lives in {inRegion(topRegion.region)}</>
       : <>{who} splits between {s.regions.slice(0, 2).map((r) => regionName(r.region)).join(' and ')}</>
 
   return (
@@ -354,20 +356,19 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
 
       <div className="util-body">
         <div className="rt-sample">
-          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{castsOf(roundType)}</b> {aName} casts over{' '}
-          <b>{sideRounds}</b> {sideWord} rounds
-          {roundType !== 'all' && <span className="dim"> (of {castsOf('all')} casts over {roundsOf('all')} rounds, all round types)</span>}
+          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{castsOf(roundType)}</b> {aName}{' '}
+          {pluralWord(castsOf(roundType), 'cast')} over <b>{sideRounds}</b> {sideWord} {pluralWord(sideRounds, 'round')}
         </div>
         {keys && keys.size === 0 && <div className="low-sample mild">No games selected. Tick at least one game above.</div>}
         {(sideRounds < LOW_SAMPLE_ROUNDS || (s && s.casts < LOW_SAMPLE_ROUNDS)) && (
           <div className="low-sample">
-            Low sample: only {sideRounds}{rtWord} {sideWord} rounds{s ? ` and ${s.casts} casts` : ''} on this map. Treat it as
-            a hint, not a habit.
+            Low sample: only {plural(sideRounds, `${rtWord.trim() ? `${rtWord.trim()} ` : ''}${sideWord} round`)}
+            {s ? ` and ${plural(s.casts, 'cast')}` : ''} on this map.
           </div>
         )}
         {scopeGames.length > 0 && scopeGames.length < 3 && sideRounds >= LOW_SAMPLE_ROUNDS && (
           <div className="low-sample mild">
-            Based on {scopeGames.length} {scopeGames.length === 1 ? 'map' : 'maps'} only.
+            Based on {plural(scopeGames.length, 'map')} only.
           </div>
         )}
 
@@ -381,12 +382,16 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
+                <Stat k="Maps" v={data.sample.maps} sub={`${plural(data.sample.series, 'match')} · ${monthYear(data.sample.first) === monthYear(data.sample.last) ? monthYear(data.sample.first) : `${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`}`} />
               )}
               <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
-              <Stat k={`${aName} casts`} v={s.casts} sub="casts with a position" />
-              <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`casts per ${sideWord} round`} />
-              <Stat k="Setup" v={`${Math.round(s.setup_pct)}%`} sub={`${Math.round(s.buy_phase_pct)}% in buy phase`} />
+              <Stat k={`${aName} casts`} v={s.casts} />
+              <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`per ${sideWord} round`} />
+              {s.setup_pct === 0 ? (
+                <Stat k="Setup" v="None" sub="all mid-round" />
+              ) : (
+                <Stat k="Setup" v={`${Math.round(s.setup_pct)}%`} sub={s.buy_phase_pct ? `${Math.round(s.buy_phase_pct)}% in buy phase` : 'none in buy phase'} />
+              )}
             </section>
 
             <section className="body">
@@ -409,10 +414,10 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                         type: 'utility',
                         title: `${player} ${aName}, ${sideWord}${roundType !== 'all' ? `, ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds` : ''}`,
                         stat:
-                          (topRegion ? `${Math.round(topRegion.pct)}% from the ${regionName(topRegion.region)}` : `${s.casts} casts`) +
+                          (topRegion ? `${Math.round(topRegion.pct)}% from ${inRegion(topRegion.region)}` : plural(s.casts, 'cast')) +
                           (s.spots[0] ? `; top spot ${s.spots[0].label} (${Math.round(s.spots[0].pct)}%)` : '') +
-                          `; ${Math.round(s.setup_pct)}% set up early`,
-                        sample: `${s.casts} casts over ${sideRounds} ${sideWord} rounds · ${scopeLabel}`,
+                          (s.setup_pct ? `; ${Math.round(s.setup_pct)}% set up early` : '; all mid-round'),
+                        sample: `${plural(s.casts, 'cast')} over ${plural(sideRounds, `${sideWord} round`)} · ${scopeLabel}`,
                         route: href(teamId, 'utility', [], {
                           map: data.map.name.toLowerCase(),
                           agent: data.agent,
@@ -454,12 +459,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   ) : (
                     <span>Fewer<span className="ramp" />More casts</span>
                   )}
-                  <span>① – ⑤ top spots (ring size = share)</span>
+                  <span>① – ⑤ top spots</span>
                 </div>
                 {local === null && (
                   <div className="notice">
-                    The local API didn't send the cast positions for the Dots view. Showing the heatmap, which is built
-                    from aggregated counts.
+                    Cast positions didn't load. Showing the heatmap.
                   </div>
                 )}
               </div>
@@ -483,11 +487,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
 
                 <div className="card spots">
                   <h3>Top spots</h3>
-                  <div className="sub">
-                    {keys
-                      ? 'Casts grouped by nearest callout (ring = the callout, for a game selection)'
-                      : `Casts grouped within ~${data.settings.cluster_radius_m} m, named after the nearest callout`}
-                  </div>
                   {s.spots.map((sp, i) => (
                     <div
                       key={i}
@@ -498,11 +497,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                       <div className="rank">{String(i + 1).padStart(2, '0')}</div>
                       <div>
                         <div className="name">{sp.label}</div>
-                        <div className="toward">{sp.toward ? `toward ${sp.toward} · ` : ''}{sp.rounds} {sp.rounds === 1 ? 'round' : 'rounds'}</div>
+                        <div className="toward">{sp.toward ? `toward ${sp.toward} · ` : ''}{plural(sp.rounds, 'round')}</div>
                         <div className="bar"><span style={{ width: `${(sp.pct / s.spots[0].pct) * 100}%` }} /></div>
                       </div>
                       <div className="pct">
-                        {Math.round(sp.pct)}%<span className="cnt">{sp.count} casts</span>
+                        {Math.round(sp.pct)}%<span className="cnt">{plural(sp.count, 'cast')}</span>
                       </div>
                     </div>
                   ))}
@@ -514,7 +513,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           <div className="card empty">
             <h3>No {aName} casts on {sideWord}{roundType !== 'all' && ` in ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds`}</h3>
             <p>
-              {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {keys ? scopeGames.length : data.sample.maps} maps ({sideRounds}{rtWord} rounds).
+              {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {plural(keys ? scopeGames.length : data.sample.maps, 'map')} ({plural(sideRounds, `${rtWord.trim() ? `${rtWord.trim()} ` : ''}round`)}).
               {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
             </p>
           </div>
@@ -534,11 +533,17 @@ function writeRead(s: SideSummary, player: string, sideWord: string, ability: st
   const top = s.regions[0]
   const topSpot = top && s.spots.find((sp) => sp.region === top.region)
   return (
-    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${s.rounds_with_cast} of ${s.rounds} ${sideWord} rounds), ${Math.round(s.setup_pct)}% before the round really starts. ` +
-    (top ? `${Math.round(top.pct)}% are used from the ${regionName(top.region)}` : '') +
+    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${s.rounds_with_cast} of ${plural(s.rounds, `${sideWord} round`)}), ${timing(s.setup_pct)}. ` +
+    (top ? `${Math.round(top.pct)}% are used from ${inRegion(top.region)}` : '') +
     // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
     (topSpot ? `, most often near ${topSpot.label} (${Math.round(topSpot.pct)}%).` : '.')
   )
+}
+
+/** "96% before the round starts"; 0% / 100% read as "all mid-round" / "all before the round starts". */
+const timing = (setupPct: number) => {
+  if (setupPct === 0) return 'all mid-round'
+  return setupPct === 100 ? 'all before the round starts' : `${Math.round(setupPct)}% before the round starts`
 }
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
