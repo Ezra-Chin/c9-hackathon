@@ -54,7 +54,8 @@ export function Habits({ team, stats, baseline }: { team: TeamFile; stats: Stats
   const { sel, note, available } = usePatch()
   const patches = patchesParam(sel, available)
   const util = useUtilityHabit(id, sel)
-  const cards: Card[] = [mapCard(team), sideCard(team, baseline)]
+  const map = mapCard(team)
+  const cards: Card[] = map ? [map, sideCard(team, baseline)] : [sideCard(team, baseline)]
   const fc = stats ? firstContactCard(id, stats, patches) : null
   if (fc) cards.push(fc)
   if (util) cards.push(util)
@@ -102,25 +103,11 @@ export function Habits({ team, stats, baseline }: { team: TeamFile; stats: Stats
   )
 }
 
-function mapCard(team: TeamFile): Card {
+function mapCard(team: TeamFile): Card | null {
   const id = team.team.id
   // ranked by the Wilson interval, not the raw win %: 10-4 beats 3-1 (mapRank.ts)
   const { best, worst, ranked: ok } = rankMaps(team.map_pool)
-  if (!best) {
-    const most = team.map_pool[0]
-    return {
-      kicker: 'Map pool',
-      head: 'No map played 3+ times yet',
-      evidence: most ? `Most played: ${mapName(most.map)} (${most.played} maps, ${most.won}-${most.lost}).` : 'No maps.',
-      sample: `${team.sample.maps} maps in total`,
-      small: true,
-      link: href(id, 'maps'),
-      linkLabel: 'Maps',
-      stat: most ? `No map played 3+ times; most played ${mapName(most.map)} (${most.won}-${most.lost})` : 'No maps',
-      map: most?.map,
-      ev: WEAK_EVIDENCE,
-    }
-  }
+  if (!best) return null // no map played 3+ times: nothing to say yet, so no card
   return {
     kicker: 'Map pool',
     head: (
@@ -225,9 +212,7 @@ function firstContactCard(id: string, stats: StatsFile, patches: string): Card |
         League: 50% by definition (every first duel has a winner). Best opening map: <b>{mapName(best[0])}</b>, first kill in{' '}
         {pctText(best[1].all!.fk_pct)} of {best[1].all!.contacts} rounds.
       </>
-    ) : (
-      'No map has 40+ rounds yet, so no per-map read.'
-    ),
+    ) : null,
     sample: `${fk} first kills, ${fd} first deaths · ${contacts.toLocaleString()} rounds`,
     small: contacts < 100,
     link: href(id, 'maps', best ? [best[0]] : []),

@@ -6,7 +6,7 @@ import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate,
 import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
-import { rankMaps } from './mapRank'
+import { MIN_MAPS, rankMaps } from './mapRank'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
@@ -169,8 +169,8 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
         <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />
         <Stat
           k="Map win rate"
-          v={pctText(team.record.win_pct)}
-          tone="accent"
+          v={team.sample.maps < MIN_MAPS ? '–' : pctText(team.record.win_pct)}
+          tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
           sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost}) · sample-adjusted (Wilson), 3+ maps` : 'No map played 3+ times'}
         />
         <Stat
