@@ -445,7 +445,10 @@ a.read.across h3 { color: var(--accent); }
 .gun-picker .filter-label { margin: 0; }
 .gun-picker .seg button { font-size: 14px; padding-inline: 16px; }
 .op-filters { grid-template-columns: auto auto auto 1fr; align-items: start; }
-.op-sample b { font-size: 15px; }
+.op-sample { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.op-sample .filter-label { margin: 0; }
+.op-sample b { font-size: 14px; }
+.op-players h2, .op-spots h3 { margin-bottom: 10px; }
 /* Custom match scope: one tidy row per game (checkbox, date, opponent, score, W/L), columns lined up */
 .scope-games { display: flex; flex-direction: column; gap: 2px; max-width: 620px; max-height: 232px; overflow-y: auto; margin-top: 6px; padding-right: 4px; }
 .scope-games label { display: grid; grid-template-columns: 16px 96px 44px minmax(0, 1fr) 52px 14px; gap: 10px; align-items: center; min-height: 28px; font-size: 13px; padding: 3px 10px; border-radius: 6px; cursor: pointer; color: var(--dim); white-space: nowrap; }
