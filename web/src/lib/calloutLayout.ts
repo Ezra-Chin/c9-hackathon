@@ -3,6 +3,13 @@
 // of "B Tower"), so labels are placed greedily: important / short names first, each one tries its own
 // spot, then a nudge up or down, and is hidden if it would still cover a label that's already placed.
 
+export interface Box {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
 export interface CalloutPos {
   name: string
   x: number // 0-1 across the minimap
@@ -19,14 +26,15 @@ function priority(name: string): number {
 /**
  * Which labels to show and where. `size` = minimap width in the same units as `font`
  * (CSS px for the HTML overlay, viewBox units for SVG). Returns the visible labels with their
- * (possibly nudged) y position.
+ * (possibly nudged) y position. `blocked` = boxes (0-1 fractions) already taken, e.g. player labels:
+ * a callout that would cover one moves aside or is hidden.
  */
-export function layoutCallouts(callouts: CalloutPos[], size: number, font: number): CalloutPos[] {
+export function layoutCallouts(callouts: CalloutPos[], size: number, font: number, blocked: Box[] = []): CalloutPos[] {
   if (!size) return []
   const charW = font * 0.62 + font * 0.04 // monospace glyph + letter-spacing
   const h = (font * 1.6) / size // a full line of air between stacked labels (Pearl: "B Tunnel" under "Records")
   const pad = 5 / size
-  const placed: { x0: number; x1: number; y0: number; y1: number }[] = []
+  const placed: Box[] = [...blocked]
   const out: CalloutPos[] = []
   const order = [...callouts].sort((a, b) => priority(a.name) - priority(b.name))
   for (const c of order) {

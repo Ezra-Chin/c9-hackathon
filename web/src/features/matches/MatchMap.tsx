@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { layoutCallouts } from '../../lib/calloutLayout'
+import { layoutCallouts, type Box } from '../../lib/calloutLayout'
 import { agentColor, THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
 import { clock, type Cast, type GameFile, type Round, type XY } from './types'
@@ -26,6 +26,13 @@ function labelAt(x: number, y: number, dy: number) {
   return { x: flip ? x - 14 : x + 14, y: Math.min(S - 6, Math.max(16, y + dy)), textAnchor: flip ? ('end' as const) : ('start' as const) }
 }
 
+/** The space a player label (agent 14 + player 12 units) takes, as a 0-1 box, so callouts keep clear of it. */
+function labelBox(at: ReturnType<typeof labelAt>, agent: string, name: string): Box {
+  const w = agent.length * 14 * 0.6 + (name.length + 1) * 12 * 0.55
+  const x0 = at.textAnchor === 'end' ? at.x - w : at.x
+  return { x0: (x0 - 4) / S, x1: (x0 + w + 4) / S, y0: (at.y - 15) / S, y1: (at.y + 5) / S }
+}
+
 function Cross({ xy, color, size = 9, width = 3.2 }: { xy: XY; color: string; size?: number; width?: number }) {
   const [x, y] = P(xy)
   return (
@@ -44,6 +51,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
 
   const nodes: ReactNode[] = []
   const top: ReactNode[] = [] // drawn last (first-contact markers above utility)
+  const labels: Box[] = [] // player labels on the map; callouts make room for them
 
   for (const r of rounds) {
     const fc = r.firstContact
@@ -112,11 +120,14 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
       const [x1, y1] = P(fcKill.kxy)
       const [x2, y2] = P(fcKill.vxy)
       const col = allRounds ? teamColor(fc.winner) : teamColor(player(fcKill.k)?.team)
+      const killer = player(fcKill.k)
+      if (!allRounds && killer) labels.push(labelBox(labelAt(x1, y1, -8), killer.agentName, killer.name))
       if (!allRounds) {
         for (const inv of fc.involved) {
           const pl = player(inv.p)
           if (!pl || !shown(inv.p)) continue
           const [x, y] = P(inv.xy)
+          labels.push(labelBox(labelAt(x, y, 4), pl.agentName, pl.name))
           top.push(
             <g key={`inv${r.n}-${inv.p}`} className="mv-nohit">
               <circle cx={x} cy={y} r={11} fill="none" stroke={teamColor(pl.team)} strokeWidth={2.5} strokeDasharray="3 3" />
@@ -174,7 +185,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     <div className="mv-minimap">
       <img className="mv-base" src={game.map.image} alt={`${game.map.name} minimap`} />
       <svg viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">
-        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 17).map((c) => (
+        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 15, labels).map((c) => (
           <text key={c.name} x={c.x * S} y={c.y * S} className="mv-callout" textAnchor="middle" dominantBaseline="central">
             {c.name}
           </text>
