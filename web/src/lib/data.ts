@@ -312,7 +312,7 @@ export type RoundTypeKey = RoundType | 'bonus'
 export interface Spot {
   label: string // nearest callout, e.g. "C Site"
   toward: string // second-nearest callout, tells same-named spots apart
-  region?: string // not on the per-round-type summaries
+  region?: string // A / B / C / Mid ... (missing in older utility files)
   count: number
   pct: number
   rounds: number

@@ -110,6 +110,18 @@ def pct(part: int, whole: int) -> float:
 SIDE_WORD = {"defender": "defense", "attacker": "attack"}
 
 
+def area_name(region: str) -> str:
+    """"C" -> "the C site area", "Mid" -> "Mid", "Attacker Side" -> "the Attacker Side"."""
+    return f"the {region} site area" if region in ("A", "B", "C") else region if region == "Mid" else f"the {region}"
+
+
+def timing(setup_pct: float) -> str:
+    """\"96% before the round starts\"; 0% / 100% read as \"all mid-round\" / \"all before the round starts\"."""
+    if setup_pct == 0:
+        return "all mid-round"
+    return "all before the round starts" if setup_pct == 100 else f"{setup_pct:.0f}% before the round starts"
+
+
 def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: str, player: str) -> dict:
     """Turn the casts for one ability on one side into the numbers the UI shows."""
     n = len(casts)
@@ -118,13 +130,22 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
                 for c in casts)
 
     pts = [(c["x"], c["y"]) for c in casts]
-    spots = []
-    for idx in cluster_points(pts, CLUSTER_RADIUS_CM)[:TOP_SPOTS]:
+    # name every cluster after its nearest callout; the second-closest callout tells spots with the same name
+    # apart ("C Site, toward C Window"). Clusters that end up with the same name AND the same "toward" are one
+    # spot to a coach (two identical rows read as a bug), so they are merged.
+    named: dict[tuple[str, str], list[int]] = {}
+    for idx in cluster_points(pts, CLUSTER_RADIUS_CM):
         cx = sum(pts[i][0] for i in idx) / len(idx)
         cy = sum(pts[i][1] for i in idx) / len(idx)
-        callout, dist = mp.nearest_callout(cx, cy)
-        # second-closest callout tells spots with the same name apart ("C Site, toward C Window")
-        toward = mp.callouts_by_distance(cx, cy)[1]["name"]
+        near = mp.callouts_by_distance(cx, cy)
+        named.setdefault((near[0]["name"], near[1]["name"]), []).extend(idx)
+    spots = []
+    for (label, toward), idx in sorted(named.items(), key=lambda kv: -len(kv[1]))[:TOP_SPOTS]:
+        idx.sort()
+        cx = sum(pts[i][0] for i in idx) / len(idx)
+        cy = sum(pts[i][1] for i in idx) / len(idx)
+        callout = next(c for c in mp.callouts if c["name"] == label)
+        dist = math.dist((cx, cy), (callout["x"], callout["y"]))
         u, v = mp.to_minimap(cx, cy)
         # Licence safety (same rule as zones() in queries/stats.py): a centre built from 1-2 casts is
         # basically a raw position, so snap it to a coarse 5% grid; bigger spots keep 0.0001 precision.
@@ -148,14 +169,16 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
     # which part of the map (A / B / C / Mid ...) gets this utility?
     regions = Counter(mp.nearest_callout(c["x"], c["y"])[0]["region"] for c in casts)
     top_region, top_region_n = regions.most_common(1)[0] if regions else ("-", 0)
+    # the spot named in the read must sit in that part of the map (the overall top spot can be elsewhere)
+    top_spot = next((sp for sp in spots if sp["region"] == top_region), None)
 
     per_round = round(n / rounds, 2) if rounds else 0  # round once so the text and the UI agree
     with_cast = len({(c["game_id"], c["round"]) for c in casts})
     read = (f"On {SIDE_WORD[side]}, {player} uses {per_round:.1f} {ability.replace('-', ' ').title()} a round "
-            f"(in {with_cast} of {rounds} {SIDE_WORD[side]} rounds), "
-            f"{pct(setup, n):.0f}% before the round really starts. "
-            f"{pct(top_region_n, n):.0f}% are used from the {top_region} side of the map"
-            + (f", most often near {spots[0]['label']} ({spots[0]['pct']:.0f}%)." if spots else "."))
+            f"(in {with_cast} of {rounds} {SIDE_WORD[side]} round{'' if rounds == 1 else 's'}), "
+            f"{timing(pct(setup, n))}. "
+            f"{pct(top_region_n, n):.0f}% are used from {area_name(top_region)}"
+            + (f", most often near {top_spot['label']} ({top_spot['pct']:.0f}%)." if top_spot else "."))
 
     return {
         "casts": n,
@@ -234,7 +257,7 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
 def slim(s: dict) -> dict:
     """Smaller copy of a summary for the per-round-type split (it multiplies the file count by up to 4):
     top 5 spots without the fields the UI doesn't use, and no "read" sentence (the UI writes its own)."""
-    keep = ("label", "toward", "count", "pct", "rounds", "x", "y")
+    keep = ("label", "toward", "region", "count", "pct", "rounds", "x", "y")
     return {**{k: v for k, v in s.items() if k != "read"},
             "spots": [{k: sp[k] for k in keep} for sp in s["spots"][:5]]}
 

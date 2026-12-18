@@ -96,6 +96,34 @@ def test_utility_bonus_rounds(client):
     assert "bonus" not in client.get(f"/api/utility/{US}/haven_killjoy.json").json()["sample"]["rounds_by_type"]
 
 
+def test_utility_read_names_a_spot_in_the_top_region(client):
+    # "46% from the A site area, most often near C Main" contradicted itself: the spot must be in that region
+    for tid in (US, THEM):
+        for f in entries(client, tid):
+            d = client.get(f"/api/utility/{tid}/{f}").json()
+            for sides in d["abilities"].values():
+                for s in sides.values():
+                    top = s["regions"][0]["region"]
+                    named = [sp for sp in s["spots"] if f"near {sp['label']} (" in s["read"]]
+                    assert all(sp["region"] == top for sp in named), s["read"]
+            for per_ability in d["by_round_type"].values():
+                for sides in per_ability.values():
+                    assert all("region" in sp for s in sides.values() for sp in s["spots"])
+
+
+def test_utility_spots_have_distinct_names(client):
+    # two rows both reading "C Main, toward C Bend" looked like a bug: same name + toward = one spot
+    for tid in (US, THEM):
+        for f in entries(client, tid):
+            d = client.get(f"/api/utility/{tid}/{f}").json()
+            summaries = [s for sides in d["abilities"].values() for s in sides.values()]
+            summaries += [s for per in d["by_round_type"].values() for sides in per.values() for s in sides.values()]
+            for s in summaries:
+                names = [(sp["label"], sp["toward"]) for sp in s["spots"]]
+                assert len(names) == len(set(names)), names
+                assert sum(sp["count"] for sp in s["spots"]) <= s["casts"]
+
+
 def test_utility_points_unknown_file_returns_404(client):
     assert client.get(f"/api/utility/{US}/nope.json/points").status_code == 404
 
