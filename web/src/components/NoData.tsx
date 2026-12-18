@@ -6,31 +6,19 @@ import { apiError } from '../lib/data'
 import { useUpload } from '../lib/upload'
 
 export function ApiDown() {
-  if (apiError)
-    return (
-      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-        <div className="card empty" style={{ maxWidth: 640, width: '100%' }}>
-          <h3>Recon is running, but can't read its database</h3>
-          <p>{apiError}</p>
-          <button className="primary" onClick={() => window.location.reload()}>
-            Try again
-          </button>
-        </div>
-      </main>
-    )
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-      <div className="card empty" style={{ maxWidth: 640, width: '100%' }}>
-        <h3>Recon's local API isn't running</h3>
-        <p>
-          The website gets every number from a small program on this computer that reads the Recon database. Start Recon (the API and the website
-          together) from the repo root:
-        </p>
-        <pre>make dev</pre>
-        <p>
-          Then reload this page. In PyCharm, run <b>Recon: app</b>. Started only the website (<code>vite</code>)? Start the API too with{' '}
-          <code>make api</code>.
-        </p>
+    <main className="api-down">
+      <div className="card empty">
+        {apiError ? (
+          <>
+            <h3>Recon can't read its database</h3>
+            <p>{apiError}</p>
+          </>
+        ) : (
+          <h3>
+            Start Recon with <code>make dev</code>
+          </h3>
+        )}
         <button className="primary" onClick={() => window.location.reload()}>
           Try again
         </button>

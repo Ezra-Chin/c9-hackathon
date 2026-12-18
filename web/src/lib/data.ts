@@ -495,15 +495,22 @@ export async function refreshData(): Promise<DataStatus> {
 }
 
 const cache = new Map<string, Promise<unknown>>()
-/** GET /api/{path} as JSON, once per data version (null if it isn't there or the API is down). */
+/** GET /api/{path} as JSON, once per data version (null if it isn't there or the API is down).
+ *  Only answers are cached (data or a 404): a failed request (API down, 5xx, not JSON) is forgotten, so the next
+ *  call (a "Try again", or opening another page) asks again. */
 export function getJson<T>(path: string): Promise<T | null> {
   if (!cache.has(path)) {
-    cache.set(
-      path,
-      fetch(`${API}/${path}`)
-        .then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null))
-        .catch(() => null),
-    )
+    const req: Promise<unknown> = fetch(`${API}/${path}`)
+      .then((r) => {
+        if (r.ok && r.headers.get('content-type')?.includes('json')) return r.json()
+        if (r.status === 404) return null
+        throw new Error(`HTTP ${r.status}`)
+      })
+      .catch(() => {
+        if (cache.get(path) === req) cache.delete(path)
+        return null
+      })
+    cache.set(path, req)
   }
   return cache.get(path) as Promise<T | null>
 }
@@ -541,3 +548,12 @@ export const pctText = (p: number | null | undefined) => (p == null ? '–' : p 
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 export const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+/** A first–last date span by month: "Oct 2025", "Jan–Aug 2025", "Dec 2024 – Feb 2025". */
+export function monthRange(first: string, last: string) {
+  const a = new Date(first)
+  const b = new Date(last)
+  const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'short' })
+  if (a.getFullYear() !== b.getFullYear()) return `${monthYear(first)} – ${monthYear(last)}`
+  if (a.getMonth() !== b.getMonth()) return `${month(a)}–${month(b)} ${b.getFullYear()}`
+  return monthYear(last)
+}

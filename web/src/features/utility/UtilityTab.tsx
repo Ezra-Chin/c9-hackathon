@@ -11,7 +11,7 @@ import {
   loadLocalPoints,
   loadUtility,
   mapName,
-  monthYear,
+  monthRange,
   loadUtilityIndex,
   type LocalPoints,
   type Side,
@@ -27,6 +27,8 @@ import { countIn, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
+import { LoadError } from '../../components/LoadError'
+import { plural } from '../../lib/text'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges } from '../../lib/ringLayout'
@@ -173,13 +175,14 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     if (data) scopeToUrl(data.map.name.toLowerCase(), data.agent, scope, picked, { side, ability, rt: roundType })
   }, [data, scope, picked, side, ability, roundType])
 
+  const [attempt, setAttempt] = useState(0) // "Try again" after a failed load
   useEffect(() => {
     loadUtility(teamId, file).then(setData)
     loadLocalPoints(teamId, file).then((p) => {
       setLocal(p)
       if (!p) setView('heatmap')
     })
-  }, [teamId, file])
+  }, [teamId, file, attempt])
 
   const abilities = useMemo(() => {
     if (!data) return []
@@ -191,7 +194,16 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const current = abilities.includes(ability) ? ability : abilities[0]
 
   if (data === undefined) return <section className="card filters util-filters">{selectors}</section>
-  if (data === null) return <p className="lede">Couldn't load this utility file.</p>
+  if (data === null)
+    return (
+      <LoadError
+        title="Couldn't load this utility map"
+        onRetry={() => {
+          setData(undefined)
+          setAttempt((n) => n + 1)
+        }}
+      />
+    )
 
   const mapRef = MAPS[data.map.name.toLowerCase()]
   // games on the selected patches (all games with no patch filter), newest first
@@ -369,7 +381,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthYear(data.sample.first)}–${monthYear(data.sample.last)}`} />
+                <Stat k="Maps" v={data.sample.maps} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
               )}
               <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
               <Stat k={`${aName} casts`} v={s.casts} sub="casts with a position" />

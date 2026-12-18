@@ -2,10 +2,11 @@
 // (POST /api/upload) checks it with the same validation as `make db`, loads it into the DuckDB database and answers
 // with a report; then refreshData() reloads the team list so the new match, team or patch shows up straight away.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { mapName, refreshData } from '../lib/data'
 import { addStoredTeam, href } from '../lib/state'
+import { plural } from '../lib/text'
 
 interface ReportTeam {
   id: string
@@ -121,38 +122,28 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
           <Report report={state.report} onClose={onClose} />
         ) : (
           <>
-            <p className="modal-sub">Adds one GRID series to the database on this computer.</p>
-            <label className="upload-field">
-              <span className="filter-label">EVENTS FILE (required)</span>
-              <input
-                ref={first}
-                type="file"
-                accept=".zst,.jsonl,.json"
-                disabled={busy}
-                onChange={(e) => {
-                  setEvents(e.target.files?.[0] ?? null)
-                  setState({ kind: 'pick' })
-                }}
-              />
-              <span className="dim small">
-                <code>events_&lt;series id&gt;_grid.jsonl.zst</code> from GRID (or the same file unzipped, <code>.jsonl</code>)
-              </span>
-            </label>
-            <label className="upload-field">
-              <span className="filter-label">ABILITY SUPPLEMENT (optional)</span>
-              <input
-                type="file"
-                accept=".zst,.jsonl,.json"
-                disabled={busy}
-                onChange={(e) => {
-                  setSupplement(e.target.files?.[0] ?? null)
-                  setState({ kind: 'pick' })
-                }}
-              />
-              <span className="dim small">
-                <code>&lt;series id&gt;.jsonl.zst</code>: only needed for the Utility tab
-              </span>
-            </label>
+            <p className="modal-sub">Adds one GRID match to the database on this computer.</p>
+            <DropZone
+              label="EVENTS FILE"
+              hint="events_<id>_grid.jsonl.zst"
+              file={events}
+              disabled={busy}
+              inputRef={first}
+              onFile={(f) => {
+                setEvents(f)
+                setState({ kind: 'pick' })
+              }}
+            />
+            <DropZone
+              label="ABILITY SUPPLEMENT (optional, for the Utility tab)"
+              hint="<id>.jsonl.zst"
+              file={supplement}
+              disabled={busy}
+              onFile={(f) => {
+                setSupplement(f)
+                setState({ kind: 'pick' })
+              }}
+            />
 
             {state.kind === 'exists' && (
               <div className="upload-msg warn">
@@ -190,6 +181,103 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
   )
 }
 
+const ACCEPT = ['.zst', '.jsonl', '.json']
+const sizeText = (bytes: number) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`)
+
+/** One file slot: drop a file on it, or click / Enter to browse. Checks the extension (a drop skips the picker's filter). */
+function DropZone({
+  label,
+  hint,
+  file,
+  disabled,
+  inputRef,
+  onFile,
+}: {
+  label: string
+  hint: string
+  file: File | null
+  disabled: boolean
+  inputRef?: RefObject<HTMLInputElement | null>
+  onFile: (f: File | null) => void
+}) {
+  const [over, setOver] = useState(false)
+  const [wrong, setWrong] = useState('')
+  const take = (f: File | undefined) => {
+    if (!f) return
+    if (!ACCEPT.some((ext) => f.name.toLowerCase().endsWith(ext))) {
+      setWrong(`${f.name} isn't a GRID file (.jsonl.zst or .jsonl)`)
+      return
+    }
+    setWrong('')
+    onFile(f)
+  }
+  const cls = ['drop-zone', over && 'over', file && 'has-file', wrong && 'wrong', disabled && 'off'].filter(Boolean).join(' ')
+  return (
+    <div className="upload-field">
+      <span className="filter-label">{label}</span>
+      <label
+        className={cls}
+        onDragOver={(e) => {
+          e.preventDefault()
+          if (!disabled) setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setOver(false)
+          if (!disabled) take(e.dataTransfer.files[0])
+        }}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT.join(',')}
+          disabled={disabled}
+          onChange={(e) => {
+            take(e.target.files?.[0])
+            e.target.value = '' // picking the same file again still fires
+          }}
+        />
+        {file ? (
+          <>
+            <span className="drop-file mono">{file.name}</span>
+            <span className="dim small">{sizeText(file.size)}</span>
+            <span className="drop-browse">Change</span>
+            <button
+              type="button"
+              className="drop-clear"
+              aria-label={`Remove ${file.name}`}
+              title="Remove"
+              disabled={disabled}
+              onClick={(e) => {
+                e.preventDefault()
+                onFile(null)
+              }}
+            >
+              ×
+            </button>
+          </>
+        ) : (
+          <>
+            <UploadGlyph />
+            <span>
+              Drop file or <span className="drop-browse">browse</span>
+            </span>
+            <code className="drop-hint">{hint}</code>
+          </>
+        )}
+      </label>
+      {wrong && <span className="bad-text small">{wrong}</span>}
+    </div>
+  )
+}
+
+const UploadGlyph = () => (
+  <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M8 10.5V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" />
+  </svg>
+)
+
 function Report({ report: r, onClose }: { report: UploadReport; onClose: () => void }) {
   const usable = r.teams.filter((t) => t.usable)
   const name = (id: string) => r.teams.find((t) => t.id === id)?.name ?? id
@@ -202,7 +290,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
     <div className="upload-report">
       <p className="modal-sub">
         {r.replaced ? 'Replaced' : 'Added'} match <b className="mono">{r.series_id}</b> · {r.tournament || r.event || 'unknown event'} ·{' '}
-        {r.maps_loaded} of {r.maps.length} maps used · {r.rounds} rounds · patch {r.patches.length ? r.patches.join(', ') : 'unknown'}
+        {r.maps_loaded} of {plural(r.maps.length, 'map')} used · {plural(r.rounds, 'round')} · patch {r.patches.length ? r.patches.join(', ') : 'unknown'}
         {r.has_supplement ? ' · with ability data' : ' · no ability supplement (Utility tab not updated)'} · {r.seconds}s
       </p>
 
@@ -241,7 +329,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
             </span>
             {m.valid ? (
               <span>
-                ✓ loaded · {m.rounds} rounds · patch {m.patch ?? '?'}
+                ✓ loaded · {plural(m.rounds, 'round')} · patch {m.patch ?? '?'}
                 {m.warnings.length > 0 && <span className="dim"> ({m.warnings.join('; ')})</span>}
                 {linkTeam && m.game && (
                   <>
