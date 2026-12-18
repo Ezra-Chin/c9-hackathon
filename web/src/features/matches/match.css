@@ -55,11 +55,12 @@
   position: relative; aspect-ratio: 1; background: #070b11; border: 1px solid var(--border);
   border-radius: 10px; overflow: hidden; width: min(100%, 860px); margin: 0 auto;
 }
+/* the map sits 3% inside the frame so edge callouts and player labels aren't cut off */
 .mv-minimap img.mv-base {
-  position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5;
+  position: absolute; inset: 3%; width: 94%; height: 94%; opacity: .5;
   filter: sepia(1) hue-rotate(170deg) saturate(1.6) brightness(.85);
 }
-.mv-minimap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mv-minimap svg { position: absolute; inset: 3%; width: 94%; height: 94%; overflow: visible; }
 .mv-callout { font: 500 17px var(--mono); fill: #a9bacb; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #04070b; stroke-width: 3px; }
 .mv-label { font: 600 14px 'Inter', system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #04070b; stroke-width: 4px; pointer-events: none; }
 .mv-label-sm { font-size: 12px; font-weight: 500; fill: #dbe6f0; }

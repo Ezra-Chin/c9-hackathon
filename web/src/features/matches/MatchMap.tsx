@@ -20,6 +20,12 @@ interface Props {
 
 const P = (xy: XY) => [xy[0] * S, xy[1] * S] as const
 
+/** A player label next to a marker: to the right, or to the left near the right edge so it stays on the map. */
+function labelAt(x: number, y: number, dy: number) {
+  const flip = x > S * 0.78
+  return { x: flip ? x - 14 : x + 14, y: Math.min(S - 6, Math.max(16, y + dy)), textAnchor: flip ? ('end' as const) : ('start' as const) }
+}
+
 function Cross({ xy, color, size = 9, width = 3.2 }: { xy: XY; color: string; size?: number; width?: number }) {
   const [x, y] = P(xy)
   return (
@@ -114,7 +120,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
           top.push(
             <g key={`inv${r.n}-${inv.p}`} className="mv-nohit">
               <circle cx={x} cy={y} r={11} fill="none" stroke={teamColor(pl.team)} strokeWidth={2.5} strokeDasharray="3 3" />
-              <text x={x + 14} y={y + 4} className="mv-label">
+              <text {...labelAt(x, y, 4)} className="mv-label">
                 {pl.agentName}
                 <tspan className="mv-label-sm"> {pl.name}</tspan>
               </text>
@@ -134,7 +140,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
             <text x={x1} y={y1 - 10} className="mv-label mv-label-sm" textAnchor="middle">{r.n}</text>
           ) : (
             <>
-              <text x={x1 + 14} y={y1 - 8} className="mv-label mv-label-strong">
+              <text {...labelAt(x1, y1, -8)} className="mv-label mv-label-strong">
                 {player(fcKill.k)?.agentName}
                 <tspan className="mv-label-sm"> {player(fcKill.k)?.name}</tspan>
               </text>

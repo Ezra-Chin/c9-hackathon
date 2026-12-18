@@ -33,8 +33,9 @@ export function layoutCallouts(callouts: CalloutPos[], size: number, font: numbe
     const w = (c.name.length * charW) / size
     // own spot first, then a nudge up / down, then half a label to either side
     for (const [dx, dy] of [[0, 0], [0, -h], [0, h], [-w * 0.55, 0], [w * 0.55, 0]]) {
-      const x = c.x + dx
-      const y = c.y + dy
+      // keep the whole label inside the minimap ("Defender Side Spawn" sits on the left edge)
+      const x = clamp(c.x + dx, w / 2 + pad, 1 - w / 2 - pad)
+      const y = clamp(c.y + dy, h / 2, 1 - h / 2)
       const box = { x0: x - w / 2 - pad, x1: x + w / 2 + pad, y0: y - h / 2, y1: y + h / 2 }
       if (placed.some((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0)) continue
       placed.push(box)
@@ -44,3 +45,5 @@ export function layoutCallouts(callouts: CalloutPos[], size: number, font: numbe
   }
   return out
 }
+
+const clamp = (v: number, lo: number, hi: number) => (lo > hi ? 0.5 : Math.min(hi, Math.max(lo, v)))
