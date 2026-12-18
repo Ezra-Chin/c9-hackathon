@@ -21,15 +21,16 @@ import { Drawing } from './Drawing'
 import { BoardPanel } from './BoardPanel'
 import { exportBoardPng } from './exportPng'
 import { useHistory } from './history'
-import { PALETTE, TEAM_COLOUR, UTIL, UTIL_KINDS, itemLabel, moved } from './shapes'
+import { PALETTE, TEAM_COLOUR, UTIL, UTIL_KINDS, itemLabel, moved, utilOf } from './shapes'
+import { abilityRadius, abilityRef, footprintOf, hasAngle, kitOf } from './abilities'
 import { getBoard, updateBoard } from './api'
-import { SIDE_LABEL, type Board, type BoardSide, type BoardSummary, type Evidence, type Item, type Team, type UtilKind, type XY } from './types'
+import { SIDE_LABEL, type Board, type BoardSide, type BoardSummary, type Evidence, type Item, type Team, type UtilKind, type UtilityItem, type XY } from './types'
 
 type Tool = 'select' | 'agent' | 'utility' | 'arrow' | 'text' | 'zone' | 'eraser'
 const TOOLS: { id: Tool; label: string; icon: string; key: string; hint: string }[] = [
   { id: 'select', label: 'Select', icon: '⬚', key: 'V', hint: 'click to select, drag to move' },
   { id: 'agent', label: 'Agent', icon: '◉', key: 'A', hint: 'pick an agent below, click the map to place it' },
-  { id: 'utility', label: 'Utility', icon: '◎', key: 'U', hint: 'pick a kind below, click the map to place it' },
+  { id: 'utility', label: 'Utility', icon: '◎', key: 'U', hint: 'pick an agent and one of their abilities below, click the map to place it' },
   { id: 'arrow', label: 'Arrow', icon: '↗', key: 'R', hint: 'click points, double-click (or Enter) to finish' },
   { id: 'text', label: 'Text', icon: 'T', key: 'T', hint: 'click the map, then type' },
   { id: 'zone', label: 'Zone', icon: '⬠', key: 'Z', hint: 'click corners, double-click (or Enter) to finish' },
@@ -86,7 +87,9 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
   const comp = team.map_pool.find((m) => m.map === meta.map)?.comps[0]?.agents ?? []
   const [agent, setAgent] = useState(comp[0] ?? Object.keys(AGENTS)[0] ?? '')
   const [side, setSide] = useState<Team>('us')
-  const [util, setUtil] = useState<UtilKind>('smoke')
+  const [util, setUtil] = useState<UtilKind>('smoke') // generic markers
+  const [uAgent, setUAgent] = useState(agent) // utility tool: whose ability ('' = generic marker)
+  const [ability, setAbility] = useState('')
   const [colour, setColour] = useState(PALETTE[0])
   const [dashed, setDashed] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
@@ -209,9 +212,17 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
       case 'agent':
         if (agent) add({ id: newId(), kind: 'agent', x: p[0], y: p[1], agent, team: side })
         break
-      case 'utility':
-        add({ id: newId(), kind: 'utility', x: p[0], y: p[1], util, radius: UTIL[util].radius, team: side, ...(util === 'wall' ? { angle: 0 } : {}) })
+      case 'utility': {
+        const ab = uAgent ? (abilityRef(uAgent, ability) ?? kitOf(uAgent)[0]) : undefined
+        const kind = ab ? footprintOf(ab.id) : util
+        add({
+          id: newId(), kind: 'utility', x: p[0], y: p[1], util: kind, team: side,
+          radius: ab ? abilityRadius(ab.id, UTIL[kind].radius) : UTIL[kind].radius,
+          ...(hasAngle(kind) ? { angle: 0 } : {}),
+          ...(ab ? { agent: uAgent, ability: ab.id } : {}),
+        })
         break
+      }
       case 'text':
         add({ id: newId(), kind: 'text', x: p[0], y: p[1], text: 'Text', colour: '#e6edf3' })
         setTool('select')
@@ -376,14 +387,34 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
             {tool === 'utility' && (
               <>
                 <TeamToggle value={side} onChange={setSide} />
-                <div className="seg">
-                  {UTIL_KINDS.map((k) => (
-                    <button key={k} className={util === k ? 'on' : ''} onClick={() => setUtil(k)}>
-                      <i className="pb-swatch" style={{ background: UTIL[k].stroke }} />
-                      {UTIL[k].label}
-                    </button>
+                {comp.length > 0 && (
+                  <div className="pb-palette" title={`${team.team.name}'s most played comp on ${mapName(meta.map)}`}>
+                    <span className="filter-label">THEIR {mapName(meta.map).toUpperCase()} COMP</span>
+                    {comp.map((a) => (
+                      <AgentPick key={`c-${a}`} agent={a} on={uAgent === a} onPick={setUAgent} />
+                    ))}
+                  </div>
+                )}
+                <div className="pb-palette all">
+                  <button className={uAgent ? 'pb-generic' : 'pb-generic on'} onClick={() => setUAgent('')} title="Generic markers (smoke, flash, molly…) without an agent">
+                    Generic
+                  </button>
+                  {agents.map((a) => (
+                    <AgentPick key={a} agent={a} on={uAgent === a} onPick={setUAgent} />
                   ))}
                 </div>
+                {uAgent && kitOf(uAgent).length > 0 ? (
+                  <AbilityPick agent={uAgent} value={abilityRef(uAgent, ability)?.id ?? kitOf(uAgent)[0].id} onPick={setAbility} />
+                ) : (
+                  <div className="seg">
+                    {UTIL_KINDS.map((k) => (
+                      <button key={k} className={util === k ? 'on' : ''} onClick={() => setUtil(k)}>
+                        <i className="pb-swatch" style={{ background: UTIL[k].stroke }} />
+                        {UTIL[k].label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             )}
             {(tool === 'arrow' || tool === 'zone') && (
@@ -454,7 +485,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
             <i style={{ background: TEAM_COLOUR.them }} />
             Them ({team.team.name})
           </span>
-          {UTIL_KINDS.slice(0, 6).map((k) => (
+          {UTIL_KINDS.filter((k) => k !== 'other').map((k) => (
             <span key={k}>
               <i style={{ background: UTIL[k].stroke }} />
               {UTIL[k].label}
@@ -535,6 +566,21 @@ function AgentPick({ agent, on, onPick }: { agent: string; on: boolean; onPick: 
   )
 }
 
+/** An agent's abilities (C Q E X) as icon buttons, named like the Utility tab. Footprint colour underlines each. */
+function AbilityPick({ agent, value, onPick }: { agent: string; value: string; onPick: (id: string) => void }) {
+  return (
+    <div className="seg pb-abilities">
+      {kitOf(agent).map((k) => (
+        <button key={k.id} className={value === k.id ? 'on' : ''} onClick={() => onPick(k.id)} title={`${agentName(agent)} · ${k.name} (${k.key}) · draws as ${utilOf(footprintOf(k.id)).label.toLowerCase()}`}>
+          <img className="pb-ab-icon" src={k.icon} alt="" style={{ borderColor: utilOf(footprintOf(k.id)).stroke }} />
+          <span className="pb-ab-key">{k.key}</span>
+          {k.name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Swatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
     <div className="pb-swatches">
@@ -543,6 +589,18 @@ function Swatches({ value, onChange }: { value: string; onChange: (c: string) =>
       ))}
     </div>
   )
+}
+
+/** A utility marker switched to another agent: their first ability (or back to a generic marker with the same footprint). */
+function withAgent(it: UtilityItem, agent: string): Partial<UtilityItem> {
+  if (!agent || !kitOf(agent).length) return { agent: undefined, ability: undefined }
+  return withAbility(it, agent, kitOf(agent)[0].id)
+}
+
+/** A utility marker switched to another ability: its footprint and default size (angle kept). */
+function withAbility(it: UtilityItem, agent: string, ability: string): Partial<UtilityItem> {
+  const util = footprintOf(ability)
+  return { agent, ability, util, radius: abilityRadius(ability, UTIL[util].radius), ...(hasAngle(util) ? { angle: it.angle ?? 0 } : {}) }
 }
 
 /** Change the selected shape: team, kind, size, colour, text. Text / sliders are one undo step per edit. */
@@ -577,23 +635,38 @@ function Inspector({
     <div className="pb-inspector">
       <span className="pb-sel-label">
         {item.kind === 'agent' && <AgentIcon agent={item.agent} size={22} />}
+        {item.kind === 'utility' && item.agent && <AgentIcon agent={item.agent} size={22} />}
         {itemLabel(item)}
       </span>
       {(item.kind === 'agent' || item.kind === 'utility') && <TeamToggle value={item.team} onChange={(t) => p({ team: t })} />}
       {item.kind === 'utility' && (
         <>
-          <select value={item.util} onChange={(e) => p({ util: e.target.value as UtilKind })}>
-            {UTIL_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {UTIL[k].label}
-              </option>
-            ))}
+          <select value={item.agent ?? ''} onChange={(e) => p(withAgent(item, e.target.value))} title="Whose ability (Generic = a plain marker)">
+            <option value="">Generic</option>
+            {Object.keys(AGENTS)
+              .sort((a, b) => agentName(a).localeCompare(agentName(b)))
+              .map((a) => (
+                <option key={a} value={a}>
+                  {agentName(a)}
+                </option>
+              ))}
           </select>
+          {item.agent && kitOf(item.agent).length > 0 ? (
+            <AbilityPick agent={item.agent} value={item.ability ?? ''} onPick={(id) => p(withAbility(item, item.agent!, id))} />
+          ) : (
+            <select value={item.util} onChange={(e) => p({ util: e.target.value as UtilKind })}>
+              {UTIL_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {UTIL[k].label}
+                </option>
+              ))}
+            </select>
+          )}
           <label className="pb-range">
             size
-            <input type="range" min={0.008} max={0.12} step={0.002} value={item.radius} {...live} onChange={(e) => p({ radius: Number(e.target.value) }, false)} />
+            <input type="range" min={0.008} max={item.util === 'wall' ? 0.32 : 0.14} step={0.002} value={item.radius} {...live} onChange={(e) => p({ radius: Number(e.target.value) }, false)} />
           </label>
-          {item.util === 'wall' && (
+          {hasAngle(item.util) && (
             <label className="pb-range">
               angle
               <input type="range" min={-90} max={90} step={5} value={item.angle ?? 0} {...live} onChange={(e) => p({ angle: Number(e.target.value) }, false)} />

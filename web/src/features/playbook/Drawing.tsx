@@ -3,13 +3,15 @@
 
 import { useId } from 'react'
 import { AGENTS, agentName } from '../../lib/data'
-import { AGENT_R, ROLE_BG, S, TEAM_COLOUR, UTIL, bbox, centroid } from './shapes'
+import { AGENT_R, ROLE_BG, S, TEAM_COLOUR, bbox, centroid, utilOf } from './shapes'
+import { abilityLabel, abilityRef } from './abilities'
 import type { Item, XY } from './types'
 
 const pt = ([x, y]: XY) => `${x * S},${y * S}`
 
 // Text styles as SVG attributes (not CSS classes), so the PNG export, which renders this SVG on its own, looks the same.
 const TEXT = { fontSize: 26, fontWeight: 600, fontFamily: 'Inter, system-ui, sans-serif', stroke: '#05080d', strokeWidth: 6, paintOrder: 'stroke', strokeLinejoin: 'round' } as const
+const BADGE_R = 15 // the ability icon badge in the middle of a utility marker (SVG units)
 const MARK = { fontSize: 14, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' } as const
 
 /** The whole drawing. `selected` gets a dashed outline; `draft` is an arrow / zone being drawn (+ the cursor). */
@@ -58,29 +60,42 @@ function Shape({ item: it, clip }: { item: Item; clip: string }) {
       )
     }
     case 'utility': {
-      const u = UTIL[it.util]
+      const u = utilOf(it.util)
       const r = it.radius * S
       const ring = TEAM_COLOUR[it.team]
+      const ab = abilityRef(it.agent, it.ability)
+      const label = abilityLabel(it)
+      // the badge in the middle: the ability's icon (specific abilities) or the footprint's letter (generic markers)
+      const badge = ab?.icon ? (
+        <>
+          <circle r={BADGE_R} fill="#05080d" stroke={ring} strokeWidth={4} />
+          <image href={ab.icon} x={-BADGE_R * 0.68} y={-BADGE_R * 0.68} width={BADGE_R * 1.36} height={BADGE_R * 1.36} />
+        </>
+      ) : (
+        <>
+          <circle r={label ? BADGE_R : 11} fill="#05080d" stroke={ring} strokeWidth={3} />
+          <text {...MARK} textAnchor="middle" dy="0.35em" fill={u.stroke}>
+            {label ? (it.ability ?? '?').slice(0, 2).toUpperCase() : u.letter}
+          </text>
+        </>
+      )
+      const title = <title>{`${label || u.label} (${it.team === 'us' ? 'us' : 'them'})`}</title>
       if (it.util === 'wall') {
         // a wall is a bar of length 2 x radius, turned by `angle`
         return (
           <g transform={`translate(${it.x * S} ${it.y * S}) rotate(${it.angle ?? 0})`}>
+            {title}
             <rect x={-r} y={-7} width={r * 2} height={14} rx={7} fill={u.fill} stroke={u.stroke} strokeWidth={3} />
-            <circle r={11} fill="#05080d" stroke={ring} strokeWidth={3} />
-            <text {...MARK} textAnchor="middle" dy="0.35em" fill={u.stroke}>
-              {u.letter}
-            </text>
+            <g transform={`rotate(${-(it.angle ?? 0)})`}>{badge}</g>
           </g>
         )
       }
       return (
         <g transform={`translate(${it.x * S} ${it.y * S})`}>
-          <circle r={r} fill={u.fill} stroke={u.stroke} strokeWidth={3} strokeDasharray={it.util === 'recon' ? '10 8' : undefined} />
-          {it.util === 'trap' && <path d={`M${-r * 2.2} 0 L${r * 2.2} 0`} stroke={u.stroke} strokeWidth={3} />}
-          <circle r={11} fill="#05080d" stroke={ring} strokeWidth={3} />
-          <text {...MARK} textAnchor="middle" dy="0.35em" fill={u.stroke}>
-            {u.letter}
-          </text>
+          {title}
+          <circle r={r} fill={u.fill} stroke={u.stroke} strokeWidth={3} strokeDasharray={it.util === 'recon' ? '10 8' : it.util === 'stun' ? '4 6' : undefined} />
+          {it.util === 'trap' && <path d={`M${-r * 2.2} 0 L${r * 2.2} 0`} transform={`rotate(${it.angle ?? 0})`} stroke={u.stroke} strokeWidth={3} />}
+          {badge}
         </g>
       )
     }

@@ -20,7 +20,8 @@ export const STATUS_LABEL: Record<BoardStatus, string> = { idea: 'Idea', practis
 
 /** Whose piece it is: our team (blue ring) or the scouted opponent (red ring). */
 export type Team = 'us' | 'them'
-export type UtilKind = 'smoke' | 'flash' | 'molly' | 'wall' | 'trap' | 'recon' | 'other'
+/** A utility marker's footprint (shape + colour). Old boards only have this; newer markers also name the ability. */
+export type UtilKind = 'smoke' | 'flash' | 'molly' | 'wall' | 'trap' | 'recon' | 'stun' | 'other'
 
 export interface AgentItem {
   id: string
@@ -35,12 +36,16 @@ export interface UtilityItem {
   kind: 'utility'
   x: number
   y: number
+  /** the footprint drawn; for a specific ability, the one abilities.ts maps it to */
   util: UtilKind
   /** in minimap units (0.03 = 3% of the map width) */
   radius: number
   team: Team
-  /** walls only: degrees */
+  /** walls and traps: degrees */
   angle?: number
+  /** a specific ability ('viper' + 'toxic-screen', GRID ids as in the Utility tab); both missing = a generic marker */
+  agent?: string
+  ability?: string
 }
 export interface ArrowItem {
   id: string

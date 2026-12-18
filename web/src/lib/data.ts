@@ -409,6 +409,14 @@ export interface AgentRef {
   role: 'Duelist' | 'Initiator' | 'Controller' | 'Sentinel'
   icon: string
   abilities: Record<string, string>
+  /** The kit in key order (C, Q, E, X): ids match `abilities` (GRID ability ids), icons from valorant-api.com. */
+  kit?: AbilityRef[]
+}
+export interface AbilityRef {
+  id: string
+  name: string
+  key: 'C' | 'Q' | 'E' | 'X'
+  icon: string
 }
 
 // Filled from /api/meta by bootstrap() before the app renders (and again by refreshData() after an upload).

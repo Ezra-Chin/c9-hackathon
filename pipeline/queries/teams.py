@@ -210,11 +210,15 @@ def patch_slice(team_id: str, maps: list[dict]) -> dict:
     return out
 
 
+# valorant-api.com ability slot -> the default key (passives have no key and aren't placeable)
+KIT_KEYS = {"Grenade": "C", "Ability1": "Q", "Ability2": "E", "Ultimate": "X"}
+
+
 def refs() -> tuple[dict, dict]:
     """Public valorant-api.com reference data the website needs: (maps, agents).
 
     maps:   minimap image, thumbnail and callouts (minimap 0-1 coords) per map
-    agents: role, icon and ability names per agent (keys match the GRID agent ids)
+    agents: role, icon and ability names per agent (keys match the GRID agent ids), plus the kit with ability icons
     """
     data = json.loads(MAPS_REF.read_text())["data"]
     out = {}
@@ -236,6 +240,11 @@ def refs() -> tuple[dict, dict]:
             # GRID ability ids are the display names in kebab case ("Cyber Cage" -> "cyber-cage")
             "abilities": {x["displayName"].lower().replace(" ", "-").replace("/", "-"): x["displayName"]
                           for x in a["abilities"] if x["slot"] != "Passive"},
+            # the kit in key order (C, Q, E, X) with icons, for the Playbook's ability markers
+            "kit": [{"id": x["displayName"].lower().replace(" ", "-").replace("/", "-"), "name": x["displayName"],
+                     "key": KIT_KEYS[x["slot"]], "icon": x.get("displayIcon") or ""}
+                    for x in sorted(a["abilities"], key=lambda x: list(KIT_KEYS).index(x["slot"]) if x["slot"] in KIT_KEYS else 9)
+                    if x["slot"] in KIT_KEYS],
         }
     return out, agents
 

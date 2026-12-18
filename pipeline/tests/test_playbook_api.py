@@ -94,6 +94,33 @@ def test_update_fields_and_drawing(client):
     assert u2["title"] == "B split v2" and len(u2["items"]) == 1
 
 
+def test_specific_ability_markers_round_trip(client):
+    """A specific ability (agent + ability + angle) next to an old generic marker: both come back unchanged."""
+    b = new_board(client)
+    items = [
+        {"id": "g1", "kind": "utility", "x": 0.3, "y": 0.3, "util": "smoke", "radius": 0.035, "team": "them"},
+        {"id": "s1", "kind": "utility", "x": 0.5, "y": 0.4, "util": "wall", "radius": 0.12, "team": "us",
+         "agent": "viper", "ability": "toxic-screen", "angle": 35},
+        {"id": "s2", "kind": "utility", "x": 0.6, "y": 0.6, "util": "recon", "radius": 0.06, "team": "them",
+         "agent": "sova", "ability": "recon-bolt"},
+    ]
+    u = client.put(f"/api/playbook/boards/{b['id']}", json={"items": items}).json()
+    assert u["items"] == items
+    assert client.get(f"/api/playbook/boards/{b['id']}").json()["items"] == items
+
+
+def test_agent_refs_have_the_kit_with_icons():
+    """/api/meta's agents carry the kit (C, Q, E, X) with valorant-api.com icons; ids match the ability names map."""
+    from queries.teams import refs
+    _, agents = refs()
+    viper = agents["viper"]
+    assert [(k["key"], k["name"]) for k in viper["kit"]] == [
+        ("C", "Snake Bite"), ("Q", "Poison Cloud"), ("E", "Toxic Screen"), ("X", "Viper's Pit")]
+    for a in agents.values():
+        assert len(a["kit"]) == 4 and all(k["icon"].startswith("https://") for k in a["kit"])
+        assert {k["id"] for k in a["kit"]} == set(a["abilities"])
+
+
 def test_list_order_duplicate_reorder_delete(client):
     a = new_board(client, title="A")
     b = new_board(client, title="B")

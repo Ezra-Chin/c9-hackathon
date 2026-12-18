@@ -87,7 +87,8 @@ TABLES: list[tuple[str, str, str]] = [
         points    JSON,                      -- arrow / zone: [[x, y], ...] in the same 0-1 space
         props     JSON NOT NULL DEFAULT '{}',
                   -- agent:   {"agent": "cypher", "team": "us" | "them"}
-                  -- utility: {"util": "smoke" | "flash" | "molly" | "wall" | "trap" | "recon" | "other", "radius": 0.03, "team": "us" | "them"}
+                  -- utility: {"util": "smoke" | "flash" | "molly" | "wall" | "trap" | "recon" | "stun" | "other", "radius": 0.03, "team": "us" | "them"}
+                  --          + optional {"agent": "viper", "ability": "toxic-screen", "angle": 30} (a specific ability; util = its footprint)
                   -- arrow:   {"colour": "#00aeef", "dashed": false}
                   -- text:    {"text": "Wait for the Sova dart", "colour": "#e6edf3"}
                   -- zone:    {"colour": "#ff9a3c", "label": "Their Cypher cage"}
