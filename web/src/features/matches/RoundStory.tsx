@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { agentColor, THEM, US } from './agents'
 import { Who } from './Who'
+import { plural } from '../../lib/text'
 import { sameSel, type Selection } from './selection'
 import { clock, titleCase, type GameFile, type Round } from './types'
 
@@ -184,7 +185,7 @@ export function FirstContactList({
     <>
       <p className="mv-fc-sum">
         <b style={{ color: US }}>{usName}</b> got the first kill in <b>{won}</b> of {withFc} rounds. The team with the first kill won
-        the round {fkWins} times ({withFc ? Math.round((100 * fkWins) / withFc) : 0}%).
+        the round {fkWins === 1 ? 'once' : `${fkWins} times`} ({withFc ? Math.round((100 * fkWins) / withFc) : 0}%).
       </p>
       <ol className="mv-story">
         {game.rounds.map((r) => {
@@ -276,7 +277,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
             ))
           : 'nobody else',
       ])
-      rows.push([`Utility in the ${game.settings.utilityWindowS}s before`, `${fc.utility.length} casts (dashed rings on the map)`])
+      rows.push([`Utility in the ${game.settings.utilityWindowS}s before`, `${plural(fc.utility.length, 'cast')} (dashed rings on the map)`])
     }
   } else if (sel.kind === 'spike') {
     const s = r.spike[sel.idx]
