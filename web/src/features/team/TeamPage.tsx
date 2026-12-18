@@ -2,11 +2,13 @@
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { agentName, loadStats, loadTeam, mapName, monthRange, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
+import { agentName, loadStats, loadTeam, mapName, monthRange, pctText, shortDate, teamById, type SideStat, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
-import { rankMaps } from './mapRank'
+import { MIN_MAPS, rankMaps } from './mapRank'
+import { plural } from '../../lib/text'
+import './team.css'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
@@ -17,7 +19,6 @@ import { PlaybookTab } from '../playbook/PlaybookTab'
 import { ScoutingReport } from '../scouting/ScoutingReport'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
 import { LoadError } from '../../components/LoadError'
-import { plural } from '../../lib/text'
 import { PatchPicker } from '../../components/PatchPicker'
 import { parsePatches, selectionLabel } from '../../lib/patch'
 import { PatchCtx, usePatch, type PatchFilter } from '../../lib/patchContext'
@@ -170,7 +171,8 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
   const { note } = usePatch()
   const insights = useInsights(team.team.id)
   const league = insights?.baseline.sides
-  const vs = (p: number | null | undefined) => (p == null ? '' : ` · league ${pctText(p)}`)
+  // same wording on both sides: "250 of 475 rounds · league 52%"
+  const sideSub = (s: SideStat, lg: number | null | undefined) => `${s.won.toLocaleString()} of ${plural(s.played, 'round')}${lg == null ? '' : ` · league ${pctText(lg)}`}`
   const events = team.sample.events
   return (
     <>
@@ -182,10 +184,16 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           <h1>{team.team.name}</h1>
           <p className="lede">
             {note && <b className="patch-note">{note}: </b>}
-            {plural(team.sample.maps, 'map')} ({plural(team.sample.series, 'match')}, {plural(team.sample.rounds, 'round')}) from{' '}
-            {events.slice(0, 2).join(' and ')}
-            {events.length > 2 && ` and ${events.length - 2} more`}, {monthRange(team.sample.first, team.sample.last)}.
-            {team.team.other_names.length > 0 && ` Also played as ${team.team.other_names.join(', ')}.`}
+            {plural(team.sample.maps, 'map')} · {plural(team.sample.series, 'match')} ·{' '}
+            {events.length === 1 ? (
+              events[0]
+            ) : (
+              <span className="lede-tip" title={events.join('\n')}>
+                {plural(events.length, 'event')}
+              </span>
+            )}{' '}
+            · {monthRange(team.sample.first, team.sample.last)}
+            {team.team.other_names.length > 0 && ` · also played as ${team.team.other_names.join(', ')}`}
           </p>
         </div>
         <a className="primary" href={href(team.team.id, 'utility')}>
@@ -193,23 +201,22 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
         </a>
       </div>
 
-      <section className="stats four">
-        <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />
+      {/* 'four' stays: the tour targets .stats.four; team.css makes this one five columns */}
+      <section className="stats four ov-stats">
+        <Stat k="Maps played" v={team.sample.maps} sub={`${plural(team.record.won, 'win')}, ${plural(team.record.lost, 'loss')}`} />
         <Stat
           k="Map win rate"
-          v={pctText(team.record.win_pct)}
-          tone="accent"
-          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost}) · sample-adjusted (Wilson), 3+ maps` : 'No map played 3+ times'}
+          v={team.sample.maps < MIN_MAPS ? '–' : pctText(team.record.win_pct)}
+          tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
+          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : 'No map played 3+ times yet'}
         />
-        <Stat
-          k="Attack rounds won"
-          v={pctText(team.rounds.attack.pct)}
-          sub={`${team.rounds.attack.won.toLocaleString()} of ${team.rounds.attack.played.toLocaleString()}${vs(league?.attacker)} · pistols ${team.rounds.pistols.won} of ${team.rounds.pistols.played}`}
-        />
-        <Stat k="Defense rounds won" v={pctText(team.rounds.defense.pct)} sub={`${team.rounds.defense.won.toLocaleString()} of ${team.rounds.defense.played.toLocaleString()} rounds${vs(league?.defender)}`} />
+        <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
+        <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />
+        <Stat k="Pistols won" v={pctText(team.rounds.pistols.pct)} sub={`${team.rounds.pistols.won} of ${plural(team.rounds.pistols.played, 'round')}`} />
       </section>
 
-      <Habits team={team} stats={stats} baseline={insights?.baseline} />
+
+      <Habits team={team} stats={stats} insights={insights} />
       <Overview team={team} />
     </>
   )

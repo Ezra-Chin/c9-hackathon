@@ -205,8 +205,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
             head = (f"{agent_name(agent)}{f' ({player})' if player else ''} sets up {ability_name(agent, ab)} in the "
                     f"{area} on {map_name(mk)} defense: {c['k']} of {c['n']} rounds")
             ev = (f"{pct_s(c['pct'])} of their defense rounds on {agent_name(agent)} vs {pct_s(c['league_pct'])} for every "
-                  f"{agent_name(agent)} on {map_name(mk)} ({c['league_n']} rounds). Setup = cast in the buy phase or the "
-                  f"first 15 s, counted once per round.")
+                  f"{agent_name(agent)} on {map_name(mk)} ({c['league_n']} rounds).")
             add(finding("util_setup", c, head, ev, {"tab": "utility", "query": {"map": mk, "agent": agent}},
                         f"util:{mk}:{agent}:{ab}", map=mk, agent=agent, player=player))
 

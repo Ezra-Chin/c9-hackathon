@@ -1,0 +1,23 @@
+/* Team Overview (TeamPage.tsx / Overview.tsx) */
+.stats.four.ov-stats { grid-template-columns: repeat(5, 1fr); }
+.lede-tip { text-decoration: underline dotted var(--dim); text-underline-offset: 3px; cursor: help; }
+
+.pool-rows { padding: 4px 0; }
+.pool-row { display: grid; grid-template-columns: minmax(150px, 1.6fr) .8fr .7fr minmax(150px, 1.6fr) .7fr .7fr; align-items: center; gap: 12px; padding: 7px 16px; color: var(--text); border-top: 1px solid var(--border); font-size: 14px; }
+.pool-row:first-child, .pool-row-head + .pool-row { border-top: 0; }
+a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
+.pool-row > span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.pool-row > span:nth-child(2) { color: var(--muted); }
+.pool-row-head { padding-top: 8px; padding-bottom: 6px; color: var(--dim); font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.pool-map { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pool-map i { flex: none; width: 52px; height: 28px; border-radius: 5px; background: var(--panel-2) center / cover; }
+.pool-win { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.pool-win .bar { flex: 1; max-width: 110px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.pool-win .bar span { display: block; height: 100%; }
+.pool-win .bar .good { background: var(--accent); }
+.pool-win .bar .bad { background: var(--warm); }
+.pool-win .bar .few { background: var(--dim); }
+.pool-win b { min-width: 40px; font-family: var(--display); }
+.pool-win b.good { color: var(--accent); }
+.pool-win b.bad { color: var(--warm); }
+.pool-win b.few { color: var(--muted); font-weight: 500; }
