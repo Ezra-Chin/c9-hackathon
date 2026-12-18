@@ -28,6 +28,7 @@ import { usePatch } from '../../lib/patchContext'
 import { Heatmap } from '../../components/Heatmap'
 import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
 import { LoadError } from '../../components/LoadError'
+import { plural } from '../../lib/text'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges } from '../../lib/ringLayout'
@@ -380,7 +381,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={data.sample.maps} sub={`${data.sample.series} matches · ${monthRange(data.sample.first, data.sample.last)}`} />
+                <Stat k="Maps" v={data.sample.maps} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
               )}
               <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
               <Stat k={`${aName} casts`} v={s.casts} sub="casts with a position" />
