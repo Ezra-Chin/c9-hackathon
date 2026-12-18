@@ -4,6 +4,7 @@ import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../.
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { rankMaps } from '../team/mapRank'
+import { keyFindings } from '../team/keyFindings'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
 
@@ -31,7 +32,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const report = state?.key === key ? state : undefined
   const loading = !report || stats === undefined
   const { best, worst } = rankMaps(team.map_pool)
-  const findings = report?.insights?.findings.filter((finding) => finding.hero).slice(0, 3) ?? []
+  const findings = keyFindings(report?.insights) // the same three, same order, as the Overview's Top habits
   const players = stats ? topPlayers(stats.players, 5) : []
   const holders = stats ? operatorHolders(stats.players) : []
   const operator = stats?.weapons?.operator

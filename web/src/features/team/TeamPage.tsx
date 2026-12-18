@@ -181,7 +181,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
         <Stat k="Defense rounds won" v={pctText(team.rounds.defense.pct)} sub={`${team.rounds.defense.won.toLocaleString()} of ${team.rounds.defense.played.toLocaleString()} rounds${vs(league?.defender)}`} />
       </section>
 
-      <Habits team={team} stats={stats} baseline={insights?.baseline} />
+      <Habits team={team} stats={stats} insights={insights} />
       <Overview team={team} />
     </>
   )
