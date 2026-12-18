@@ -1,6 +1,6 @@
 // Recon: the coach's teams on the left, the chosen team's full page on the right.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { teamById } from './lib/data'
 import { Sidebar } from './components/Sidebar'
 import { useSidebarCollapsed } from './lib/sidebar'
@@ -8,12 +8,21 @@ import { useMyTeams, useRoute } from './lib/state'
 import { TeamPage } from './features/team/TeamPage'
 import { LegalPage } from './features/legal/Legal'
 import { docFromHash, useLegalPage } from './features/legal/useLegalPage'
+import { Tour } from './features/tour/Tour'
+import { tourSteps } from './features/tour/steps'
+import { useTour } from './lib/tour'
 
 export default function App() {
   const { ids, add, remove } = useMyTeams()
   const { route, go } = useRoute()
   const legal = useLegalPage() // #/legal/terms, #/legal/privacy
   const sidebar = useSidebarCollapsed()
+  // first-launch tour; while it points into the sidebar the sidebar opens (without changing the saved choice)
+  const tour = useTour()
+  const [tourSidebar, setTourSidebar] = useState(false)
+  const collapsed = sidebar.collapsed && !tourSidebar
+  const demoTeam = ids.includes('79') ? '79' : (ids[0] ?? null) // Cloud9 when it's on the list
+  const tourPlan = useMemo(() => (tour.active ? tourSteps(demoTeam) : null), [tour.active, demoTeam])
 
   // After the sidebar finishes collapsing/expanding, tell anything that measures window size to re-measure
   // (ResizeObserver-based charts already follow the main column on their own).
@@ -28,7 +37,7 @@ export default function App() {
       el.removeEventListener('transitionend', done)
       window.clearTimeout(fallback)
     }
-  }, [sidebar.collapsed])
+  }, [collapsed])
 
   // No team in the URL (or it was removed): open the first team on the coach's list.
   useEffect(() => {
@@ -47,11 +56,12 @@ export default function App() {
   }
 
   return (
-    <div ref={appRef} className={sidebar.collapsed ? 'app rail' : 'app'}>
+    <div ref={appRef} className={collapsed ? 'app rail' : 'app'}>
       {/* switching team keeps the tab, but not the sub-page (that match/map/player belongs to the old team) */}
       <Sidebar
-        collapsed={sidebar.collapsed}
+        collapsed={collapsed}
         onToggle={sidebar.toggle}
+        onTour={tour.start}
         myTeams={ids} activeId={route.teamId} onOpen={(id) => go(id, route.tab)} onAdd={add} onRemove={removeTeam} />
       <main className="main">
         {legal ? (
@@ -65,6 +75,7 @@ export default function App() {
           </div>
         )}
       </main>
+      {tourPlan && <Tour steps={tourPlan.steps} ctx={tourPlan.ctx} onSidebar={setTourSidebar} onClose={tour.close} />}
     </div>
   )
 }

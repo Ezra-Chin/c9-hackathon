@@ -15,9 +15,11 @@ interface Props {
   onOpen: (id: string) => void
   onAdd: (id: string) => void
   onRemove: (id: string) => void
+  /** replay the guided tour */
+  onTour: () => void
 }
 
-export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd, onRemove }: Props) {
+export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd, onRemove, onTour }: Props) {
   const [picking, setPicking] = useState(false)
   const upload = useUpload()
   const teams = myTeams.map(teamById).filter((t): t is TeamSummary => !!t)
@@ -31,6 +33,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
         <span className="brand-name">RECON</span>
         <button
           className="sidebar-toggle"
+          data-tour="sidebar-toggle"
           onClick={onToggle}
           aria-expanded={!collapsed}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -64,13 +67,14 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
           </button>
         </div>
       ))}
-      <button className="add-team" onClick={() => setPicking(true)} title={tip('Add team')} aria-label={collapsed ? 'Add team' : undefined}>
+      <button className="add-team" data-tour="add-team" onClick={() => setPicking(true)} title={tip('Add team')} aria-label={collapsed ? 'Add team' : undefined}>
         <PlusIcon />
         <span className="side-label">Add team</span>
       </button>
 
       <button
         className="add-team upload-btn"
+        data-tour="upload"
         onClick={upload}
         title={collapsed ? 'Upload match' : 'Add a new GRID match file to the local database'}
         aria-label={collapsed ? 'Upload match' : undefined}
@@ -79,6 +83,10 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
         <span className="side-label">Upload match</span>
       </button>
 
+      <button className="tour-btn" data-tour="replay" onClick={onTour} title={collapsed ? 'Tour' : 'Replay the quick tour'} aria-label={collapsed ? 'Tour' : undefined}>
+        <HelpIcon />
+        <span className="side-label">Tour</span>
+      </button>
       <LegalFooter />
 
       {picking && (
@@ -196,6 +204,13 @@ const ChevronIcon = () => (
 const PlusIcon = () => (
   <svg {...iconProps}>
     <path d="M8 3v10M3 8h10" />
+  </svg>
+)
+const HelpIcon = () => (
+  <svg {...iconProps}>
+    <circle cx="8" cy="8" r="6.2" />
+    <path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.6c-.5.2-.8.6-.8 1.1v.3" />
+    <path d="M8 11.4v.1" />
   </svg>
 )
 const UploadIcon = () => (
