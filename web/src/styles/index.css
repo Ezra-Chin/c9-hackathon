@@ -248,6 +248,7 @@ a:hover { text-decoration: underline; }
 a.primary:hover { text-decoration: none; filter: brightness(1.1); }
 .primary.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
 .team-top { position: sticky; top: 0; z-index: 10; margin: -36px -44px 0; padding: 14px 44px 0; background: rgba(5, 8, 13, .94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+.team-top + * { margin-top: 28px; } /* breathing room between the sticky nav and the page title */
 .team-title { display: flex; align-items: baseline; gap: 12px; }
 .team-title-name { font: 700 18px var(--display); }
 .topnav { display: flex; gap: 2px; margin-top: 8px; }
