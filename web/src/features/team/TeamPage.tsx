@@ -2,7 +2,7 @@
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type StatsFile, type TeamFile } from '../../lib/data'
+import { agentName, loadStats, loadTeam, mapName, monthYear, pctText, shortDate, teamById, type SideStat, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
@@ -143,7 +143,8 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
   const { note } = usePatch()
   const insights = useInsights(team.team.id)
   const league = insights?.baseline.sides
-  const vs = (p: number | null | undefined) => (p == null ? '' : ` · league ${pctText(p)}`)
+  // same wording on both sides: "250 of 475 rounds · league 52%"
+  const sideSub = (s: SideStat, lg: number | null | undefined) => `${s.won.toLocaleString()} of ${plural(s.played, 'round')}${lg == null ? '' : ` · league ${pctText(lg)}`}`
   const events = team.sample.events
   return (
     <>
@@ -172,7 +173,8 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
         </a>
       </div>
 
-      <section className="stats four">
+      {/* 'four' stays: the tour targets .stats.four; team.css makes this one five columns */}
+      <section className="stats four ov-stats">
         <Stat k="Maps played" v={team.sample.maps} sub={`${team.record.won} wins, ${team.record.lost} losses`} />
         <Stat
           k="Map win rate"
@@ -180,13 +182,11 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
           sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost}) · sample-adjusted (Wilson), 3+ maps` : 'No map played 3+ times'}
         />
-        <Stat
-          k="Attack rounds won"
-          v={pctText(team.rounds.attack.pct)}
-          sub={`${team.rounds.attack.won.toLocaleString()} of ${team.rounds.attack.played.toLocaleString()}${vs(league?.attacker)} · pistols ${team.rounds.pistols.won} of ${team.rounds.pistols.played}`}
-        />
-        <Stat k="Defense rounds won" v={pctText(team.rounds.defense.pct)} sub={`${team.rounds.defense.won.toLocaleString()} of ${team.rounds.defense.played.toLocaleString()} rounds${vs(league?.defender)}`} />
+        <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
+        <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />
+        <Stat k="Pistols won" v={pctText(team.rounds.pistols.pct)} sub={`${team.rounds.pistols.won} of ${plural(team.rounds.pistols.played, 'round')}`} />
       </section>
+
 
       <Habits team={team} stats={stats} insights={insights} />
       <Overview team={team} />

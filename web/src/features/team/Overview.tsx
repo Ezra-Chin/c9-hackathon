@@ -1,10 +1,12 @@
-// Overview tab: map pool (win %, attack/defense round win %, usual comps), roster, recent results.
+// Overview tab: a compact map pool (one row per map, linking to its map page; the Maps tab has the full cards), roster,
+// recent results.
 
-import { agentName, mapName, shortDate, type TeamFile } from '../../lib/data'
+import { MAPS, agentName, mapName, pctText, shortDate, type MapPoolEntry, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { patchesText } from '../../lib/patch'
-import { MapCard } from '../../components/MapCard'
-import { AgentIcon, RoleLegend } from '../../components/ui'
+import { AgentIcon } from '../../components/ui'
+import { plural } from '../../lib/text'
+import { MIN_MAPS } from './mapRank'
 
 export function Overview({ team }: { team: TeamFile }) {
   return (
@@ -12,14 +14,35 @@ export function Overview({ team }: { team: TeamFile }) {
       <section className="section">
         <div className="section-head">
           <h2>Map pool</h2>
-          <span className="dim">
-            Sorted by maps played · round win % counts every round on that side · <RoleLegend />
-          </span>
+          <a href={href(team.team.id, 'maps')}>All maps →</a>
         </div>
-        <div className="pool-grid">
+        <div className="card pool-rows">
+          <div className="pool-row pool-row-head">
+            <span>Map</span>
+            <span>Played</span>
+            <span>Record</span>
+            <span>Map win %</span>
+            <span title="Attack rounds won">Attack</span>
+            <span title="Defense rounds won">Defense</span>
+          </div>
           {team.map_pool.map((m) => (
-            <a key={m.map} href={href(team.team.id, 'maps', [m.map])} className="card-link">
-              <MapCard m={m} />
+            <a key={m.map} href={href(team.team.id, 'maps', [m.map])} className="pool-row">
+              <span className="pool-map">
+                <i style={MAPS[m.map] ? { backgroundImage: `url(${MAPS[m.map].thumb})` } : undefined} />
+                <b>{mapName(m.map)}</b>
+              </span>
+              <span>{plural(m.played, 'map')}</span>
+              <span>
+                {m.won}-{m.lost}
+              </span>
+              <span className="pool-win">
+                <span className="bar">
+                  <span style={{ width: `${m.win_pct ?? 0}%` }} className={winTone(m)} />
+                </span>
+                <b className={winTone(m)}>{pctText(m.win_pct)}</b>
+              </span>
+              <span>{pctText(m.attack.pct)}</span>
+              <span>{pctText(m.defense.pct)}</span>
             </a>
           ))}
         </div>
@@ -94,3 +117,6 @@ export function Overview({ team }: { team: TeamFile }) {
     </>
   )
 }
+
+/** Win % colour: good / bad from 3 maps on, neutral on fewer (too few to call). */
+const winTone = (m: MapPoolEntry) => (m.played < MIN_MAPS || m.win_pct == null ? 'few' : m.win_pct >= 50 ? 'good' : 'bad')
