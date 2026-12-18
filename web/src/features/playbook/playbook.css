@@ -32,8 +32,14 @@
 .pb-head { margin-bottom: 18px; }
 .pb-head-actions { display: flex; gap: 10px; }
 .pb-error { margin: 0 0 14px; }
-.pb-layout { display: grid; grid-template-columns: 236px 1fr; gap: 18px; align-items: start; }
-.pb-list { padding: 12px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.pb-layout {
+  /* the drawing is the main column; the board list and the board's details share the narrow left column */
+  display: grid; grid-template-columns: 284px minmax(0, 1fr); grid-template-rows: auto 1fr;
+  grid-template-areas: 'list canvas' 'panel canvas'; gap: 18px; align-items: start;
+}
+.pb-layout > .pb-list { grid-area: list; }
+.pb-layout > .lede, .pb-layout > .card.empty { grid-area: canvas; }
+.pb-list { padding: 12px; max-height: max(420px, 60vh); overflow: auto; }
 .pb-search { margin: 0 0 8px; padding: 8px 11px; font-size: 13px; }
 .pb-list-filters { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .pb-list-filters .dd { display: block; }
@@ -61,18 +67,20 @@
 .pb-status-seg button.on.st-ready { background: #52e6b6; border-color: #52e6b6; }
 
 /* ---------- editor */
-.pb-editor { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
-.pb-canvas-col { min-width: 0; }
-.pb-board-head { position: relative; display: flex; gap: 18px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; padding-right: 300px; }
+.pb-editor { display: contents; }
+.pb-canvas-col { grid-area: canvas; min-width: 0; }
+.pb-layout .pb-panel { grid-area: panel; min-width: 0; }
+.pb-board-head { position: relative; display: flex; gap: 14px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
 .pb-board-head .filter-label { margin-bottom: 5px; }
-.pb-board-head .seg button { padding: 6px 12px; }
-/* pinned to the top-right corner so changing text never reflows the header */
-.pb-save { position: absolute; top: 0; right: 0; max-width: 290px; white-space: nowrap; font: 500 11.5px var(--mono); color: var(--dim); text-align: right; pointer-events: none; }
+.pb-board-head .seg { flex-wrap: nowrap; }
+.pb-board-head .seg button { padding: 6px 12px; white-space: nowrap; }
+/* fixed width at the row's end so changing text never reflows the header */
+.pb-save { position: absolute; right: 0; bottom: 8px; max-width: 40%; white-space: nowrap; font: 500 11.5px var(--mono); color: var(--dim); text-align: right; pointer-events: none; }
 .pb-save.bad { pointer-events: auto; }
 .pb-save.saved { color: #52e6b6; transition: opacity .6s ease; }
 .pb-save.hide { opacity: 0; }
 .pb-save.saving, .pb-save.pending { color: #ffd27a; }
-.pb-save.bad { color: #ffc9bd; max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-save.bad { color: #ffc9bd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-save.bad .mv-mini { margin-left: 6px; }
 
 .pb-toolbar { padding: 8px 10px; margin-bottom: 10px; }
@@ -109,7 +117,7 @@
 .pb-ab-key { font-family: var(--mono, 'JetBrains Mono', monospace); font-size: 10.5px; color: var(--muted); }
 .pb-inspector .pb-abilities button { padding: 3px 8px; font-size: 12px; }
 
-.pb-map { user-select: none; }
+.pb-map { user-select: none; max-width: calc(100vh - 150px); margin: 0 auto; }
 .pb-map .pb-layers, .pb-map .pb-layer { position: absolute; inset: 0; pointer-events: none; }
 .pb-map .pb-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pb-layer-spot {
@@ -143,7 +151,8 @@
 .pb-panel { display: flex; flex-direction: column; gap: 14px; }
 .pb-panel-card { padding: 14px; }
 .pb-panel-card .filter-label { margin: 14px 0 6px; }
-.pb-panel-card .seg button { padding: 5px 10px; font-size: 12.5px; }
+.pb-panel-card .seg { gap: 5px; }
+.pb-panel-card .seg button { padding: 5px 9px; font-size: 12.5px; white-space: nowrap; }
 .pb-title { width: 100%; background: none; border: 1px solid transparent; border-radius: 7px; color: var(--text); font: 600 19px var(--display); padding: 4px 6px; margin-left: -6px; outline: none; }
 .pb-title:hover { border-color: var(--border); }
 .pb-title:focus { border-color: var(--accent); background: var(--panel-2); }
@@ -212,7 +221,7 @@
 .pb-map-picker { position: relative; }
 .pb-map-current {
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 260px; height: 56px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px;
+  width: 240px; height: 56px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px;
   background: var(--panel) center / cover no-repeat; color: var(--text); cursor: pointer; overflow: hidden; text-align: left;
 }
 .pb-map-current::before {           /* dark gradient so the text stays readable on the map art */

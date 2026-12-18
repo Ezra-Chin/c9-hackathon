@@ -66,6 +66,14 @@ def test_create_and_get(client):
     assert got == b
 
 
+def test_bonus_round_type(client):
+    b = new_board(client, round_type="bonus")
+    assert b["round_type"] == "bonus"
+    r = client.put(f"/api/playbook/boards/{b['id']}", json={"round_type": "full"})
+    assert r.status_code == 200 and r.json()["round_type"] == "full"
+    assert client.put(f"/api/playbook/boards/{b['id']}", json={"round_type": "thrifty"}).status_code == 422
+
+
 def test_bad_values_are_refused(client):
     assert client.post("/api/playbook/boards", json={"team_id": "1", "map": "haven", "side": "left"}).status_code == 422
     b = new_board(client)

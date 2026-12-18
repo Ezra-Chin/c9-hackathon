@@ -17,6 +17,7 @@ import { MapPicker } from './MapPicker'
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { AgentIcon } from '../../components/ui'
 import { href } from '../../lib/state'
+import { plural } from '../../lib/text'
 import { DataLayer } from './DataLayers'
 import { Drawing } from './Drawing'
 import { BoardPanel } from './BoardPanel'
@@ -433,7 +434,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
                 )}
                 {draft && (
                   <button className="mv-mini" onClick={finishDraft}>
-                    finish ({draft.length} {draft.length === 1 ? 'point' : 'points'})
+                    finish ({plural(draft.length, 'point')})
                   </button>
                 )}
               </>
@@ -522,7 +523,7 @@ function SaveBadge({ save, onRetry }: { save: SaveState; onRetry: () => void }) 
       </div>
     )
   if (save.kind === 'saving' || save.kind === 'pending')
-    return <div className="pb-save saving">Auto-saving… please don't close this tab</div>
+    return <div className="pb-save saving">Saving…</div>
   return (
     <div className={flash ? 'pb-save saved' : 'pb-save saved hide'} aria-live="polite">
       ✓ Saved

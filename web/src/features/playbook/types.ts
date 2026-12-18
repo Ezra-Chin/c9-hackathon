@@ -8,12 +8,13 @@ import type { RoundTypeFilter } from '../../lib/economy'
 import type { Side } from '../../lib/data'
 
 export type BoardSide = 'atk' | 'def' | 'both'
-export type BoardRoundType = 'any' | 'pistol' | 'eco' | 'force' | 'full'
+/** 'bonus' = round 3 / 15 after winning the pistol and the conversion round (as everywhere else in Recon). */
+export type BoardRoundType = 'any' | 'pistol' | 'eco' | 'force' | 'full' | 'bonus'
 export type BoardStatus = 'idea' | 'practising' | 'ready'
 export type XY = [number, number]
 
 export const SIDE_LABEL: Record<BoardSide, string> = { atk: 'Attack', def: 'Defense', both: 'Both sides' }
-export const ROUND_LABEL: Record<BoardRoundType, string> = { any: 'Any round', pistol: 'Pistol', eco: 'Eco', force: 'Force', full: 'Full buy' }
+export const ROUND_LABEL: Record<BoardRoundType, string> = { any: 'Any round', pistol: 'Pistol', eco: 'Eco', force: 'Force', full: 'Full buy', bonus: 'Bonus' }
 export const STATUS_LABEL: Record<BoardStatus, string> = { idea: 'Idea', practising: 'Practising', ready: 'Ready' }
 
 // ---------------------------------------------------------------- the drawing (board_items)

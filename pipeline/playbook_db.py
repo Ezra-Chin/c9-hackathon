@@ -48,7 +48,7 @@ SCHEMA_VERSION = 1
 
 # Allowed values (checked by the API's request models too; kept here so the schema is self-describing).
 SIDES = ("atk", "def", "both")
-ROUND_TYPES = ("any", "pistol", "eco", "force", "full")
+ROUND_TYPES = ("any", "pistol", "eco", "force", "full", "bonus")
 STATUSES = ("idea", "practising", "ready")
 ITEM_KINDS = ("agent", "utility", "arrow", "text", "zone")
 UTILITY_KINDS = ("smoke", "flash", "molly", "wall", "trap", "recon", "other")
@@ -67,7 +67,7 @@ TABLES: list[tuple[str, str, str]] = [
         title         VARCHAR NOT NULL,
         map           VARCHAR NOT NULL,      -- lower-case map name: 'haven'
         side          VARCHAR NOT NULL DEFAULT 'both',      -- whose side WE play: 'atk' | 'def' | 'both'
-        round_type    VARCHAR NOT NULL DEFAULT 'any',       -- 'any' | 'pistol' | 'eco' | 'force' | 'full'
+        round_type    VARCHAR NOT NULL DEFAULT 'any',       -- 'any' | 'pistol' | 'eco' | 'force' | 'full' | 'bonus'
         status        VARCHAR NOT NULL DEFAULT 'idea',      -- 'idea' | 'practising' | 'ready'
         notes         VARCHAR NOT NULL DEFAULT '',          -- free text (markdown)
         checklist     JSON    NOT NULL DEFAULT '[]',        -- [{"text": "...", "done": false}, ...]
