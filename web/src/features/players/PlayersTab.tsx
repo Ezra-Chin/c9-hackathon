@@ -42,7 +42,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
               <th title="kills / deaths / assists">K / D / A</th>
               <th title="kills per round">KPR</th>
               <th title="average damage per round">ADR</th>
-              <th title="average combat score (estimate)">ACS≈</th>
+              <th title="average combat score (estimated from kills, damage and assists)">ACS</th>
               <th title="first kills / first deaths of the round">FK / FD</th>
               <th title="first kills minus first deaths">FK−FD</th>
               <th title="kills with the Operator">Op K</th>
@@ -127,7 +127,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
       </div>
       <section className="stats">
         <Stat k="K / D / A" v={`${p.k}/${p.d}/${p.a}`} sub={`K/D ${p.kd ?? '–'} · ${p.kpr ?? '–'} kills per round`} />
-        <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS≈ ${p.acs ?? '–'}`} />
+        <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS ${p.acs ?? '–'}`} />
         <Stat
           k="First kills"
           v={p.fk}
@@ -354,15 +354,10 @@ function OpeningSection({ teamId, profile }: { teamId: string; profile: PlayerPr
         <h2>How they open rounds</h2>
         <span className="dim">first kill / first death = the round's first kill</span>
       </div>
-      <section className="stats four">
+      <section className="stats four" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${o.rounds} rounds`} tone="accent" />
         <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${o.rounds} rounds`} tone="warm" />
         <Stat k="Net (FK − FD)" v={signed(o.net)} sub={o.net > 0 ? 'wins more openings than they lose' : o.net < 0 ? 'loses more openings than they win' : 'even'} tone={o.net >= 0 ? 'accent' : 'warm'} />
-        <Stat
-          k="First-kill guns"
-          v={o.guns[0] ? weaponName(o.guns[0].gun) : '–'}
-          sub={o.guns.length ? o.guns.slice(0, 4).map((g) => `${weaponName(g.gun)} ${g.fk}`).join(' · ') : 'no first kills'}
-        />
       </section>
 
       <div className="card ptable-wrap" style={{ marginTop: 16 }}>
