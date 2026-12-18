@@ -150,7 +150,7 @@ function mapCard(team: TeamFile): Card {
 }
 
 function sideCard(team: TeamFile, baseline: Baseline): Card {
-  const { attack, defense, pistols } = team.rounds
+  const { attack, defense } = team.rounds
   const lgA = baseline?.sides.attacker
   const lgD = baseline?.sides.defender
   // evidence: the side that is further from the league's own rate for that side
@@ -161,16 +161,20 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
   const diff = (defense.pct ?? 0) - (attack.pct ?? 0)
   const enough = attack.played >= MIN_SIDE_ROUNDS && defense.played >= MIN_SIDE_ROUNDS
   const lean = enough && Math.abs(diff) >= SIDE_LEAN_PTS
+  const better = diff > 0 ? 'Defense' : 'Attack'
+  const both = `${pctText(attack.pct)} attack, ${pctText(defense.pct)} defense`
+  // three honest reads: a named lean, too few rounds to call one, or genuinely even
+  const read = lean ? `${better}-sided` : enough ? 'Even on both sides' : 'Too few rounds to call a side'
   return {
     kicker: 'Attack vs defense',
     head: lean ? (
       <>
-        {diff > 0 ? 'Defense' : 'Attack'}-sided: {pctText(diff > 0 ? defense.pct : attack.pct)} of {diff > 0 ? 'defense' : 'attack'} rounds won vs{' '}
-        {pctText(diff > 0 ? attack.pct : defense.pct)}
+        {better}-sided: {pctText(diff > 0 ? defense.pct : attack.pct)} of {better.toLowerCase()} rounds won vs{' '}
+        {pctText(diff > 0 ? attack.pct : defense.pct)} on {diff > 0 ? 'attack' : 'defense'}
       </>
     ) : (
       <>
-        No clear side lean ({pctText(attack.pct)} attack, {pctText(defense.pct)} defense)
+        {read} ({both})
       </>
     ),
     evidence: (
@@ -180,15 +184,14 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
             League: {pctText(lgA)} attack, {pctText(lgD)} defense.{' '}
           </>
         )}
-        Pistol rounds: won {pistols.won} of {pistols.played} ({pctText(pistols.pct)}).{' '}
-        {lean ? `A ${Math.round(Math.abs(diff))}-point gap.` : `Gap under ${SIDE_LEAN_PTS} points or too few rounds to call it.`}
+        {lean && `A ${Math.round(Math.abs(diff))}-point gap.`}
       </>
     ),
     sample: `${attack.played.toLocaleString()} attack + ${defense.played.toLocaleString()} defense rounds`,
     small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
-    stat: `${lean ? `${diff > 0 ? 'Defense' : 'Attack'}-sided` : 'No clear side lean'}: attack ${pctText(attack.pct)}, defense ${pctText(defense.pct)} of rounds won; pistols ${pistols.won} of ${pistols.played}`,
+    stat: `${read}: attack ${pctText(attack.pct)}, defense ${pctText(defense.pct)} of rounds won`,
     ev: evs[0],
   }
 }
