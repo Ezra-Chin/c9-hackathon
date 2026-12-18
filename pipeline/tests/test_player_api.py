@@ -2,99 +2,25 @@
 
 Run:  make test   (or  .venv/bin/python -m pytest pipeline/tests -q)
 
-The API gets a tiny in-memory match database (two maps on two patches, a few rounds written by hand), so the
-numbers below can be checked by eye. The last test compares with /api/stats on the real database when it exists.
+The API gets a tiny in-memory match database (two maps on two patches, a few rounds written by hand; see
+conftest.py: PLAYER_MAPS, PLAYER_KILLS, PLAYER_ROUNDS), so the numbers below can be checked by eye. The last test
+compares with /api/stats on the real database; it is skipped in the test run (conftest points RECON_DB away
+from the real data).
 """
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # pipeline/ (scripts import each other by name)
-
-import api  # noqa: E402
-import db  # noqa: E402
-from queries import player as q_player  # noqa: E402
-
-US, THEM = "1", "2"
-ROSTER = [("p1", "alpha", "jett"), ("p2", "bravo", "sova"), ("p3", "charlie", "omen"), ("p4", "delta", "killjoy"),
-          ("p5", "echo", "kayo")]
-FOES = [("e1", "foe1", "raze"), ("e2", "foe2", "fade"), ("e3", "foe3", "viper"), ("e4", "foe4", "cypher"),
-        ("e5", "foe5", "breach")]
-
-
-def summary(gid, mp, date, patch, winner, rounds, agent="jett"):
-    us = [{"id": i, "name": n, "agent": agent if i == "p1" else a} for i, n, a in ROSTER]
-    return {"game_id": gid, "map": mp, "date": date, "patch": patch, "winner": winner, "series_id": f"s{gid}",
-            "game_number": 1, "round_log": rounds,
-            "teams": [{"id": US, "name": "Us", "players": us},
-                      {"id": THEM, "name": "Them", "players": [{"id": i, "name": n, "agent": a} for i, n, a in FOES]}]}
-
-
-ATK, DEF = {US: "attacker", THEM: "defender"}, {US: "defender", THEM: "attacker"}
-MAPS = [
-    # g1, Haven, patch 12.07, won; p1 on Jett
-    summary("g1", "haven", "2026-01-01T00:00:00Z", "12.07", US,
-            [(1, US, ATK), (2, THEM, ATK), (3, US, DEF)]),
-    # g2, Lotus, patch 12.08, lost; p1 on Raze
-    summary("g2", "lotus", "2026-02-01T00:00:00Z", "12.08", THEM,
-            [(1, THEM, DEF), (2, US, DEF)], agent="raze"),
-]
-# (game, round, killer, victim, weapon, killer team, victim team, team kill)
-KILLS = [
-    ("g1", 1, "p1", "e1", "vandal", US, THEM, False),       # p1 first kill, vandal, attack, round won
-    ("g1", 1, "p1", "e2", "vandal", US, THEM, False),
-    ("g1", 1, "e3", "p2", "phantom", THEM, US, False),
-    ("g1", 2, "e1", "p1", "operator", THEM, US, False),     # p1 first death, attack, round lost
-    ("g1", 2, "p1", "e4", "sheriff", US, THEM, False),       # a pistol kill
-    ("g1", 3, "p3", "p1", "classic", US, US, True),          # a team kill: never counts
-    ("g1", 3, "p1", "e5", "operator", US, THEM, False),      # p1 first kill with the Op (held), defence
-    ("g2", 1, "e2", "p1", "vandal", THEM, US, False),        # p1 first death, defence
-    ("g2", 2, "p2", "e1", "judge", US, THEM, False),         # someone else's first kill
-    ("g2", 2, "p1", "e3", "blade-storm", US, THEM, False),   # an ability kill -> "other"
-]
-# (game, round, player, damage, guns held at buy end)
-PLAYER_ROUNDS = [
-    ("g1", 1, "p1", 300, ["classic", "vandal"]), ("g1", 2, "p1", 120, ["classic", "vandal"]),
-    ("g1", 3, "p1", 150, ["classic", "operator"]), ("g2", 1, "p1", 30, ["vandal"]),
-    ("g2", 2, "p1", 200, ["classic", "spectre"]),
-]
-
-
-def make_con() -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect(":memory:")
-    con.execute("CREATE TABLE games (game_id VARCHAR, valid BOOLEAN)")
-    con.execute("CREATE TABLE rounds (game_id VARCHAR, round_number INTEGER, counted BOOLEAN)")
-    con.execute("""CREATE TABLE kills (game_id VARCHAR, round_number INTEGER, kill_no INTEGER, occurred_at INTEGER,
-                   killer_id VARCHAR, victim_id VARCHAR, weapon VARCHAR, killer_team_id VARCHAR,
-                   victim_team_id VARCHAR, team_kill BOOLEAN)""")
-    con.execute("""CREATE TABLE player_rounds (game_id VARCHAR, round_number INTEGER, player_id VARCHAR,
-                   damage INTEGER, guns VARCHAR[])""")
-    for m in MAPS:
-        con.execute("INSERT INTO games VALUES (?, true)", [m["game_id"]])
-        for n, *_ in m["round_log"]:
-            con.execute("INSERT INTO rounds VALUES (?, ?, true)", [m["game_id"], n])
-    for i, (g, n, k, v, w, kt, vt, tk) in enumerate(KILLS):
-        con.execute("INSERT INTO kills VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [g, n, i, i, k, v, w, kt, vt, tk])
-    for row in PLAYER_ROUNDS:
-        con.execute("INSERT INTO player_rounds VALUES (?, ?, ?, ?, ?)", list(row))
-    return con
+import api
+import db
+from conftest import THEM, US
+from queries import player as q_player
 
 
 @pytest.fixture()
-def client(tmp_path, monkeypatch) -> TestClient:
-    store = api.Store(tmp_path / "missing.duckdb")       # no file: nothing real is opened
-    store.con = make_con()
-    base = {"maps": MAPS, "by_date": MAPS, "by_team": {US: MAPS, THEM: MAPS}, "team_bytes": {},
-            "index": [{"id": US, "name": "Us"}, {"id": THEM, "name": "Them"}], "order": {}}
-    monkeypatch.setattr(store, "base", lambda: base)
-    monkeypatch.setattr(api, "store", store)
-    yield TestClient(api.app)                             # no lifespan: the real database isn't opened
-    store.con.close()
+def client(player_client) -> TestClient:
+    return player_client
 
 
 def test_profile_header_and_agents(client):

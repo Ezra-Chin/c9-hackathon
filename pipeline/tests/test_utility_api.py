@@ -1,0 +1,82 @@
+"""Tests for GET /api/utility/{tid}, /api/utility/{tid}/{file} and /api/utility/{tid}/{file}/points
+(api.py + queries/utility.py).
+
+Run:  make test   (or  .venv/bin/python -m pytest pipeline/tests -q)
+
+In the fake match (conftest.py) Us' Killjoy (p4) casts Nanoswarm once in every round: 16 casts on Haven (12 on
+attack, 4 on defence) and 18 on Lotus (12 on defence, 6 on attack).
+"""
+from __future__ import annotations
+
+from conftest import THEM, US
+
+
+def entries(client, tid=US) -> dict:
+    return {e["file"]: e for e in client.get(f"/api/utility/{tid}").json()["entries"]}
+
+
+# ---------------------------------------------------------------- /api/utility/{tid}
+
+def test_utility_index_shape(client):
+    r = client.get(f"/api/utility/{US}")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["team"]["id"] == US and isinstance(d["entries"], list) and d["entries"]
+    e = d["entries"][0]
+    for key, typ in (("file", str), ("map", str), ("agent", str), ("casts", int), ("rounds", dict)):
+        assert isinstance(e[key], typ), key
+
+
+def test_utility_index_counts_killjoy_casts(client):
+    e = entries(client)
+    assert e["haven_killjoy.json"]["casts"] == 16
+    assert e["haven_killjoy.json"]["rounds"] == {"attacker": 12, "defender": 4}
+    assert e["lotus_killjoy.json"]["casts"] == 18
+
+
+def test_utility_index_unknown_team_returns_404(client):
+    assert client.get("/api/utility/999").status_code == 404
+
+
+# ---------------------------------------------------------------- /api/utility/{tid}/{file}
+
+def test_utility_summary_shape_and_casts(client):
+    r = client.get(f"/api/utility/{US}/haven_killjoy.json")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["agent"] == "killjoy" and d["team"]["id"] == US
+    assert isinstance(d["abilities"], dict) and isinstance(d["games"], list)
+    assert d["sample"]["casts_used"] == 16 and d["sample"]["maps"] == 1
+    assert set(d["abilities"]["nanoswarm"]) == {"attacker", "defender"}
+
+
+def test_utility_unknown_file_returns_404(client):
+    assert client.get(f"/api/utility/{US}/nope.json").status_code == 404
+
+
+def test_utility_other_teams_file_returns_404(client):
+    assert client.get(f"/api/utility/{THEM}/haven_killjoy.json").status_code == 404   # Them have no Killjoy
+
+
+def test_utility_unknown_team_returns_404(client):
+    assert client.get("/api/utility/999/haven_killjoy.json").status_code == 404
+
+
+# ---------------------------------------------------------------- /api/utility/{tid}/{file}/points
+
+def test_utility_points_one_dot_per_cast(client):
+    r = client.get(f"/api/utility/{US}/haven_killjoy.json/points")
+    assert r.status_code == 200
+    pts = r.json()["points"]["nanoswarm"]
+    assert (len(pts["attacker"]), len(pts["defender"])) == (12, 4)
+    x, y, in_buy, round_type, game = pts["attacker"][0]
+    assert 0 <= x <= 1 and 0 <= y <= 1 and in_buy in (0, 1)
+    assert isinstance(round_type, str) and game == "9001_1"
+
+
+def test_utility_points_unknown_file_returns_404(client):
+    assert client.get(f"/api/utility/{US}/nope.json/points").status_code == 404
+
+
+def test_utility_points_unknown_team_returns_404(client):
+    assert client.get("/api/utility/999/haven_killjoy.json/points").status_code == 404

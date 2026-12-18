@@ -1,0 +1,97 @@
+"""Tests for POST /api/upload (api.py + ingest.py).
+
+Run:  make test   (or  .venv/bin/python -m pytest pipeline/tests -q)
+
+Every test starts with no database (a fresh clone) and uploads the small fake match of conftest.py. The
+no_real_paths fixture sends the database, the saved files and the validation report to tmp_path, so
+pipeline/out/uploads is never written.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+import api
+from conftest import US, match_files
+
+REAL_UPLOADS = Path(__file__).resolve().parents[1] / "out" / "uploads"
+
+
+@pytest.fixture()
+def files(tmp_path) -> dict:
+    ev, sup = match_files(tmp_path / "grid")
+    return {"events": ("events_9001_grid.jsonl", ev.read_bytes()),
+            "supplement": ("9001.jsonl", sup.read_bytes())}
+
+
+def upload(client, files, **data):
+    return client.post("/api/upload", files=files, data=data)
+
+
+def test_upload_valid_match_is_loaded(empty_client, files):
+    r = upload(empty_client, files)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["series_id"] == "9001" and d["replaced"] is False and d["has_supplement"] is True
+    assert (d["maps_loaded"], d["maps_skipped"], d["rounds"]) == (2, 0, 16 + 18)
+    assert d["patches"] == ["12.07", "12.08"]
+
+
+def test_upload_makes_the_teams_available(empty_client, files):
+    upload(empty_client, files)
+    assert empty_client.get(f"/api/teams/{US}").status_code == 200
+    assert empty_client.get("/api/health").json()["teams"] == 2
+
+
+def test_upload_files_go_to_the_temp_folder(empty_client, files, no_real_paths):
+    real_before = sorted(REAL_UPLOADS.rglob("*")) if REAL_UPLOADS.exists() else None
+    upload(empty_client, files)
+    saved = no_real_paths / "uploads" / "9001"
+    assert api.UPLOADS == no_real_paths / "uploads"
+    assert sorted(p.name for p in saved.iterdir()) == ["9001.jsonl", "events_9001_grid.jsonl"]
+    assert (sorted(REAL_UPLOADS.rglob("*")) if REAL_UPLOADS.exists() else None) == real_before
+
+
+def test_upload_empty_file_is_rejected(empty_client):
+    r = upload(empty_client, {"events": ("e.jsonl", b"")})
+    assert r.status_code == 400 and "empty" in r.json()["error"]
+
+
+def test_upload_not_json_is_rejected(empty_client):
+    r = upload(empty_client, {"events": ("e.jsonl", b"hello world\n")})
+    assert r.status_code == 400 and "aren't JSON" in r.json()["error"]
+
+
+def test_upload_json_that_isnt_a_grid_file_is_rejected(empty_client):
+    r = upload(empty_client, {"events": ("e.jsonl", b"[1, 2]\n")})
+    assert r.status_code == 400 and "seriesId" in r.json()["error"]
+
+
+def test_upload_bad_supplement_is_rejected(empty_client, files):
+    r = upload(empty_client, {"events": files["events"], "supplement": ("s.jsonl", b"nope\n")})
+    assert r.status_code == 400 and "supplement" in r.json()["error"]
+
+
+def test_upload_rejected_file_leaves_nothing_behind(empty_client, no_real_paths):
+    upload(empty_client, {"events": ("e.jsonl", b"hello world\n")})
+    assert not (no_real_paths / "uploads").exists()
+    assert empty_client.get("/api/health").json()["has_data"] is False
+
+
+def test_upload_duplicate_is_rejected(empty_client, files):
+    assert upload(empty_client, files).status_code == 200
+    r = upload(empty_client, files)
+    assert r.status_code == 409
+    assert r.json()["error"] == "Match 9001 is already loaded." and r.json()["exists"]["series_id"] == "9001"
+
+
+def test_upload_duplicate_with_replace_is_accepted(empty_client, files):
+    upload(empty_client, files)
+    r = upload(empty_client, files, replace="true")
+    assert r.status_code == 200 and r.json()["replaced"] is True
+    assert len(empty_client.get("/api/match/index").json()["games"]) == 2     # replaced, not doubled
+
+
+def test_upload_without_a_file_returns_422(empty_client):
+    assert empty_client.post("/api/upload").status_code == 422

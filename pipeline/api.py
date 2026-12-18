@@ -286,6 +286,9 @@ class Store:
         return self.cached(("utility", tid, file), compute)[1 if points else 0]
 
     def match_index(self) -> bytes:
+        if self.con is None:                    # no database yet (fresh clone): an empty list, like the team list
+            return dumps({"focusTeams": q_match.DEFAULT_TEAMS, "games": []})
+
         def compute():
             ctx = self.match_ctx()
             with self.cursor() as con:
