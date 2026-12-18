@@ -13,6 +13,8 @@
 .habit-wrap > .habit { flex: 1; min-width: 0; }
 .habit-wrap .habit-add { position: absolute; top: 10px; right: 10px; margin: 0; z-index: 1; opacity: .75; }
 .habit-wrap:hover .habit-add { opacity: 1; }
+/* keep the card's label clear of the absolutely-positioned button (long labels wrap instead of running under it) */
+.habit-wrap > .habit .eyebrow { padding-right: 92px; }
 
 /* ---------- picker modal */
 .pb-picker { width: 600px; overflow: auto; padding-bottom: 16px; }

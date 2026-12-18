@@ -296,9 +296,16 @@ a.primary:hover { text-decoration: none; filter: brightness(1.1); }
 .habit-head { font: 600 16px/1.35 var(--display); }
 .habit-head b { color: var(--accent); }
 .habit-agent { display: flex; gap: 10px; align-items: flex-start; }
+.habit-agent > span { min-width: 0; }
 .habit-ev { color: #c4cfdb; font-size: 13.5px; flex: 1; }
-.habit-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
-.habit-link { color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.habit-head, .habit-ev { overflow-wrap: anywhere; }
+/* footer: sample (+ "weak evidence" chip) on the left, link on the right. With 4 cards a card is ~245-300 px wide,
+   and "Corrode first contact →" next to the chip didn't fit: the link (nowrap) spilled out of the card. Now the
+   sample takes the free space (basis 0, so it never pushes the link out) and the link drops to its own line,
+   right-aligned, only when the two can't share one. */
+.habit-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+.habit-foot > .dim { flex: 1 1 0; }
+.habit-link { color: var(--accent); font-size: 13px; font-weight: 600; margin-left: auto; text-align: right; overflow-wrap: anywhere; }
 
 /* matches: history table */
 .match-table { margin-top: 4px; overflow: hidden; }
