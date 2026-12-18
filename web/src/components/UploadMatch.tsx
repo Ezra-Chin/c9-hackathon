@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { mapName, refreshData } from '../lib/data'
 import { addStoredTeam, href } from '../lib/state'
+import { plural } from '../lib/text'
 
 interface ReportTeam {
   id: string
@@ -202,7 +203,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
     <div className="upload-report">
       <p className="modal-sub">
         {r.replaced ? 'Replaced' : 'Added'} match <b className="mono">{r.series_id}</b> · {r.tournament || r.event || 'unknown event'} ·{' '}
-        {r.maps_loaded} of {r.maps.length} maps used · {r.rounds} rounds · patch {r.patches.length ? r.patches.join(', ') : 'unknown'}
+        {r.maps_loaded} of {plural(r.maps.length, 'map')} used · {plural(r.rounds, 'round')} · patch {r.patches.length ? r.patches.join(', ') : 'unknown'}
         {r.has_supplement ? ' · with ability data' : ' · no ability supplement (Utility tab not updated)'} · {r.seconds}s
       </p>
 
@@ -241,7 +242,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
             </span>
             {m.valid ? (
               <span>
-                ✓ loaded · {m.rounds} rounds · patch {m.patch ?? '?'}
+                ✓ loaded · {plural(m.rounds, 'round')} · patch {m.patch ?? '?'}
                 {m.warnings.length > 0 && <span className="dim"> ({m.warnings.join('; ')})</span>}
                 {linkTeam && m.game && (
                   <>

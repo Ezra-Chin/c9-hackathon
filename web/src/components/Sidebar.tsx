@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 import { useUpload } from '../lib/upload'
+import { plural } from '../lib/text'
 import { LegalFooter } from '../features/legal/Legal'
 
 interface Props {
@@ -50,7 +51,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
           <button
             className="team-open"
             onClick={() => onOpen(t.id)}
-            title={`${t.name} · ${t.maps} maps · ${t.league}`}
+            title={`${t.name} · ${plural(t.maps, 'map')} · ${t.league}`}
             aria-label={collapsed ? t.name : undefined}
             aria-current={t.id === activeId ? 'page' : undefined}
           >
@@ -58,7 +59,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
             <span className="team-text">
               <span className="team-name">{t.name}</span>
               <span className="team-meta">
-                {t.maps} maps · {t.league}
+                {plural(t.maps, 'map')} · {t.league}
               </span>
             </span>
           </button>
@@ -169,7 +170,7 @@ function AddTeamModal({
                   </span>
                 </span>
                 <span className="pick-maps">
-                  {t.maps} maps
+                  {plural(t.maps, 'map')}
                   <span className="dim">{t.series} series</span>
                 </span>
                 <span className={added ? 'pick-state added' : 'pick-state'}>{added ? 'Added' : 'Add'}</span>

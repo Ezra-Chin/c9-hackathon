@@ -17,6 +17,7 @@ import { PlaybookTab } from '../playbook/PlaybookTab'
 import { ScoutingReport } from '../scouting/ScoutingReport'
 import { Breadcrumbs, Empty, Stat } from '../../components/ui'
 import { LoadError } from '../../components/LoadError'
+import { plural } from '../../lib/text'
 import { PatchPicker } from '../../components/PatchPicker'
 import { parsePatches, selectionLabel } from '../../lib/patch'
 import { PatchCtx, usePatch, type PatchFilter } from '../../lib/patchContext'
@@ -111,7 +112,7 @@ function TeamBody({
           <PatchPicker available={available} sel={filter.sel} label={filter.label} />
           <span className="dim small">
             {team.team.league} · {filter.note && <b className="patch-note">{filter.note}: </b>}
-            {team.sample.maps} maps · {team.record.won}-{team.record.lost}
+            {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
           </span>
           <a className="primary ghost team-report-link" href={href(teamId, 'scouting')}>
             Scouting report
@@ -181,7 +182,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           <h1>{team.team.name}</h1>
           <p className="lede">
             {note && <b className="patch-note">{note}: </b>}
-            {team.sample.maps} maps ({team.sample.series} matches, {team.sample.rounds.toLocaleString()} rounds) from{' '}
+            {plural(team.sample.maps, 'map')} ({plural(team.sample.series, 'match')}, {plural(team.sample.rounds, 'round')}) from{' '}
             {events.slice(0, 2).join(' and ')}
             {events.length > 2 && ` and ${events.length - 2} more`}, {monthYear(team.sample.first)} –{' '}
             {monthYear(team.sample.last)}.

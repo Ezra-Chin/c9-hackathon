@@ -2,6 +2,7 @@
 
 import { agentName, mapName, shortDate, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
+import { plural } from '../../lib/text'
 import { patchesText } from '../../lib/patch'
 import { MapCard } from '../../components/MapCard'
 import { AgentIcon, RoleLegend } from '../../components/ui'
@@ -59,8 +60,14 @@ export function Overview({ team }: { team: TeamFile }) {
         <div className="card list-card">
           <h2>Recent results</h2>
           <div className="sub">
-            Last {team.recent.length} matches ·{' '}
-            <a href={href(team.team.id, 'matches')}>all {team.history.length} matches →</a>
+            {team.history.length > team.recent.length ? (
+              <>
+                Last {plural(team.recent.length, 'match')} ·{' '}
+                <a href={href(team.team.id, 'matches')}>all {plural(team.history.length, 'match')} →</a>
+              </>
+            ) : (
+              <a href={href(team.team.id, 'matches')}>{plural(team.history.length, 'match')} →</a>
+            )}
           </div>
           {team.recent.map((s) => {
             const won = s.maps_won > s.maps_lost
