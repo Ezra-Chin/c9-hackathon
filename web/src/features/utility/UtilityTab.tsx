@@ -290,7 +290,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       <div>
         <div className="filter-label">ROUND TYPE</div>
         {data.by_round_type ? (
-          <RoundTypeSeg value={roundType} onChange={setRoundType} count={castsOf} bonus />
+          <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOf} bonus />
         ) : (
           <div className="dim small">not available for this sample</div>
         )}
@@ -516,10 +516,12 @@ function urlParam(key: string): string {
 /** Same sentence the pipeline writes for "all rounds" (the per-round-type summaries leave it out to stay small). */
 function writeRead(s: SideSummary, player: string, sideWord: string, ability: string) {
   const top = s.regions[0]
+  const topSpot = top && s.spots.find((sp) => sp.region === top.region)
   return (
     `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${s.rounds_with_cast} of ${s.rounds} ${sideWord} rounds), ${Math.round(s.setup_pct)}% before the round really starts. ` +
-    (top ? `${Math.round(top.pct)}% are used from the ${top.region} side of the map` : '') +
-    (s.spots[0] ? `, most often near ${s.spots[0].label} (${Math.round(s.spots[0].pct)}%).` : '.')
+    (top ? `${Math.round(top.pct)}% are used from the ${regionName(top.region)}` : '') +
+    // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
+    (topSpot ? `, most often near ${topSpot.label} (${Math.round(topSpot.pct)}%).` : '.')
   )
 }
 

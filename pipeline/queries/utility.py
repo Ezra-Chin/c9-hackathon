@@ -110,6 +110,11 @@ def pct(part: int, whole: int) -> float:
 SIDE_WORD = {"defender": "defense", "attacker": "attack"}
 
 
+def area_name(region: str) -> str:
+    """"C" -> "C site area"; other regions (Mid, Attacker Side ...) keep their name."""
+    return f"{region} site area" if region in ("A", "B", "C") else region
+
+
 def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: str, player: str) -> dict:
     """Turn the casts for one ability on one side into the numbers the UI shows."""
     n = len(casts)
@@ -148,14 +153,16 @@ def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: s
     # which part of the map (A / B / C / Mid ...) gets this utility?
     regions = Counter(mp.nearest_callout(c["x"], c["y"])[0]["region"] for c in casts)
     top_region, top_region_n = regions.most_common(1)[0] if regions else ("-", 0)
+    # the spot named in the read must sit in that part of the map (the overall top spot can be elsewhere)
+    top_spot = next((sp for sp in spots if sp["region"] == top_region), None)
 
     per_round = round(n / rounds, 2) if rounds else 0  # round once so the text and the UI agree
     with_cast = len({(c["game_id"], c["round"]) for c in casts})
     read = (f"On {SIDE_WORD[side]}, {player} uses {per_round:.1f} {ability.replace('-', ' ').title()} a round "
             f"(in {with_cast} of {rounds} {SIDE_WORD[side]} rounds), "
             f"{pct(setup, n):.0f}% before the round really starts. "
-            f"{pct(top_region_n, n):.0f}% are used from the {top_region} side of the map"
-            + (f", most often near {spots[0]['label']} ({spots[0]['pct']:.0f}%)." if spots else "."))
+            f"{pct(top_region_n, n):.0f}% are used from the {area_name(top_region)}"
+            + (f", most often near {top_spot['label']} ({top_spot['pct']:.0f}%)." if top_spot else "."))
 
     return {
         "casts": n,
@@ -234,7 +241,7 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
 def slim(s: dict) -> dict:
     """Smaller copy of a summary for the per-round-type split (it multiplies the file count by up to 4):
     top 5 spots without the fields the UI doesn't use, and no "read" sentence (the UI writes its own)."""
-    keep = ("label", "toward", "count", "pct", "rounds", "x", "y")
+    keep = ("label", "toward", "region", "count", "pct", "rounds", "x", "y")
     return {**{k: v for k, v in s.items() if k != "read"},
             "spots": [{k: sp[k] for k in keep} for sp in s["spots"][:5]]}
 
