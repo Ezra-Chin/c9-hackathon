@@ -8,10 +8,11 @@
 // from /api/weapons/{gun}/{team} (per-event, local); without it the page shows the heatmap.
 
 import { useEffect, useMemo, useState } from 'react'
+import { Dropdown } from '../../components/Dropdown'
 import { Heatmap } from '../../components/Heatmap'
 import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
-import { AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
+import { AgentIcon, AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
 import { inSel, patchesParam } from '../../lib/patch'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { heatCells, topSpots } from './weaponCube'
@@ -165,14 +166,23 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
       <section className="card filters op-filters">
         <div>
           <div className="filter-label">PLAYER</div>
-          <select value={player} onChange={(e) => set({ player: e.target.value })}>
-            <option value="">Whole team</option>
-            {o.players.map((p) => (
-              <option key={p.id} value={p.id}>
-                {mainOf(p.id) ? `${agentName(mainOf(p.id)!)} (${p.name})` : p.name} · {p.kills} {G} kills
-              </option>
-            ))}
-          </select>
+          <Dropdown
+            aria-label="Player"
+            value={player}
+            onChange={(v) => set({ player: v })}
+            options={[
+              { value: '', label: 'Whole team' },
+              ...o.players.map((p) => {
+                const main = mainOf(p.id)
+                return {
+                  value: p.id,
+                  label: main ? agentName(main) : p.name,
+                  sub: `${main ? `(${p.name}) · ` : ''}${p.kills} ${G} kills`,
+                  icon: main ? <AgentIcon agent={main} size={22} /> : undefined,
+                }
+              }),
+            ]}
+          />
         </div>
         <div>
           <div className="filter-label">SIDE</div>
@@ -287,16 +297,15 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         <section className="section">
           <div className="section-head">
             <h2>Where the {G} kills come from</h2>
-            <select value={map} onChange={(e) => set({ map: e.target.value })}>
-              {maps.map((k) => {
+            <Dropdown
+              aria-label="Map"
+              value={map}
+              onChange={(v) => set({ map: v })}
+              options={maps.map((k) => {
                 const h = mapHeld(k)
-                return (
-                  <option key={k} value={k}>
-                    {mapName(k)} · {mapKills(k)} {killWord} · {G} in {pctText(h.rounds ? (100 * h.op) / h.rounds : null)} of rounds
-                  </option>
-                )
+                return { value: k, label: mapName(k), sub: `· ${mapKills(k)} ${killWord} · ${G} in ${pctText(h.rounds ? (100 * h.op) / h.rounds : null)} of rounds` }
               })}
-            </select>
+            />
           </div>
           <section className="body">
             <div className="card map-card">

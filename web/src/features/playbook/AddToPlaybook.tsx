@@ -4,6 +4,7 @@
 // board comes back to exactly this view with its filters. If the view has a map layer it is switched on straight away.
 
 import { useEffect, useState, type MouseEvent } from 'react'
+import { Dropdown } from '../../components/Dropdown'
 import { createPortal } from 'react-dom'
 import { mapName, teamById } from '../../lib/data'
 import { href } from '../../lib/state'
@@ -132,13 +133,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
             <div className="filter-label">OR A NEW BOARD</div>
             <div className="pb-picker-new">
               <input className="search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} aria-label="New board title" />
-              <select value={newMap} onChange={(e) => setNewMap(e.target.value)} aria-label="Map">
-                {maps.map((m) => (
-                  <option key={m} value={m}>
-                    {mapName(m)}
-                  </option>
-                ))}
-              </select>
+              <Dropdown aria-label="Map" value={newMap} onChange={setNewMap} options={maps.map((m) => ({ value: m, label: mapName(m) }))} />
               <button className="primary" disabled={busy} onClick={create}>
                 Create + add
               </button>

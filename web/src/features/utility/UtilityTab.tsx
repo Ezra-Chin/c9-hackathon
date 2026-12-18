@@ -2,6 +2,7 @@
 // Filters (map, agent, side, ability) are driven by the team's utility index (/api/utility/{team}).
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Dropdown } from '../../components/Dropdown'
 import {
   AGENTS,
   MAPS,
@@ -106,23 +107,21 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
     <>
       <div>
           <div className="filter-label">MAP</div>
-          <select value={map} onChange={(e) => setMap(e.target.value)}>
-            {maps.map((m) => (
-              <option key={m} value={m}>
-                {mapName(m)}
-              </option>
-            ))}
-          </select>
+          <Dropdown aria-label="Map" value={map} onChange={setMap} options={maps.map((m) => ({ value: m, label: mapName(m) }))} />
         </div>
         <div>
           <div className="filter-label">AGENT</div>
-          <select value={entry?.agent ?? ''} onChange={(e) => setAgent(e.target.value)}>
-            {agentsOnMap.map((e) => (
-              <option key={e.agent} value={e.agent}>
-                {agentName(e.agent)} · {e.maps} {e.maps === 1 ? 'map' : 'maps'} ({e.players.join(', ')})
-              </option>
-            ))}
-          </select>
+          <Dropdown
+            aria-label="Agent"
+            value={entry?.agent ?? ''}
+            onChange={setAgent}
+            options={agentsOnMap.map((e) => ({
+              value: e.agent,
+              label: agentName(e.agent),
+              sub: `${e.maps} ${e.maps === 1 ? 'map' : 'maps'} (${e.players.join(', ')})`,
+              icon: <AgentIcon agent={e.agent} size={22} />,
+            }))}
+          />
         </div>
     </>
   )

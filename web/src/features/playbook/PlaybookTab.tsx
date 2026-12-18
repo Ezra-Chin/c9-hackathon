@@ -6,6 +6,7 @@
 //   #/team/{id}/playbook/print = every board as a printable page (PrintPlaybook.tsx)
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Dropdown } from '../../components/Dropdown'
 import { mapName, shortDate, type TeamFile } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { Empty } from '../../components/ui'
@@ -173,30 +174,21 @@ function BoardList({
     <div className="card pb-list">
       <input className="search pb-search" placeholder="Search boards and notes" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="pb-list-filters">
-        <select value={map} onChange={(e) => setMap(e.target.value)} aria-label="Map">
-          <option value="">All maps</option>
-          {maps.map((m) => (
-            <option key={m} value={m}>
-              {mapName(m)}
-            </option>
-          ))}
-        </select>
-        <select value={side} onChange={(e) => setSide(e.target.value as BoardSide | '')} aria-label="Side">
-          <option value="">Any side</option>
-          {(Object.keys(SIDE_LABEL) as BoardSide[]).map((s) => (
-            <option key={s} value={s}>
-              {SIDE_LABEL[s]}
-            </option>
-          ))}
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value as BoardStatus | '')} aria-label="Status">
-          <option value="">Any status</option>
-          {(Object.keys(STATUS_LABEL) as BoardStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
+        <Dropdown size="sm" aria-label="Map" value={map} onChange={setMap} options={[{ value: '', label: 'All maps' }, ...maps.map((m) => ({ value: m, label: mapName(m) }))]} />
+        <Dropdown<BoardSide | ''>
+          size="sm"
+          aria-label="Side"
+          value={side}
+          onChange={setSide}
+          options={[{ value: '', label: 'Any side' }, ...(Object.keys(SIDE_LABEL) as BoardSide[]).map((s) => ({ value: s, label: SIDE_LABEL[s] }))]}
+        />
+        <Dropdown<BoardStatus | ''>
+          size="sm"
+          aria-label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[{ value: '', label: 'Any status' }, ...(Object.keys(STATUS_LABEL) as BoardStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
+        />
       </div>
       <div className="filter-label pb-list-count">
         {filtering ? `${filtered.length} OF ${boards.length} BOARDS` : `${boards.length} ${boards.length === 1 ? 'BOARD' : 'BOARDS'}`}

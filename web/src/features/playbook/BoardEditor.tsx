@@ -10,6 +10,7 @@
 // Esc cancel / deselect, Enter finish an arrow or zone.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { Dropdown } from '../../components/Dropdown'
 import { AGENTS, MAPS, agentName, mapName, type TeamFile } from '../../lib/data'
 import { boardMaps } from './boardMaps'
 import { MapPicker } from './MapPicker'
@@ -641,26 +642,23 @@ function Inspector({
       {(item.kind === 'agent' || item.kind === 'utility') && <TeamToggle value={item.team} onChange={(t) => p({ team: t })} />}
       {item.kind === 'utility' && (
         <>
-          <select value={item.agent ?? ''} onChange={(e) => p(withAgent(item, e.target.value))} title="Whose ability (Generic = a plain marker)">
-            <option value="">Generic</option>
-            {Object.keys(AGENTS)
-              .sort((a, b) => agentName(a).localeCompare(agentName(b)))
-              .map((a) => (
-                <option key={a} value={a}>
-                  {agentName(a)}
-                </option>
-              ))}
-          </select>
+          <Dropdown
+            size="sm"
+            aria-label="Agent"
+            title="Whose ability (Generic = a plain marker)"
+            value={item.agent ?? ''}
+            onChange={(v) => p(withAgent(item, v))}
+            options={[
+              { value: '', label: 'Generic' },
+              ...Object.keys(AGENTS)
+                .sort((a, b) => agentName(a).localeCompare(agentName(b)))
+                .map((a) => ({ value: a, label: agentName(a), icon: <AgentIcon agent={a} size={22} /> })),
+            ]}
+          />
           {item.agent && kitOf(item.agent).length > 0 ? (
             <AbilityPick agent={item.agent} value={item.ability ?? ''} onPick={(id) => p(withAbility(item, item.agent!, id))} />
           ) : (
-            <select value={item.util} onChange={(e) => p({ util: e.target.value as UtilKind })}>
-              {UTIL_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {UTIL[k].label}
-                </option>
-              ))}
-            </select>
+            <Dropdown<UtilKind> size="sm" aria-label="Utility type" value={item.util} onChange={(v) => p({ util: v })} options={UTIL_KINDS.map((k) => ({ value: k, label: UTIL[k].label }))} />
           )}
           <label className="pb-range">
             size

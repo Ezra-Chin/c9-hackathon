@@ -2,6 +2,7 @@
 // map tabs, the round-by-round Match Viewer and the per-game Utility view (per-event data from the local API).
 
 import { useEffect, useMemo, useState } from 'react'
+import { Dropdown } from '../../components/Dropdown'
 import { mapName, shortDate, type RecentSeries, type TeamFile } from '../../lib/data'
 import { GameView, NoLocalData } from './MatchViewer'
 import { MatchUtility } from './MatchUtility'
@@ -80,14 +81,15 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
           <label className="mt-group">
             <input type="checkbox" checked={grouped} onChange={() => setQ({ group: grouped ? undefined : 'patch' })} /> Group by big patch
           </label>
-        <select value={event} onChange={(e) => setEvent(e.target.value)}>
-          <option value="">All events ({team.history.length})</option>
-          {events.map((e) => (
-            <option key={e} value={e}>
-              {e} ({team.history.filter((s) => s.event === e).length})
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          aria-label="Event"
+          value={event}
+          onChange={setEvent}
+          options={[
+            { value: '', label: 'All events', sub: String(team.history.length) },
+            ...events.map((e) => ({ value: e, label: e, sub: String(team.history.filter((s) => s.event === e).length) })),
+          ]}
+        />
         </div>
       </div>
       <div className="card match-table">
