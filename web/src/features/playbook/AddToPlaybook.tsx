@@ -6,7 +6,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Dropdown } from '../../components/Dropdown'
 import { createPortal } from 'react-dom'
-import { mapName, teamById } from '../../lib/data'
+import { loadTeam, mapName, teamById, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { plural } from '../../lib/text'
 import { addEvidence, createBoard, listBoards } from './api'
@@ -38,11 +38,18 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<Board | null>(null)
-  const maps = boardMaps(null)
-  const [newMap, setNewMap] = useState(map ?? maps[0] ?? 'haven')
+  const [teamFile, setTeamFile] = useState<TeamFile | null>(null)
+  const maps = boardMaps(teamFile)
+  // the stat's own map; else (an all-maps habit) the team's most played map once the team file is in
+  const ownMap = map ?? evidence.layer?.map
+  const [pickedMap, setNewMap] = useState<string | null>(null)
+  const newMap = pickedMap ?? ownMap ?? maps[0] ?? 'haven'
   const [title, setTitle] = useState(() => boardTitleFor(evidence, map))
   const team = teamById(teamId)
 
+  useEffect(() => {
+    loadTeam(teamId).then(setTeamFile, () => setTeamFile(null))
+  }, [teamId])
   useEffect(() => {
     listBoards(teamId).then(setBoards, (e: Error) => {
       setError(e.message)
