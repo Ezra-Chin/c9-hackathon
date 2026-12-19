@@ -300,8 +300,8 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
                 <th className="l">Gun</th>
                 <th>Kills</th>
                 <th title="share of all their kills">% of kills</th>
-                <th title="rounds it was their main gun when the buy phase ended">Rounds as main</th>
-                <th title="kills with it per round it was their main gun">Kills / round</th>
+                <th title="rounds they had it when the buy phase ended">Rounds</th>
+                <th title="kills with it per round they had it">Kills / round</th>
                 <th title="first kills of the round with it">First kills</th>
                 <th className="l" />
               </tr>
@@ -330,7 +330,6 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
 }
 
 function GunRow({ r, teamId, showType, onWeaponsTab }: { r: ProfileGun; teamId: string; showType: boolean; onWeaponsTab: boolean }) {
-  const sidearm = r.held_rounds - r.main_rounds
   const link = r.type === 'sniper' ? href(teamId, 'weapons', [], onWeaponsTab ? { gun: r.gun === 'operator' ? '' : r.gun } : {}) : null
   return (
     <tr className="static">
@@ -340,8 +339,8 @@ function GunRow({ r, teamId, showType, onWeaponsTab }: { r: ProfileGun; teamId: 
       </td>
       <td>{r.kills}</td>
       <td>{pctText(r.kills_pct)}</td>
-      <td title={sidearm ? `also carried as a sidearm in ${plural(sidearm, 'round')}` : undefined}>{r.main_rounds || '–'}</td>
-      <td>{num(r.kpr_main, 2)}</td>
+      <td>{r.held_rounds || '–'}</td>
+      <td>{num(r.kpr, 2)}</td>
       <td>{r.fk}</td>
       <td className="l">{link && <a href={link}>{onWeaponsTab ? 'Weapons tab →' : 'Weapons tab'}</a>}</td>
     </tr>

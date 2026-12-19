@@ -57,18 +57,24 @@ def test_every_gun(client):
     assert {t["type"]: t["kills"] for t in d["types"]} == {"rifle": 2, "sniper": 1, "smg": 0, "pistol": 1, "other": 1}
 
 
-def test_main_gun_and_kills_per_main_round(client, monkeypatch):
+def test_main_gun_and_kills_per_round(client, monkeypatch):
     assert q_player.main_gun(["shorty", "vandal"]) == "vandal"          # a sidearm next to a primary isn't the main
     assert q_player.main_gun(["sheriff", "bucky"]) == "bucky" and q_player.main_gun(["classic"]) == "classic"
     assert q_player.main_gun([]) is None and q_player.main_gun(["melee"]) is None
-    monkeypatch.setattr(q_player, "MIN_MAIN_ROUNDS", 1)                 # the fixture has 5 rounds (the API caches)
+    monkeypatch.setattr(q_player, "MIN_ROUNDS", 1)                      # the fixture has 5 rounds (the API caches)
     guns = {g["gun"]: g for g in client.get(f"/api/player/{US}/p1").json()["guns"]}
     v, op, cl = guns["vandal"], guns["operator"], guns["classic"]
     assert (v["main_rounds"], v["main_kills"], v["kpr_main"]) == (3, 2, 0.67)
     assert (op["main_rounds"], op["kpr_main"]) == (1, 1.0)
-    assert (cl["held_rounds"], cl["main_rounds"], cl["kpr_main"]) == (4, 0, None)     # only ever a sidearm
-    assert (guns["sheriff"]["main_rounds"], guns["sheriff"]["kpr_main"]) == (0, None)   # picked up
-    assert (guns["spectre"]["main_rounds"], guns["spectre"]["kpr_main"]) == (1, 0.0)
+    # one rule for every gun: kills while held / rounds held, sidearms included (#79: Shorty vs Bucky)
+    assert (v["held_rounds"], v["kpr"]) == (3, 0.67) and op["kpr"] == 1.0
+    assert (cl["held_rounds"], cl["main_rounds"], cl["kpr"]) == (4, 0, 0.0)            # only ever a sidearm
+    assert (guns["sheriff"]["held_rounds"], guns["sheriff"]["kpr"]) == (0, None)       # picked up, never held
+
+
+def test_kills_per_round_needs_min_rounds(client):
+    guns = {g["gun"]: g for g in client.get(f"/api/player/{US}/p1").json()["guns"]}
+    assert all(g["kpr"] is None for g in guns.values() if g["held_rounds"] < q_player.MIN_ROUNDS)
 
 
 def test_opening_duels(client):
