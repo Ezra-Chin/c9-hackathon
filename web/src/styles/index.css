@@ -342,6 +342,10 @@ a.primary:hover { text-decoration: none; filter: brightness(1.1); }
 .txt-win { color: var(--accent); }
 .txt-loss { color: var(--warm); }
 .agent-who { display: inline-flex; align-items: center; gap: 8px; color: var(--text); white-space: nowrap; }
+.who-flex { position: relative; display: inline-block; flex: none; }
+.who-flex .agent-icon { position: absolute; top: 0; left: 0; }
+.who-flex .agent-icon + .agent-icon { top: auto; left: auto; right: 0; bottom: 0; box-shadow: 0 0 0 2px var(--panel); }
+.player-h1 .who-flex .agent-icon + .agent-icon { box-shadow: 0 0 0 2px var(--bg); }
 
 /* overview: top habits */
 .habit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }

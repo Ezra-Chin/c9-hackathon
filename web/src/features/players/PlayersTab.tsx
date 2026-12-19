@@ -9,6 +9,8 @@ import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { plural } from '../../lib/text'
 import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
+import { FlexIcons, PlayerWho } from './who'
+import { signatureAgent } from './playerLabel'
 import { GUN_TYPE_LABEL, GUN_TYPE_ORDER, usePlayerProfile, type PlayerProfile, type ProfileGun } from './playerProfile'
 
 const SMALL_MAPS = 3
@@ -36,7 +38,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
         <table className="ptable">
           <thead>
             <tr>
-              <th className="l" title="main agent (player)">Player</th>
+              <th className="l">Player</th>
               <th title="maps (rounds)">Maps</th>
               <th className="l" title="agents played (maps)">Agents</th>
               <th title="kills / deaths / assists">K / D / A</th>
@@ -54,7 +56,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
               <tr key={p.id} className={p.current ? '' : 'past'} onClick={() => (location.hash = href(id, 'players', [p.id]))}>
                 <td className="l">
                   <a href={href(id, 'players', [p.id])}>
-                    <AgentWho agent={p.agents[0]?.agent} player={p.name} />
+                    <PlayerWho name={p.name} agents={p.agents} maps={p.maps} />
                   </a>
                   {(!p.current || p.maps < SMALL_MAPS) && (
                     <div className="dim small">
@@ -103,7 +105,7 @@ const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defens
 
 function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: PlayerStats }) {
   const profile = usePlayerProfile(team.team.id, p.id)
-  const main = profile?.player?.main_agent ?? p.agents[0]?.agent
+  const main = signatureAgent(p.agents, p.maps)
   const o = profile?.opening
   return (
     <>
@@ -114,8 +116,9 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           </div>
           <h1 className="player-h1">
             {main && <AgentIcon agent={main} size={44} />}
+            {!main && <FlexIcons agents={p.agents} size={44} />}
             <span>
-              {p.name} {main && <span className="who-player">({agentName(main)} main)</span>}
+              {p.name} {main ? <span className="who-player">({agentName(main)})</span> : p.agents.length > 1 && <span className="who-player">(flex)</span>}
             </span>
           </h1>
           <p className="lede">
