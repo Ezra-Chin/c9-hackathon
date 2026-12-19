@@ -1,6 +1,7 @@
 // Map pool card (record, map win %, attack/defense round win %, usual comps). Used by Overview and the Maps tab.
 
 import { MAPS, mapName, pctText, type MapPoolEntry, type SideStat } from '../lib/data'
+import { compText } from '../lib/comps'
 import { AgentIcon, SampleWarn } from './ui'
 
 const SMALL_SAMPLE_MAPS = 3 // fewer maps than this on a map = flag it
@@ -33,9 +34,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
                   <AgentIcon key={j} agent={a} size={24} />
                 ))}
               </span>
-              <span className="dim small">
-                {c.count} of {m.played} · {c.won}W
-              </span>
+              <span className="dim small">{compText(c, m.played)}</span>
             </div>
           ))}
         </div>

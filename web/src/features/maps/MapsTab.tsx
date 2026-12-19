@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Heatmap } from '../../components/Heatmap'
 import { MAPS, mapName, pctText, shortDate, type FirstContactSide, type StatsFile, type TeamFile, type Zone } from '../../lib/data'
 import { MapCard } from '../../components/MapCard'
+import { compText } from '../../lib/comps'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, Empty, Minimap, RoleLegend, SampleWarn, Stat } from '../../components/ui'
 import { patchLabel, patchesParam } from '../../lib/patch'
@@ -149,9 +150,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
                   <AgentIcon key={j} agent={a} size={30} />
                 ))}
               </span>
-              <span className="dim small">
-                {c.count} of {plural(m.played, 'map')} · {c.won}W {c.count - c.won}L
-              </span>
+              <span className="dim small">{compText(c, m.played)}</span>
             </div>
           ))}
         </div>
