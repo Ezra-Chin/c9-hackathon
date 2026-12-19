@@ -12,7 +12,7 @@ import { loadSpike, type Rate, type SpikeFile, type SpikeSite } from '../../lib/
 import { usePatch } from '../../lib/patchContext'
 import { href, navigate } from '../../lib/state'
 import { VsLeague } from '../../components/VsLeague'
-import { plural } from '../../lib/text'
+import { num, ofText, plural } from '../../lib/text'
 
 const SMALL = 15
 
@@ -167,9 +167,9 @@ function StandOut({ r }: { r: Rate }) {
   return <span className={`vs-tag ${r.diff >= 0 ? 'up' : 'down'}`}>{word}</span>
 }
 
-/** Retakes and defuses are almost always the same rounds: one line, the defuse count only when it differs. */
+/** Rounds won back after the opponent planted; the defuse count only when it differs (it almost never does). */
 function retakeText(r: Rate, defuses: number) {
-  const won = defuses === r.k ? `${r.k} of ${r.n} opponent plants defused` : `${r.k} of ${r.n} opponent plants won back, ${defuses} defused`
+  const won = `${ofText(r.k, r.n, 'opponent plant')} won back${defuses === r.k ? '' : `, ${num(defuses)} defused`}`
   return `${won} · league ${pctText(r.league_pct)}`
 }
 
