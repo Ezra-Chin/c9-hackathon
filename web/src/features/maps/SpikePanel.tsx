@@ -149,8 +149,6 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
                   <StandOut r={m.defense.retake} />
                 </div>
                 <SiteRows sites={m.defense.sites} won />
-                <h3 className="sub-h">Where opponents plant against them</h3>
-                <SiteRows sites={m.defense.sites} />
               </div>
             </div>
           </section>
