@@ -140,3 +140,4 @@
 .mv-from button { padding: 5px 10px; font-size: 12px; }
 .mv-nodata { margin-top: 20px; }
 .mv-nodata h3 { font: 600 18px var(--display); margin: 0 0 8px; }
+.mv-times { font: 600 11.5px var(--mono); color: var(--muted); margin-left: 6px; }
