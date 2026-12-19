@@ -3,9 +3,10 @@ import { agentName, mapName, pctText, shortDate, type MapPoolEntry, type StatsFi
 import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../../lib/insights'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
-import { rankMaps } from '../team/mapRank'
+import { fewMaps, rankMaps } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
 import { plural } from '../../lib/text'
+import { SampleWarn } from '../../components/ui'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
 
@@ -81,7 +82,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
               </>
             ) : (
               <>
-                <p className="scout-empty">No map played 3+ times yet</p>
+                <p className="scout-empty">Too few maps to pick a best and weakest</p>
                 <MapList pool={team.map_pool} />
               </>
             )}
@@ -205,14 +206,17 @@ function MapRate({ label, entry, tone }: { label: string; entry: MapPoolEntry; t
   )
 }
 
-/** Every map they played, most played first: map, record, map win %. */
+/** Every map they played, most played first: map, record, map win %; maps played under 3 times are tagged (not ranked). */
 function MapList({ pool }: { pool: MapPoolEntry[] }) {
   if (!pool.length) return null
   return (
     <ul className="scout-map-list">
       {pool.map((m) => (
         <li key={m.map}>
-          <b>{mapName(m.map)}</b>
+          <b>
+            {mapName(m.map)}
+            {fewMaps(m) && <SampleWarn>small sample</SampleWarn>}
+          </b>
           <span>{m.won}-{m.lost}</span>
           <span>{pctText(m.win_pct)}</span>
         </li>

@@ -148,9 +148,9 @@ function findingCard(id: string, f: Finding, patches: string): Card {
 
 function mapCard(team: TeamFile): Card | null {
   const id = team.team.id
-  // ranked by the Wilson interval, not the raw win %: 10-4 beats 3-1 (mapRank.ts)
+  // the one best / weakest rule (mapRank.ts): maps played 3+ times, highest / lowest win %
   const { best, worst } = rankMaps(team.map_pool)
-  if (!best) return null // no map played 3+ times: nothing to say yet, so no card
+  if (!best) return null // fewer than 2 maps played 3+ times: nothing to say yet, so no card
   return {
     kicker: 'Map pool',
     head: (

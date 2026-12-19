@@ -167,7 +167,7 @@ function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; tea
 }
 
 function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
-  const { best } = rankMaps(team.map_pool) // Wilson-ranked: 10-4 beats 3-1
+  const { best } = rankMaps(team.map_pool) // the one best-map rule (mapRank.ts)
   const { note } = usePatch()
   const insights = useInsights(team.team.id)
   const league = insights?.baseline.sides
@@ -208,7 +208,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           k="Map win rate"
           v={team.sample.maps < MIN_MAPS ? '–' : pctText(team.record.win_pct)}
           tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
-          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : 'No map played 3+ times yet'}
+          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : 'Too few maps to pick a best'}
         />
         <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
         <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />

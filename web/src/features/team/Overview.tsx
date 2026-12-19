@@ -5,8 +5,8 @@ import { MAPS, agentName, mapName, pctText, shortDate, type MapPoolEntry, type T
 import { href } from '../../lib/state'
 import { plural } from '../../lib/text'
 import { patchesText } from '../../lib/patch'
-import { AgentIcon } from '../../components/ui'
-import { MIN_MAPS } from './mapRank'
+import { AgentIcon, SampleWarn } from '../../components/ui'
+import { fewMaps } from './mapRank'
 
 export function Overview({ team }: { team: TeamFile }) {
   return (
@@ -30,6 +30,7 @@ export function Overview({ team }: { team: TeamFile }) {
               <span className="pool-map">
                 <i style={MAPS[m.map] ? { backgroundImage: `url(${MAPS[m.map].thumb})` } : undefined} />
                 <b>{mapName(m.map)}</b>
+                {fewMaps(m) && <SampleWarn>small sample</SampleWarn>}
               </span>
               <span>{plural(m.played, 'map')}</span>
               <span>
@@ -123,5 +124,5 @@ export function Overview({ team }: { team: TeamFile }) {
   )
 }
 
-/** Win % colour: good / bad from 3 maps on, neutral on fewer (too few to call). */
-const winTone = (m: MapPoolEntry) => (m.played < MIN_MAPS || m.win_pct == null ? 'few' : m.win_pct >= 50 ? 'good' : 'bad')
+/** Win % color: good from 50% (maps played under 3 times carry a small-sample tag instead of a grey bar). */
+const winTone = (m: MapPoolEntry) => (m.win_pct == null ? 'few' : m.win_pct >= 50 ? 'good' : 'bad')
