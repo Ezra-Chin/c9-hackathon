@@ -12,3 +12,13 @@ export function plural(n: number, one: string, many?: string): string {
 export function pluralWord(n: number, one: string, many?: string): string {
   return plural(n, one, many).replace(/^\S+ /, '')
 }
+
+/** 3667 -> "3,667". Use for every count shown on screen. */
+export function num(n: number): string {
+  return n.toLocaleString('en-US')
+}
+
+/** The one way to write a count out of a total: ofText(7, 15) = "7 of 15", ofText(7, 15, 'round') = "7 of 15 rounds". */
+export function ofText(k: number, n: number, one?: string, many?: string): string {
+  return one ? `${num(k)} of ${plural(n, one, many)}` : `${num(k)} of ${num(n)}`
+}
