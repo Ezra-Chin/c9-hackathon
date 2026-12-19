@@ -13,6 +13,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
     <div className="card map-pool-card">
       <div className="map-banner" style={ref ? { backgroundImage: `url(${ref.thumb})` } : undefined}>
         <span className="map-title">{mapName(m.map)}</span>
+        {small && <SampleWarn>small sample</SampleWarn>}
         <span className="map-record">
           {m.played} {m.played === 1 ? 'map' : 'maps'} · {m.won}-{m.lost}
         </span>
@@ -21,7 +22,6 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
         <div className="win-line">
           <span className={winClass(m.win_pct)}>{pctText(m.win_pct)}</span>
           <span className="dim">map win rate</span>
-          {small && <SampleWarn>small sample</SampleWarn>}
         </div>
         <SideBar label="ATK" s={m.attack} />
         <SideBar label="DEF" s={m.defense} />

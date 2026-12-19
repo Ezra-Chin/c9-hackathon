@@ -7,7 +7,7 @@ import { MAPS, mapName, pctText, shortDate, type FirstContactSide, type StatsFil
 import { MapCard } from '../../components/MapCard'
 import { compText } from '../../lib/comps'
 import { href, navigate } from '../../lib/state'
-import { AgentIcon, Empty, Minimap, RoleLegend, SampleWarn, Stat } from '../../components/ui'
+import { AgentIcon, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
 import { patchLabel, patchesParam } from '../../lib/patch'
 import { ROUND_TYPE_LABEL, roundFilterOf, type RoundTypeFilter } from '../../lib/economy'
 import { firstContactByType, firstContactCounts } from '../../lib/patchViews'
@@ -29,7 +29,7 @@ export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: St
           <h2>Map pool</h2>
           <span className="dim">
             {note && <b className="patch-note">{note}: </b>}
-            {team.map_pool.length} maps · <RoleLegend />
+            {plural(team.map_pool.length, 'map')}
           </span>
         </div>
         <div className="pool-grid">
