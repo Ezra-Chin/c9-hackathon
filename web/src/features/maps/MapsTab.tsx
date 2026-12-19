@@ -14,7 +14,7 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { usePatch } from '../../lib/patchContext'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { SpikePanel } from './SpikePanel'
-import { plural } from '../../lib/text'
+import { ofText, plural } from '../../lib/text'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
@@ -82,7 +82,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
             evidence={{
               type: 'map',
               title: `${team.team.name} on ${mapName(map)}: ${m.won}-${m.lost}`,
-              stat: `${m.won}-${m.lost} (${pctText(m.win_pct)}); attack ${pctText(m.attack.pct)}, defense ${pctText(m.defense.pct)} of rounds won${m.pistols ? `; pistols ${m.pistols.won}/${m.pistols.played}` : ''}`,
+              stat: `${m.won}-${m.lost} (${pctText(m.win_pct)}); attack ${pctText(m.attack.pct)}, defense ${pctText(m.defense.pct)} of rounds won${m.pistols ? `; pistols ${ofText(m.pistols.won, m.pistols.played)} won` : ''}`,
               sample: `${note ? `${note}: ` : ''}${plural(m.played, 'map')}, ${plural(m.rounds_played, 'round')}`,
               route: href(id, 'maps', [map]),
               layer: null,
@@ -98,7 +98,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
         <Stat k="Record" v={`${m.won}-${m.lost}`} sub={`${pctText(m.win_pct)} map win rate`} tone={(m.win_pct ?? 0) >= 50 ? 'accent' : 'warm'} />
         <Stat k="Attack rounds" v={pctText(m.attack.pct)} sub={`${m.attack.won} of ${m.attack.played} won`} />
         <Stat k="Defense rounds" v={pctText(m.defense.pct)} sub={`${m.defense.won} of ${m.defense.played} won`} />
-        <Stat k="Pistols" v={m.pistols ? `${m.pistols.won}/${m.pistols.played}` : '–'} sub={m.pistols ? `${pctText(m.pistols.pct)} of pistol rounds` : ''} />
+        <Stat k="Pistols" v={pctText(m.pistols?.pct)} sub={m.pistols ? `${ofText(m.pistols.won, m.pistols.played)} won` : 'no pistol rounds'} />
         <Stat
           k="First contact"
           v={pctText(fcAll?.all?.fk_pct)}
