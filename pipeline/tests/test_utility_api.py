@@ -76,9 +76,23 @@ def test_utility_points_one_dot_per_cast(client):
     assert r.status_code == 200
     pts = r.json()["points"]["nanoswarm"]
     assert (len(pts["attacker"]), len(pts["defender"])) == (12, 4)
-    x, y, in_buy, round_type, game, bonus = pts["attacker"][0]
-    assert 0 <= x <= 1 and 0 <= y <= 1 and in_buy in (0, 1)
+    x, y, setup, round_type, game, bonus = pts["attacker"][0]
+    assert 0 <= x <= 1 and 0 <= y <= 1 and setup in (0, 1)
     assert isinstance(round_type, str) and game == "9001_1" and bonus == 0
+
+
+def test_utility_setup_is_one_number(client):
+    # the Setup card, the read and the dot colors all use one definition (buy phase or the first 15 s)
+    for f in entries(client, US):
+        d = client.get(f"/api/utility/{US}/{f}").json()
+        pts = client.get(f"/api/utility/{US}/{f}/points").json()["points"]
+        for ability, sides in d["abilities"].items():
+            for side, s in sides.items():
+                dots = pts[ability][side]
+                assert round(100 * sum(p[2] for p in dots) / len(dots), 1) == round(s["setup_pct"], 1)
+                if 0 < s["setup_pct"] < 100:
+                    assert f"{s['setup_pct']:.0f}% set up in the buy phase or the first 15 s" in s["read"]
+                assert "before the round starts" not in s["read"]
 
 
 def test_utility_bonus_rounds(client):

@@ -115,19 +115,26 @@ def area_name(region: str) -> str:
     return f"the {region} site area" if region in ("A", "B", "C") else region if region == "Mid" else f"the {region}"
 
 
+def is_setup(cast: dict) -> bool:
+    """Setup = used in the buy phase or the first SETUP_WINDOW_S seconds of the round. The one definition the
+    Utility tab shows (Setup card, the read, the dot colors) and the Overview's utility habit uses."""
+    secs = cast["secs_after_buy"]
+    return bool(cast["in_buy_phase"] or (secs is not None and secs <= SETUP_WINDOW_S))
+
+
 def timing(setup_pct: float) -> str:
-    """\"96% before the round starts\"; 0% / 100% read as \"all mid-round\" / \"all before the round starts\"."""
+    """\"96% set up in the buy phase or the first 15 s\"; 0% reads as \"all mid-round\"."""
     if setup_pct == 0:
         return "all mid-round"
-    return "all before the round starts" if setup_pct == 100 else f"{setup_pct:.0f}% before the round starts"
+    window = f"in the buy phase or the first {SETUP_WINDOW_S} s"
+    return f"all set up {window}" if setup_pct == 100 else f"{setup_pct:.0f}% set up {window}"
 
 
 def summarise(casts: list[dict], rounds: int, mp: MapInfo, ability: str, side: str, player: str) -> dict:
     """Turn the casts for one ability on one side into the numbers the UI shows."""
     n = len(casts)
     buy = sum(c["in_buy_phase"] for c in casts)
-    setup = sum(c["in_buy_phase"] or (c["secs_after_buy"] is not None and c["secs_after_buy"] <= SETUP_WINDOW_S)
-                for c in casts)
+    setup = sum(is_setup(c) for c in casts)
 
     pts = [(c["x"], c["y"]) for c in casts]
     # name every cluster after its nearest callout; the second-closest callout tells spots with the same name
@@ -230,8 +237,7 @@ def per_game_cells(c: Combo, casts: list[dict], mp: MapInfo, round_type: dict, g
     # bonus cells last, so the zone list (and its indices) for the four round types is the same as without them
     for (gk, ability, side, rt), sel in sorted(groups.items(), key=lambda kv: (kv[0][3] == "bonus", kv[0])):
         buy = sum(x["in_buy_phase"] for x in sel)
-        setup = sum(x["in_buy_phase"] or (x["secs_after_buy"] is not None and x["secs_after_buy"] <= SETUP_WINDOW_S)
-                    for x in sel)
+        setup = sum(is_setup(x) for x in sel)
         bins: Counter = Counter()
         zc: Counter = Counter()
         zr: dict[int, set] = defaultdict(set)
@@ -424,7 +430,7 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
                 continue
             abilities[ability][side] = summarise(sel, rounds_per_side[side], mp, ability, side, main_player)
             local_points[ability][side] = [
-                [*(round(v, 4) for v in mp.to_minimap(x["x"], x["y"])), int(x["in_buy_phase"]), x["round_type"],
+                [*(round(v, 4) for v in mp.to_minimap(x["x"], x["y"])), int(is_setup(x)), x["round_type"],
                  game_key[x["game_id"]], int(x["bonus"])]
                 for x in sel
             ]
@@ -471,7 +477,7 @@ def combo_summary(prep: dict, mp: MapInfo) -> tuple[dict, dict]:
         "per_game": per_game,
         "note": "Positions are where the player was standing when they used the ability, not where it landed.",
     }
-    points = {"format": "[x, y, in_buy_phase, round_type, game key, bonus round 0/1] in 0-1 minimap coords",
+    points = {"format": "[x, y, setup 0/1 (buy phase or first 15 s), round_type, game key, bonus round 0/1] in 0-1 minimap coords",
               "points": local_points}
     return summary, points
 

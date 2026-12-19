@@ -39,6 +39,8 @@ const SIDES: { id: Side; label: string }[] = [
 ]
 const MIN_ABILITY_CASTS = 5 // hide abilities with almost no casts (usually ultimates) unless that's all there is
 const LOW_SAMPLE_ROUNDS = 5 // fewer rounds than this on a side = warn the coach
+// "setup" = used in the buy phase or the first 15 s of the round (pipeline: utility.is_setup, SETUP_WINDOW_S)
+const SETUP_WINDOW = 'buy phase or first 15 s'
 
 // agent picker: grouped by role, in this order
 const ROLES = ['Sentinel', 'Controller', 'Initiator', 'Duelist'] as const
@@ -398,11 +400,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
               <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
               <Stat k={`${aName} casts`} v={s.casts} />
               <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`per ${sideWord} round`} />
-              {s.setup_pct === 0 ? (
-                <Stat k="Setup" v="None" sub="all mid-round" />
-              ) : (
-                <Stat k="Setup" v={`${Math.round(s.setup_pct)}%`} sub={s.buy_phase_pct ? `${Math.round(s.buy_phase_pct)}% in buy phase` : 'none in buy phase'} />
-              )}
+              {/* one definition of setup everywhere on this tab: the card, the read and the dot colors */}
+              <Stat k="Setup" v={s.setup_pct === 0 ? 'None' : `${Math.round(s.setup_pct)}%`} sub={s.setup_pct === 0 ? 'all mid-round' : SETUP_WINDOW} />
             </section>
 
             <section className="body">
@@ -448,10 +447,10 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
                   {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
                   {view === 'dots' &&
-                    points.map(([x, y, buy], i) => (
+                    points.map(([x, y, setup], i) => (
                       <div
                         key={i}
-                        className={buy ? 'dot' : 'dot mid'}
+                        className={setup ? 'dot' : 'dot mid'}
                         style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                       />
                     ))}
@@ -464,8 +463,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="map-legend">
                   {view === 'dots' ? (
                     <>
-                      <span><i style={{ background: 'var(--accent)' }} />Used in buy phase</span>
-                      <span><i style={{ background: 'var(--warm)' }} />After the round started</span>
+                      <span><i style={{ background: 'var(--accent)' }} />Setup</span>
+                      <span><i style={{ background: 'var(--warm)' }} />Mid-round</span>
                     </>
                   ) : (
                     <span>Fewer<span className="ramp" />More casts</span>
@@ -551,10 +550,11 @@ function writeRead(s: SideSummary, player: string, sideWord: string, ability: st
   )
 }
 
-/** "96% before the round starts"; 0% / 100% read as "all mid-round" / "all before the round starts". */
+/** Same as the pipeline's timing(): "96% set up in the buy phase or the first 15 s"; 0% reads as "all mid-round". */
 const timing = (setupPct: number) => {
   if (setupPct === 0) return 'all mid-round'
-  return setupPct === 100 ? 'all before the round starts' : `${Math.round(setupPct)}% before the round starts`
+  const when = 'in the buy phase or the first 15 s'
+  return setupPct === 100 ? `all set up ${when}` : `${Math.round(setupPct)}% set up ${when}`
 }
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
