@@ -66,7 +66,7 @@ export function BoardPanel({
           value={meta.notes}
           rows={6}
           maxLength={20000}
-          placeholder={'The idea in a few lines. Markdown works: **bold**, - bullets.\ne.g. - Fake A with Sova dart, rotate B on 30s\n- Their Cypher cage is always C Long: smoke it first'}
+          placeholder="Notes"
           onChange={(e) => set('notes', e.target.value)}
         />
         <div className="filter-label">CHECKLIST · {check.filter((c) => c.done).length}/{check.length}</div>
