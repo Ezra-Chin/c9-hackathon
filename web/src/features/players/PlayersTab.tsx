@@ -148,7 +148,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
         <>
           <AgentsSection profile={profile} />
           <GunsSection teamId={team.team.id} profile={profile} stats={stats} />
-          <OpeningSection teamId={team.team.id} profile={profile} />
+          <OpeningSection profile={profile} />
         </>
       )}
 
@@ -169,8 +169,8 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
                 <th>DPR</th>
                 <th>APR</th>
                 <th>ADR</th>
-                <th>FK</th>
-                <th>FD</th>
+                <th title="first kills / first deaths of the round">FK / FD</th>
+                <th title="first kills minus first deaths">FK−FD</th>
               </tr>
             </thead>
             <tbody>
@@ -199,8 +199,10 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
                   <td>{b.dpr?.toFixed(2) ?? '–'}</td>
                   <td>{b.apr?.toFixed(2) ?? '–'}</td>
                   <td>{b.adr?.toFixed(0) ?? '–'}</td>
-                  <td>{b.fk}</td>
-                  <td>{b.fd}</td>
+                  <td className="mono">
+                    {b.fk} / {b.fd}
+                  </td>
+                  <td className={tone(b.fk - b.fd)}>{signed(b.fk - b.fd)}</td>
                 </tr>
               ))}
             </tbody>
@@ -343,7 +345,7 @@ function GunRow({ r, teamId, showType, onWeaponsTab }: { r: ProfileGun; teamId: 
   )
 }
 
-function OpeningSection({ teamId, profile }: { teamId: string; profile: PlayerProfile }) {
+function OpeningSection({ profile }: { profile: PlayerProfile }) {
   const o = profile.opening
   if (!o) return null
   const sides: Side[] = ['attacker', 'defender']
@@ -394,70 +396,6 @@ function OpeningSection({ teamId, profile }: { teamId: string; profile: PlayerPr
         </table>
       </div>
 
-      <div className="card ptable-wrap" style={{ marginTop: 16 }}>
-        <table className="ptable">
-          <thead>
-            <tr>
-              <th className="l">First kills with</th>
-              <th>First kills</th>
-              <th title="share of their first kills">Share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {o.guns.length === 0 ? (
-              <tr className="static">
-                <td className="l dim" colSpan={3}>
-                  No first kills in the selection
-                </td>
-              </tr>
-            ) : (
-              o.guns.map((g) => (
-                <tr key={g.gun} className="static">
-                  <td className="l">
-                    <b>{weaponName(g.gun)}</b> <span className="tag">{GUN_TYPE_LABEL[g.type]}</span>
-                  </td>
-                  <td>{g.fk}</td>
-                  <td>{pctText(g.pct)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="card ptable-wrap" style={{ marginTop: 16 }}>
-        <table className="ptable">
-          <thead>
-            <tr>
-              <th className="l">Map</th>
-              <th>Maps</th>
-              <th>Rounds</th>
-              <th>FK</th>
-              <th>FD</th>
-              <th>Net</th>
-              <th title="first kills per round on this map">FK %</th>
-              <th title="first deaths per round on this map">FD %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {o.by_map.map((b) => (
-              <tr key={b.map} onClick={() => (location.hash = href(teamId, 'maps', [b.map]))}>
-                <td className="l">
-                  <a href={href(teamId, 'maps', [b.map])}>{mapName(b.map)}</a>
-                  {b.maps < SMALL_MAPS && <SampleWarn>small</SampleWarn>}
-                </td>
-                <td>{b.maps}</td>
-                <td>{b.rounds}</td>
-                <td>{b.fk}</td>
-                <td>{b.fd}</td>
-                <td className={tone(b.net)}>{signed(b.net)}</td>
-                <td>{pctText(b.fk_pct)}</td>
-                <td>{pctText(b.fd_pct)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </section>
   )
 }
