@@ -445,7 +445,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="minimap" ref={setMapEl}>
                   {mapRef && <img className="base" src={mapRef.minimap} alt={`${data.map.name} minimap`} />}
                   {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
-                  {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
                   {view === 'dots' &&
                     points.map(([x, y, setup], i) => (
                       <div
@@ -457,7 +456,14 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   {(() => {
                     const top = s.spots.slice(0, 5)
                     const at = placeRingBadges(top.map((sp) => ({ x: sp.x, y: sp.y, size: ringSize(sp.pct) })), mapRef?.callouts, mapW) // no stacked numbers
-                    return top.map((sp, i) => <SpotMarker key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} badge={at[i]} />)
+                    // rings under the callout names (a spot sits on its own callout, so its name stays readable), numbers on top
+                    return (
+                      <>
+                        {top.map((sp, i) => <div key={i} className={hoverSpot === i ? 'spot-ring hl' : 'spot-ring'} style={{ left: `${sp.x * 100}%`, top: `${sp.y * 100}%`, width: ringSize(sp.pct), height: ringSize(sp.pct) }} />)}
+                        {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
+                        {top.map((sp, i) => <SpotBadge key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} badge={at[i]} />)}
+                      </>
+                    )
                   })()}
                 </div>
                 <div className="map-legend">
@@ -487,10 +493,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                     <div>
                       <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
                       <div className="big">{Math.round(topRegion?.pct ?? 0)}%</div>
-                    </div>
-                    <div>
-                      <div className="filter-label">ROUNDS</div>
-                      <div className="big">{s.rounds}</div>
                     </div>
                   </div>
                 </div>
@@ -559,7 +561,8 @@ const timing = (setupPct: number) => {
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
 
-function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: Badge }) {
+/** A top spot's number (and the thin line back to its ring when it had to move away). */
+function SpotBadge({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: Badge }) {
   const size = ringSize(pct)
   const pos = { left: `${x * 100}%`, top: `${y * 100}%` }
   // a badge pushed away from a crowded ring gets a thin line back to the ring's edge
@@ -568,7 +571,6 @@ function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: numb
   const len = d - size / 2 - 10
   return (
     <>
-      <div className={hl ? 'spot-ring hl' : 'spot-ring'} style={{ ...pos, width: size, height: size }} />
       {badge.leader && len > 2 && (
         <div
           style={{
