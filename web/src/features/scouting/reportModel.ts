@@ -1,4 +1,4 @@
-import type { PlayerStats } from '../../lib/data'
+import type { PlayerStats, WeaponBlock } from '../../lib/data'
 import type { Rate, SpikeFile } from '../../lib/insights'
 
 export interface ReportRate {
@@ -38,7 +38,13 @@ export function topPlayers<T extends Pick<PlayerStats, 'current' | 'acs' | 'maps
 
 export type OperatorHolder = { id: string; name: string; agent?: string; heldRounds: number; rounds: number; pct: number | null; kills: number }
 
-export function operatorHolders(stats: PlayerStats[], max = 2): OperatorHolder[] {
+/** The agent a player got their Op kills on (most kills); their most-played agent when they have no Op kills. */
+function opAgent(player: PlayerStats, operator: WeaponBlock | undefined): string | undefined {
+  const kills = Object.entries(operator?.players.find((p) => p.id === player.id)?.agents ?? {}).filter(([, n]) => n > 0)
+  return kills.sort((a, b) => b[1] - a[1])[0]?.[0] ?? player.agents[0]?.agent
+}
+
+export function operatorHolders(stats: PlayerStats[], operator?: WeaponBlock, max = 2): OperatorHolder[] {
   return [...stats]
     .filter((player) => player.op_rounds > 0)
     .sort((a, b) => b.op_rounds - a.op_rounds || (b.op_buy_pct ?? -1) - (a.op_buy_pct ?? -1) || a.name.localeCompare(b.name))
@@ -46,7 +52,7 @@ export function operatorHolders(stats: PlayerStats[], max = 2): OperatorHolder[]
     .map((player) => ({
       id: player.id,
       name: player.name,
-      agent: player.agents[0]?.agent,
+      agent: opAgent(player, operator),
       heldRounds: player.op_rounds,
       rounds: player.rounds,
       pct: player.op_buy_pct,

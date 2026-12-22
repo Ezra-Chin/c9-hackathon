@@ -36,8 +36,8 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const { best, worst } = rankMaps(team.map_pool)
   const findings = keyFindings(report?.insights) // the same three, same order, as the Overview's Top habits
   const players = stats ? topPlayers(stats.players, 5) : []
-  const holders = stats ? operatorHolders(stats.players) : []
   const operator = stats?.weapons?.operator
+  const holders = stats ? operatorHolders(stats.players, operator) : []
   const playerRounds = stats?.players.reduce((total, player) => total + player.rounds, 0) ?? 0
   const operatorRounds = stats?.players.reduce((total, player) => total + player.op_rounds, 0) ?? 0
   const overallOperatorPct = playerRounds ? (100 * operatorRounds) / playerRounds : null
