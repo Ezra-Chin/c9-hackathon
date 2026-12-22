@@ -22,6 +22,13 @@
 * { box-sizing: border-box; }
 /* always keep room for the scrollbar, so the header doesn't jump between short and long pages */
 html { scrollbar-gutter: stable; }
+/* one thin, dark scrollbar for the page and every scroll area (team list, menus, modals) instead of the gray browser default */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2a3a4d; border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #3a5068; }
+::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #2a3a4d transparent; } }
 body { margin: 0; min-width: 1200px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 /* Recon's own checkbox everywhere (patch picker, viewer layers, callouts, playbook…): no browser default box */
