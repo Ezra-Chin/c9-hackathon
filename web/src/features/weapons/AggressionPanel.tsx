@@ -222,7 +222,6 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
               mapPlayers.map((r) => (
                 <AggrRow key={`${r.player}|${r.side}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={SIDE_WORD[r.side]} noun={killNoun} />
               ))}
-            {spots.length === 0 && <div className="dim small">No player has {MIN_SPOT_KILLS}+ kills from one spot here.</div>}
             {spots.map((r) => (
               <AggrRow key={`${r.player}|${r.side}|${r.spot}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={`${r.spot} · ${SIDE_WORD[r.side]}`} noun={killNoun} />
             ))}
