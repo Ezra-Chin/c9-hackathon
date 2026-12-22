@@ -60,21 +60,25 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                   </a>
                   {(!p.current || p.maps < SMALL_MAPS) && (
                     <div className="dim small">
-                      {!p.current && 'not in last map'}
+                      {!p.current && 'not in their last map'}
                       {p.maps < SMALL_MAPS && <SampleWarn>{plural(p.maps, 'map')}</SampleWarn>}
                     </div>
                   )}
                 </td>
                 <td title={plural(p.rounds, 'round')}>{p.maps}</td>
                 <td className="l">
-                  <span className="agent-row">
+                  <span className="agent-row nowrap">
                     {p.agents.slice(0, 3).map((a) => (
                       <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                         <AgentIcon agent={a.agent} size={22} />
                         {a.maps}
                       </span>
                     ))}
-                    {p.agents.length > 3 && <span className="dim small" title={p.agents.slice(3).map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')}>+{p.agents.length - 3}</span>}
+                    {p.agents.length > 3 && (
+                      <span className="agent-count" title={p.agents.slice(3).map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')}>
+                        +{p.agents.length - 3}
+                      </span>
+                    )}
                   </span>
                 </td>
                 <td className="mono">
@@ -123,7 +127,8 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           </h1>
           <p className="lede">
             <PatchNote />
-            {team.team.name} · {plural(p.maps, 'map')}, {plural(p.rounds, 'round')} · {p.current ? 'played the most recent map' : 'not in the most recent map'}
+            {team.team.name} · {plural(p.maps, 'map')}, {plural(p.rounds, 'round')}
+            {!p.current && ' · not in their last map'}
             {p.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
           </p>
         </div>
@@ -267,10 +272,12 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
 
 function GunsSection({ teamId, profile, stats }: { teamId: string; profile: PlayerProfile; stats: StatsFile }) {
   const [view, setView] = useState<'type' | 'kills'>('type')
+  // no kills and too few rounds to say anything (a Frenzy bought twice): not worth a row
+  const shown = profile.guns.filter((g) => g.kills > 0 || g.kpr != null)
   const groups =
     view === 'type'
-      ? GUN_TYPE_ORDER.map((t) => ({ type: t, head: profile.types.find((x) => x.type === t), guns: profile.guns.filter((g) => g.type === t) })).filter((g) => g.guns.length)
-      : [{ type: null, head: undefined, guns: profile.guns }]
+      ? GUN_TYPE_ORDER.map((t) => ({ type: t, head: profile.types.find((x) => x.type === t), guns: shown.filter((g) => g.type === t) })).filter((g) => g.guns.length)
+      : [{ type: null, head: undefined, guns: shown }]
   const onWeaponsTab = (gun: string) => !!stats.weapons?.[gun]
   return (
     <section className="section">
@@ -290,7 +297,7 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
           </button>
         </div>
       </div>
-      {profile.guns.length === 0 ? (
+      {shown.length === 0 ? (
         <Empty title="No gun data">No kills or buy-phase inventories for this player in the selection.</Empty>
       ) : (
         <div className="card ptable-wrap">

@@ -267,6 +267,7 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .comps .filter-label { margin-bottom: 6px; }
 .comp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 5px; }
 .agent-row { display: inline-flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+.agent-row.nowrap { flex-wrap: nowrap; white-space: nowrap; }
 .sample-warn { font: 500 10.5px var(--mono); color: var(--warm); border: 1px solid #5a3a1a; background: #1c1208; border-radius: 5px; padding: 1px 6px; margin-left: 6px; }
 
 /* agent tiles: colour = role */
