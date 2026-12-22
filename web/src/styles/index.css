@@ -259,6 +259,7 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .map-record { font: 500 12px var(--mono); color: #c4cfdb; }
 .map-body { padding: 12px 14px 14px; }
 .win-line { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.win-line .sample-warn { margin-left: auto; } /* right edge of the card: fits next to "100% map win rate" at 1280 */
 .win-pct { font: 700 26px/1 var(--display); }
 .win-pct.good { color: var(--accent); }
 .win-pct.bad { color: var(--warm); }
@@ -275,7 +276,8 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .comps .filter-label { margin-bottom: 6px; }
 .comp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 5px; }
 .agent-row { display: inline-flex; gap: 3px; align-items: center; flex-wrap: wrap; }
-.sample-warn { font: 500 10.5px var(--mono); color: var(--warm); border: 1px solid #5a3a1a; background: #1c1208; border-radius: 5px; padding: 1px 6px; margin-left: 6px; }
+/* the one small-sample tag (components/ui.tsx SampleWarn): neutral, dashed = "tentative", always inline after its number */
+.sample-warn { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 0 6px; border: 1px dashed #3a4b5f; border-radius: 4px; color: var(--muted); font: 500 11px/17px var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: help; }
 
 /* agent tiles: colour = role */
 .agent-icon { display: inline-grid; place-items: center; border-radius: 6px; overflow: hidden; background: var(--panel-2); font: 700 10px var(--mono); flex: none; }

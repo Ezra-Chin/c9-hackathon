@@ -62,9 +62,15 @@ export function RoleLegend() {
   )
 }
 
-/** Orange "small sample" pill; every number in Recon should say how much data it rests on. */
-export function SampleWarn({ children }: { children: ReactNode }) {
-  return <span className="sample-warn">{children}</span>
+/** The one small-sample tag: a quiet "small sample" pill right after the number or name it qualifies.
+ *  It reads the same on every page; a reason passed as text ("3 maps", "few kills") becomes its hover text. */
+export function SampleWarn({ children }: { children?: ReactNode }) {
+  const why = typeof children === 'string' && children !== 'small sample' ? children : ''
+  return (
+    <span className="sample-warn" title={why ? `Small sample: ${why}` : 'Small sample'}>
+      small sample
+    </span>
+  )
 }
 
 /** "Cloud9 GC › Matches › vs HIMMERS › Haven"; every crumb but the last is a link. */

@@ -21,7 +21,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
         <div className="win-line">
           <span className={winClass(m.win_pct)}>{pctText(m.win_pct)}</span>
           <span className="dim">map win rate</span>
-          {small && <SampleWarn>small sample</SampleWarn>}
+          {small && <SampleWarn>{plural(m.played, 'map')}</SampleWarn>}
         </div>
         <SideBar label="ATK" s={m.attack} />
         <SideBar label="DEF" s={m.defense} />
