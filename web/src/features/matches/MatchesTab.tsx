@@ -9,7 +9,7 @@ import { MatchUtility } from './MatchUtility'
 import { loadGame, loadMatchIndex, type GameFile, type MatchIndex } from './types'
 import { href, navigate } from '../../lib/state'
 import { Empty } from '../../components/ui'
-import { inSel, majorLabel, majorOf, patchKey, patchLabel } from '../../lib/patch'
+import { inSel, majorOf, patchKey, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 import { plural } from '../../lib/text'
 
@@ -45,10 +45,10 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
   const local = useMemo(() => new Set(ix?.games.map((g) => g.seriesId) ?? []), [ix])
   const events = [...new Set(team.history.map((s) => s.event))]
   const filtered = team.history.filter((s) => !event || s.event === event)
-  // sort: date (newest first, default) or patch (newest patch first, then date); optional big-patch headers
-  const sort = query.sort === 'patch' ? 'patch' : 'date'
-  const grouped = query.group === 'patch'
-  const list = sort === 'patch' || grouped ? [...filtered].sort((a, b) => patchKey(b.patch) - patchKey(a.patch) || (a.date < b.date ? 1 : -1)) : filtered
+  // newest first (default) or by patch: newest patch first, under one header per big patch (12.x, 11.x).
+  // Patches follow the calendar, so a plain patch sort would be the date list again; the headers are the point.
+  const grouped = query.sort === 'patch' || query.group === 'patch'
+  const list = grouped ? [...filtered].sort((a, b) => patchKey(b.patch) - patchKey(a.patch) || (a.date < b.date ? 1 : -1)) : filtered
   const id = team.team.id
   const setQ = (patch: Record<string, string | undefined>) => navigate(href(id, 'matches', [], { ...query, ...patch }), true)
   const groups: { major: string | null; rows: RecentSeries[] }[] = []
@@ -70,18 +70,14 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
           )}
         </div>
         <div className="mt-controls">
-          <span className="filter-label">SORT</span>
           <div className="seg">
-            <button className={sort === 'date' ? 'on' : ''} onClick={() => setQ({ sort: undefined })}>
-              Date
+            <button className={grouped ? '' : 'on'} aria-pressed={!grouped} onClick={() => setQ({ sort: undefined, group: undefined })}>
+              Newest first
             </button>
-            <button className={sort === 'patch' ? 'on' : ''} onClick={() => setQ({ sort: 'patch' })}>
-              Patch
+            <button className={grouped ? 'on' : ''} aria-pressed={grouped} onClick={() => setQ({ sort: 'patch', group: undefined })}>
+              By patch
             </button>
           </div>
-          <label className="mt-group">
-            <input type="checkbox" checked={grouped} onChange={() => setQ({ group: grouped ? undefined : 'patch' })} /> Group by big patch
-          </label>
         <Dropdown
           aria-label="Event"
           value={event}
@@ -106,7 +102,7 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
         {groups.map((g) => [
           g.major !== null && (
             <div key={`h${g.major}`} className="mt-group-head">
-              {majorLabel(g.major)} <span className="dim small">
+              {g.major === '?' ? 'Unknown patch' : `Patch ${g.major}`} <span className="dim small">
                 {plural(g.rows.length, 'match')} · {plural(g.rows.reduce((n, s) => n + s.maps.length, 0), 'map')}
               </span>
             </div>
@@ -187,6 +183,8 @@ function MatchPage({
   const { sel } = usePatch()
   const res = s.maps_won > s.maps_lost ? 'Won' : s.maps_won < s.maps_lost ? 'Lost' : 'Drew'
   const round = query.r === 'all' ? 'all' : query.r ? Number(query.r) : 1
+  // the header says the patch; the map tabs only repeat it when the maps were played on different patches
+  const mixedPatch = new Set(s.maps.map((x) => x.patch ?? '?')).size > 1
 
   return (
     <>
@@ -225,7 +223,7 @@ function MatchPage({
             <span className="map-tab-score">
               {x.score}–{x.opp_score} {x.won ? 'W' : 'L'}
             </span>
-            <span className="map-tab-patch">{patchLabel(x.patch)}</span>
+            {mixedPatch && <span className="map-tab-patch">{patchLabel(x.patch)}</span>}
           </a>
         ))}
         <div className="map-tabs-views seg">
