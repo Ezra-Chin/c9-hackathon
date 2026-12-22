@@ -105,7 +105,10 @@ export function Overview({ team }: { team: TeamFile }) {
                     </span>
                   </div>
                   <div className="dim small">
-                    {shortDate(s.date)} · patch {patchesText(s.maps.map((m) => m.patch))} · {s.event}
+                    {shortDate(s.date)} · patch {patchesText(s.maps.map((m) => m.patch))} ·{' '}
+                    <span className="result-event" title={s.event}>
+                      {s.event}
+                    </span>
                   </div>
                 </div>
                 <div className="result-maps">

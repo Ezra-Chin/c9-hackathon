@@ -5,6 +5,7 @@ import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { fewMaps, rankMaps } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
+import { leagueText } from '../team/leagueText'
 import { plural } from '../../lib/text'
 import { SampleWarn } from '../../components/ui'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
@@ -59,7 +60,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
             <div className="eyebrow">Recon · Scouting report</div>
             <h1>{team.team.name}</h1>
             <p className="scout-summary">
-              {team.team.league} · {team.team.region} · {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
+              {leagueText(team.team)} · {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
               {note && <> · <b>{note}</b></>} · printed {printed}
             </p>
           </div>

@@ -7,6 +7,7 @@ import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
 import { MIN_MAPS, rankMaps } from './mapRank'
+import { leagueText } from './leagueText'
 import { plural } from '../../lib/text'
 import './team.css'
 import { MatchesTab } from '../matches/MatchesTab'
@@ -179,7 +180,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            Team report · {team.team.league} · {team.team.region}
+            Team report · {leagueText(team.team)}
           </div>
           <h1>{team.team.name}</h1>
           <p className="lede">
