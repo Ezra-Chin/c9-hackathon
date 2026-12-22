@@ -546,7 +546,7 @@ a.read.across h3 { color: var(--accent); }
 .drop-browse { display: inline-block; padding: 3px 10px; margin-left: 2px; border-radius: 6px; border: 1px solid #1b4a66; color: var(--accent); font-weight: 600; font-size: 13px; }
 .drop-zone:hover .drop-browse { background: #0d2335; }
 .drop-zone.has-file .drop-browse { margin-left: auto; }
-.drop-zone .drop-hint { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.filter-label .upload-optional { margin-left: 8px; letter-spacing: 0; color: var(--dim); text-transform: none; }
 .drop-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--mono); }
 .drop-clear { flex: none; width: 26px; height: 26px; border: none; border-radius: 6px; background: none; color: var(--dim); font-size: 18px; line-height: 1; }
 .drop-clear:hover { color: var(--hot); background: var(--panel); }

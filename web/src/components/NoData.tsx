@@ -40,7 +40,7 @@ export function NoData() {
         <pre>make db{'\n'}make dev</pre>
         <p>Or load single matches now:</p>
         <button className="primary" onClick={upload}>
-          ⬆ Upload match
+          Upload match
         </button>
       </div>
     </main>

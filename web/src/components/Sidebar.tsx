@@ -77,7 +77,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
         className="add-team upload-btn"
         data-tour="upload"
         onClick={upload}
-        title={collapsed ? 'Upload match' : 'Add a new GRID match file to the local database'}
+        title="Upload match"
         aria-label={collapsed ? 'Upload match' : undefined}
       >
         <UploadIcon />
