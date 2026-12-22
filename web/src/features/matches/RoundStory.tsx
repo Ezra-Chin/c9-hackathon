@@ -246,7 +246,7 @@ export function FirstContactList({
 
 /** The little card that explains whatever is selected on the map. */
 export function Details({ game, sel, us }: { game: GameFile; sel: Selection | null; us: string }) {
-  if (!sel) return <div className="mv-details mv-dim">Click a dot on the map or a line in the story to see the details.</div>
+  if (!sel) return null
   const r = game.rounds.find((x) => x.n === sel.round)
   if (!r) return null
   const pl = (id: string) => game.players[id]
@@ -269,8 +269,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     rows.push(['Standing at', c.at || '-'])
     if (c.aim)
       rows.push(['Aim', `looking toward ${c.aim.to}${Math.abs(c.aim.pitch) >= 15 ? `, ${Math.abs(c.aim.pitch)}° ${c.aim.pitch > 0 ? 'up' : 'down'}` : ''}`])
-    rows.push(['Position from', c.src === 'sup' ? 'ability supplement (precise)' : 'GRID event (rough, 2D)'])
-    if (c.notInGrid) rows.push(['Note', 'not in the main GRID feed, placed by its timestamp'])
+    rows.push(['Position', c.src === 'sup' ? 'exact' : 'rough'])
   } else if (sel.kind === 'kill') {
     const k = r.kills[sel.idx]
     if (!k) return null
@@ -284,7 +283,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     if (sel.idx === 0 && r.firstContact) {
       const fc = r.firstContact
       rows.push([
-        `Also involved (${game.settings.involvedWindowS}s before)`,
+        'Also involved',
         fc.involved.length
           ? fc.involved.map((i, j) => (
               <span key={i.p}>
@@ -294,7 +293,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
             ))
           : 'nobody else',
       ])
-      rows.push([`Utility in the ${game.settings.utilityWindowS}s before`, `${plural(fc.utility.length, 'cast')} (dashed rings on the map)`])
+      rows.push(['Utility before it', plural(fc.utility.length, 'cast')])
     }
   } else if (sel.kind === 'spike') {
     const s = r.spike[sel.idx]
