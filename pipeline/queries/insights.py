@@ -158,16 +158,16 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
         if n_kills >= MIN_N["gun_side"]:
             c = compare(tk["defender"][0], n_kills, lk["defender"][0], lk["defender"][0] + lk["attacker"][0])
             top = gun_players(con, tid, gun, patches)
-            who = (f" {top[0][0]}: {top[0][1]} of the {n_kills} kills, {top[0][2]} first kills." if top else "")
+            who = (f" {top[0][0]}: {top[0][1]:,} of the {n_kills:,} kills, {top[0][2]:,} first kills." if top else "")
             atk_hold = compare(tk["attacker"][2], tk["attacker"][1], lk["attacker"][2], lk["attacker"][1])
             if c["pct"] >= 97:
-                head = f"{T}'s {G} is a defense-only weapon: {c['k']} of {c['n']} {g_short} kills on defense"
+                head = f"{T}'s {G} is a defense-only weapon: {c['k']:,} of {c['n']:,} {g_short} kills on defense"
             elif c["diff"] > 0:
-                head = f"{T} use the {G} on defense: {c['k']} of {c['n']} {g_short} kills"
+                head = f"{T} use the {G} on defense: {c['k']:,} of {c['n']:,} {g_short} kills"
             else:
-                head = f"{T} take the {G} on attack more than most: {c['n'] - c['k']} of {c['n']} {g_short} kills on attack"
+                head = f"{T} take the {G} on attack more than most: {c['n'] - c['k']:,} of {c['n']:,} {g_short} kills on attack"
             ev = (f"{pct_s(c['pct'])} on defense vs league {pct_s(c['league_pct'])}. {g_short} held in "
-                  f"{atk_hold['k']} of {atk_hold['n']} attack rounds ({pct_s(atk_hold['pct'])}) vs league "
+                  f"{atk_hold['k']:,} of {atk_hold['n']:,} attack rounds ({pct_s(atk_hold['pct'])}) vs league "
                   f"{pct_s(atk_hold['league_pct'])}.{who}")
             add(finding("gun_side", c, head, ev, {"tab": "weapons", "query": {"gun": gun}}, f"gun_side:{gun}", gun=gun))
         for side in ("defender", "attacker"):
@@ -176,7 +176,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
             if gun != "operator" and c["diff"] < 0:
                 continue                       # "rarely buys an Odin" isn't a habit worth leading with
             more = "more" if c["diff"] > 0 else "less"
-            head = f"{T} hold the {G} {more} than most on {SIDE_WORD[side]}: {c['k']} of {c['n']} rounds"
+            head = f"{T} hold the {G} {more} than most on {SIDE_WORD[side]}: {c['k']:,} of {c['n']:,} rounds"
             ev = f"{pct_s(c['pct'])} of {SIDE_WORD[side]} rounds with an {G} at the end of the buy phase vs league {pct_s(c['league_pct'])}."
             add(finding("gun_hold", c, head, ev, {"tab": "weapons", "query": {"gun": gun, "side": side}},
                         f"gun_hold:{gun}:{side}", gun=gun))
@@ -203,7 +203,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
             player = who_played.get((mk, agent))
             area = f"{region} site area" if region in SITES else "Mid"
             head = (f"{agent_name(agent)}{f' ({player})' if player else ''} sets up {ability_name(agent, ab)} in the "
-                    f"{area} on {map_name(mk)} defense: {c['k']} of {c['n']} rounds")
+                    f"{area} on {map_name(mk)} defense: {c['k']:,} of {c['n']:,} rounds")
             ev = (f"{pct_s(c['pct'])} of their defense rounds on {agent_name(agent)} vs {pct_s(c['league_pct'])} for the "
                   f"average {agent_name(agent)}.")
             add(finding("util_setup", c, head, ev, {"tab": "utility", "query": {"map": mk, "agent": agent}},
@@ -233,16 +233,16 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
                 best = (c, s)
         if best:
             c, s = best
-            head = (f"{T} favour {s} on {M}: {c['k']} of {c['n']} plants on {s}" if c["diff"] > 0 else
-                    f"{T} rarely hit {s} on {M}: {c['k']} of {c['n']} plants on {s}")
-            ev = f"{pct_s(c['pct'])} of their plants on {s} vs league {pct_s(c['league_pct'])} ({c['league_n']} plants on {M})."
+            head = (f"{T} favor {s} on {M}: {c['k']:,} of {c['n']:,} plants on {s}" if c["diff"] > 0 else
+                    f"{T} rarely hit {s} on {M}: {c['k']:,} of {c['n']:,} plants on {s}")
+            ev = f"{pct_s(c['pct'])} of their plants on {s} vs league {pct_s(c['league_pct'])} ({c['league_n']:,} plants on {M})."
             add(finding("plant_site", c, head, ev, link, f"plant:{mk}", map=mk))
         c = compare(ta["won_after"], ta["plants"], la["won_after"], la["plants"])
-        head = f"{'Strong' if c['diff'] > 0 else 'Weak'} post-plant on {M}: won {c['k']} of {c['n']} rounds after planting"
+        head = f"{'Strong' if c['diff'] > 0 else 'Weak'} post-plant on {M}: won {c['k']:,} of {c['n']:,} rounds after planting"
         ev = f"{pct_s(c['pct'])} vs league {pct_s(c['league_pct'])} after a plant on {M}."
         add(finding("post_plant", c, head, ev, link, f"post:{mk}", map=mk))
         c = compare(td["won_after"], td["plants"], ld["won_after"], ld["plants"])
-        head = f"{'Strong' if c['diff'] > 0 else 'Weak'} retakes on {M}: won {c['k']} of {c['n']} rounds after the opponent planted"
+        head = f"{'Strong' if c['diff'] > 0 else 'Weak'} retakes on {M}: won {c['k']:,} of {c['n']:,} rounds after the opponent planted"
         ev = f"{pct_s(c['pct'])} vs league {pct_s(c['league_pct'])} on {M} defense once the spike is down."
         add(finding("retake", c, head, ev, link, f"retake:{mk}", map=mk))
 
@@ -252,7 +252,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
         lsum = _sum(league["pistol"], lambda k, side=side: k[2] == side)
         if t[0]:
             c = compare(t[1], t[0], lsum[1], lsum[0])
-            head = (f"{'Strong' if c['diff'] > 0 else 'Weak'} {SIDE_WORD[side]} pistols: won {c['k']} of {c['n']} "
+            head = (f"{'Strong' if c['diff'] > 0 else 'Weak'} {SIDE_WORD[side]} pistols: won {c['k']:,} of {c['n']:,} "
                     f"{SIDE_WORD[side]} pistol rounds")
             ev = f"{pct_s(c['pct'])} vs league {pct_s(c['league_pct'])} for {SIDE_WORD[side]} pistol rounds."
             add(finding("pistol", c, head, ev, {"tab": "matches"}, f"pistol:{side}"))
@@ -266,7 +266,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
                 lsum = _sum(fk, lambda k: k[0] == mk and k[2] == side)
                 c = compare(t[1], t[0], lsum[1], lsum[0])
                 head = (f"{'Win' if c['diff'] > 0 else 'Lose'} the opening duel on {M} {SIDE_WORD[side]}: "
-                        f"first kill in {c['k']} of {c['n']} rounds")
+                        f"first kill in {c['k']:,} of {c['n']:,} rounds")
                 ev = f"{pct_s(c['pct'])} vs league {pct_s(c['league_pct'])} for {SIDE_WORD[side]} teams on {M}."
                 add(finding("first_contact", c, head, ev, {"tab": "maps", "path": [mk], "query": {"side": side}},
                             f"fc:{mk}:{side}", map=mk))
@@ -274,7 +274,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
             if t:
                 lsum = _sum(sides, lambda k: k[0] == mk and k[2] == side)
                 c = compare(t[1], t[0], lsum[1], lsum[0])
-                head = (f"{'Strong' if c['diff'] > 0 else 'Weak'} {SIDE_WORD[side]} on {M}: won {c['k']} of {c['n']} "
+                head = (f"{'Strong' if c['diff'] > 0 else 'Weak'} {SIDE_WORD[side]} on {M}: won {c['k']:,} of {c['n']:,} "
                         f"{SIDE_WORD[side]} rounds")
                 ev = f"{pct_s(c['pct'])} vs league {pct_s(c['league_pct'])} for {SIDE_WORD[side]} on {M}."
                 add(finding("map_side", c, head, ev, {"tab": "maps", "path": [mk]}, f"side:{mk}:{side}", map=mk))
