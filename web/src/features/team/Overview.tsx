@@ -8,7 +8,11 @@ import { patchesText } from '../../lib/patch'
 import { AgentIcon, SampleWarn } from '../../components/ui'
 import { fewMaps } from './mapRank'
 
+const ROSTER_AGENTS = 3 // icons per roster row; the rest go in a +N chip
+const RECENT = 5 // recent results next to the roster (about the roster's height); the Matches tab has the rest
+
 export function Overview({ team }: { team: TeamFile }) {
+  const recent = team.recent.slice(0, RECENT)
   return (
     <>
       <section className="section">
@@ -62,18 +66,23 @@ export function Overview({ team }: { team: TeamFile }) {
                     {p.agents[0] && <span className="who-player"> ({p.name})</span>}
                     {!p.current && <span className="tag">not in last map</span>}
                   </div>
-                  <div className="dim small">
+                  <div className="dim small roster-seen">
                     {plural(p.maps, 'map')} · last seen {shortDate(p.last_seen)}
                   </div>
                 </div>
               </div>
-              <div className="agent-row">
-                {p.agents.map((a) => (
+              <div className="agent-row roster-agents">
+                {p.agents.slice(0, ROSTER_AGENTS).map((a) => (
                   <span key={a.agent} className="agent-count" title={`${agentName(a.agent)}: ${plural(a.maps, 'map')}`}>
                     <AgentIcon agent={a.agent} size={26} />
                     {a.maps}
                   </span>
                 ))}
+                {p.agents.length > ROSTER_AGENTS && (
+                  <span className="agent-count roster-more" title={p.agents.slice(ROSTER_AGENTS).map((a) => `${agentName(a.agent)}: ${plural(a.maps, 'map')}`).join('\n')}>
+                    +{p.agents.length - ROSTER_AGENTS}
+                  </span>
+                )}
               </div>
             </div>
           ))}
@@ -82,16 +91,16 @@ export function Overview({ team }: { team: TeamFile }) {
         <div className="card list-card">
           <h2>Recent results</h2>
           <div className="sub">
-            {team.history.length > team.recent.length ? (
+            {team.history.length > recent.length ? (
               <>
-                Last {plural(team.recent.length, 'match')} ·{' '}
+                Last {plural(recent.length, 'match')} ·{' '}
                 <a href={href(team.team.id, 'matches')}>all {plural(team.history.length, 'match')} →</a>
               </>
             ) : (
               <a href={href(team.team.id, 'matches')}>{plural(team.history.length, 'match')} →</a>
             )}
           </div>
-          {team.recent.map((s) => {
+          {recent.map((s) => {
             const won = s.maps_won > s.maps_lost
             const draw = s.maps_won === s.maps_lost
             return (

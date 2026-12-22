@@ -24,3 +24,10 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 
 /* Recent results: the event name moves to its own line whole (never broken mid-name), cut with … if still too long */
 .result-event { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* Roster: one line of agent icons (3 + a "+N" chip) and one line of "45 maps · last seen Aug 30, 2025" */
+.roster-agents { flex: none; flex-wrap: nowrap; }
+.roster-more { color: var(--muted); font-size: 12px; }
+.roster-seen { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster-row .roster-who { flex: 1; }
+.roster-who > div { min-width: 0; }
