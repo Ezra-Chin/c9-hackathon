@@ -1,8 +1,8 @@
 // Small shared UI pieces.
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CalloutLabels } from './CalloutLabels'
-import { AGENTS, MAPS, agentName } from '../lib/data'
+import { AGENTS, MAPS, agentName, isImageLoaded, markImageLoaded } from '../lib/data'
 import { num } from '../lib/text'
 
 export function Stat({ k, v, sub, tone }: { k: string; v: string | number; sub?: ReactNode; tone?: 'accent' | 'warm' }) {
@@ -22,16 +22,30 @@ const ROLE_CLASS: Record<string, string> = {
   Sentinel: 'sentinel',
 }
 
-/** Agent portrait on a tile coloured by role (legend: see <RoleLegend/>). */
+/** Agent portrait on a tile colored by role (legend: see <RoleLegend/>). Until the portrait has loaded the tile
+ *  stays neutral, so a slow first load never shows a bare colored square (bootstrap() warms these images). */
 export function AgentIcon({ agent, size = 30 }: { agent: string; size?: number }) {
   const ref = AGENTS[agent]
+  const [loadedSrc, setLoadedSrc] = useState('')
+  const loaded = !ref || loadedSrc === ref.icon || isImageLoaded(ref.icon)
   return (
     <span
-      className={`agent-icon ${ROLE_CLASS[ref?.role ?? ''] ?? ''}`}
+      className={`agent-icon ${loaded ? (ROLE_CLASS[ref?.role ?? ''] ?? '') : 'loading'}`}
       style={{ width: size, height: size }}
       title={`${agentName(agent)}${ref ? ` (${ref.role})` : ''}`}
     >
-      {ref ? <img src={ref.icon} alt={agentName(agent)} loading="lazy" /> : agentName(agent).slice(0, 2).toUpperCase()}
+      {ref ? (
+        <img
+          src={ref.icon}
+          alt={agentName(agent)}
+          onLoad={() => {
+            markImageLoaded(ref.icon)
+            setLoadedSrc(ref.icon)
+          }}
+        />
+      ) : (
+        agentName(agent).slice(0, 2).toUpperCase()
+      )}
     </span>
   )
 }

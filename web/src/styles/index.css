@@ -279,9 +279,11 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 /* the one small-sample tag (components/ui.tsx SampleWarn): neutral, dashed = "tentative", always inline after its number */
 .sample-warn { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 0 6px; border: 1px dashed #3a4b5f; border-radius: 4px; color: var(--muted); font: 500 11px/17px var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: help; }
 
-/* agent tiles: colour = role */
+/* agent tiles: color = role; neutral (.loading) until the portrait is in, so nothing flashes as a colored square */
 .agent-icon { display: inline-grid; place-items: center; border-radius: 6px; overflow: hidden; background: var(--panel-2); font: 700 10px var(--mono); flex: none; }
 .agent-icon img { width: 100%; height: 100%; object-fit: cover; }
+.agent-icon.loading { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--border); }
+.agent-icon.loading img { opacity: 0; }
 .agent-icon.duelist, .role-legend i.duelist { background: #ff9a3c; }
 .agent-icon.initiator, .role-legend i.initiator { background: #69d1f5; }
 .agent-icon.controller, .role-legend i.controller { background: #8796a8; }
