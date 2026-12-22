@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dropdown } from '../../components/Dropdown'
 import { Heatmap } from '../../components/Heatmap'
-import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
+import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock, type WeaponPlayer } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
 import { inSel, patchesParam } from '../../lib/patch'
@@ -24,6 +24,20 @@ type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
+/** The gun's player list plus every rostered player who held it without a kill (stats.py lists those only from 5
+ *  rounds), so the player rows add up to the team's gun rounds. */
+function withHolders(o: WeaponBlock, stats: StatsFile): WeaponPlayer[] {
+  const held = new Map<string, number>()
+  for (const r of o.cube.held) if (r[1]) held.set(r[1], (held.get(r[1]) ?? 0) + r[4])
+  const extra = [...held]
+    .filter(([pid, n]) => n > 0 && !o.players.some((p) => p.id === pid))
+    .map(([pid, n]): WeaponPlayer => {
+      const sp = stats.players.find((p) => p.id === pid)
+      return { id: pid, name: sp?.name ?? '?', kills: 0, agents: {}, first_bloods: 0, by_side: { attacker: 0, defender: 0 }, held_rounds: n, rounds: sp?.rounds ?? 0, held_pct: null }
+    })
+  return [...o.players, ...extra]
+}
+
 /** "97 Operator rounds of 961". Kills with a gun the player never held at the end of the buy phase (picked up
  *  mid-round) have no gun rounds to count: "picked up" instead of "0 Odin rounds". */
 function GunRounds({ G, held, rounds, kills }: { G: string; held: number; rounds: number; kills: number }) {
@@ -62,7 +76,7 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
           ))}
         </div>
       </div>
-      {o.kills === 0 && o.players.length === 0 ? (
+      {o.kills === 0 && withHolders(o, stats).length === 0 ? (
         <Empty title={`${team.team.name} doesn't use the ${G}`}>
           No {G} kills in {plural(stats.sample.maps, 'map')} ({plural(rounds, 'round')}).
         </Empty>
@@ -117,9 +131,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const agentOf = (pid: string) =>
     Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
     stats.players.find((p) => p.id === pid)?.agents[0]?.agent
-  const nameOf = (pid: string) => o.players.find((p) => p.id === pid)?.name ?? '?'
+  const roster = withHolders(o, stats)
+  const nameOf = (pid: string) => roster.find((p) => p.id === pid)?.name ?? '?'
 
-  const players = o.players
+  const players = roster
     .map((p) => {
       const pr = cube.kills.filter((r) => r[1] === p.id && onSide(r[2]))
       const ph = cube.held.filter((r) => r[1] === p.id && onSide(r[2]))
@@ -136,6 +151,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
       }
     })
     .sort((a, b) => (fbOnly ? b.fb - a.fb : b.all - a.all) || b.fOp - a.fOp)
+
+  // the team's gun rounds count a round once; two holders in one round count once per player, so the rows can add
+  // up to more than the team total: say by how much
+  const doubled = sum(players, (p) => p.fOp) - sum(cube.held.filter((r) => r[1] === '' && onSide(r[2])), (r) => r[4])
 
   // ---- maps (dropdown shows the filtered count per map)
   const mapKills = (mk: string) => sum(rows, (r) => (r[0] === mk ? r[5] : 0))
@@ -186,7 +205,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
             onChange={(v) => set({ player: v })}
             options={[
               { value: '', label: 'Whole team' },
-              ...o.players.map((p) => {
+              ...roster.map((p) => {
                 const ag = agentOf(p.id)
                 return {
                   value: p.id,
@@ -269,6 +288,16 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               </div>
             </div>
           ))}
+          {doubled > 0 && (
+            <div className="roster-row op-doubled">
+              <span className="dim">Two players on the {G} in the same round</span>
+              <span className="op-nums">
+                <span>
+                  <b>{num(doubled)}</b> {pluralWord(doubled, 'round')}
+                </span>
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
