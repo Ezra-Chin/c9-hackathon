@@ -44,8 +44,10 @@ type Props = {
 }
 
 const aggPct = (r: Row) => (r.agg + r.pas ? (100 * r.agg) / (r.agg + r.pas) : null)
+// judged on the whole percent, so a team row of 11 of 17 (64.7%) and its main player's 10 of 15 (66.7%) get the same word
 const styleOf = (r: Row) => {
-  const a = aggPct(r)
+  const p = aggPct(r)
+  const a = p == null ? null : Math.round(p)
   return a == null ? 'unknown' : a >= LEAN ? 'aggressive' : a <= 100 - LEAN ? 'passive' : 'mixed'
 }
 
