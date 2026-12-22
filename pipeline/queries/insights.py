@@ -207,7 +207,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
             ev = (f"{pct_s(c['pct'])} of their defense rounds on {agent_name(agent)} vs {pct_s(c['league_pct'])} for the "
                   f"average {agent_name(agent)}.")
             add(finding("util_setup", c, head, ev, {"tab": "utility", "query": {"map": mk, "agent": agent}},
-                        f"util:{mk}:{agent}:{ab}", map=mk, agent=agent, player=player))
+                        f"util:{mk}:{agent}:{ab}", map=mk, agent=agent, player=player, ability=ab))
 
     # ---- spike: plant site, post-plant, retakes (all round types)
     for mk in team_maps:
@@ -298,6 +298,17 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
         base["maps"][mk] = e
 
     out.sort(key=lambda f: (CONF_RANK[f["stat"]["conf"]], -f["strength"]))
+    # one utility habit per player + ability (the same Trapwire setup on two maps is one habit): keep the best-ranked
+    seen: set[tuple] = set()
+    kept: list[dict] = []
+    for f in out:
+        if f["kind"] == "util_setup":
+            k = (f.get("player") or f.get("agent"), f.get("agent"), f.get("ability"))
+            if k in seen:
+                continue
+            seen.add(k)
+        kept.append(f)
+    out = kept
     # Pinned: the Operator side habit ("Op kills only on defense") answers the category brief's own
     # example directly, so a non-low-confidence one always leads the headline.
     pinned = [f for f in out if f["kind"] == "gun_side" and f.get("gun") == "operator" and f["stat"]["conf"] != "low"]
