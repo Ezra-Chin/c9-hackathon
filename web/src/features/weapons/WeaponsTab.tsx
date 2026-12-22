@@ -24,6 +24,9 @@ type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
+/** Under this many kills with a gun (whole team) the tab lists the kills instead of building style / timing reads. */
+const MIN_GUN_KILLS = 5
+
 /** The gun's player list plus every rostered player who held it without a kill (stats.py lists those only from 5
  *  rounds), so the player rows add up to the team's gun rounds. */
 function withHolders(o: WeaponBlock, stats: StatsFile): WeaponPlayer[] {
@@ -80,6 +83,8 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
         <Empty title={`${team.team.name} doesn't use the ${G}`}>
           No {G} kills in {plural(stats.sample.maps, 'map')} ({plural(rounds, 'round')}).
         </Empty>
+      ) : o.kills < MIN_GUN_KILLS ? (
+        <FewKills key={gun} team={team} stats={stats} gun={gun} o={o} />
       ) : (
         <WeaponView key={gun} team={team} stats={stats} gun={gun} o={o} query={query} />
       )}
@@ -414,6 +419,106 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         </section>
       )}
       {map && <AggressionPanel gun={gun} o={o} map={map} player={player} side={side} fbOnly={fbOnly} whoOf={agentOf} nameOf={nameOf} />}
+    </>
+  )
+}
+
+/** A gun with only a few kills: who held it and each kill, no filters or style / timing reads. */
+function FewKills({ team, stats, gun, o }: { team: TeamFile; stats: StatsFile; gun: string; o: WeaponBlock }) {
+  const G = weaponName(gun)
+  const id = team.team.id
+  const [local, setLocal] = useState<LocalWeaponKill[] | null | undefined>(undefined)
+  const { sel, note } = usePatch()
+  useEffect(() => {
+    loadLocalWeapon(gun, id).then(setLocal)
+  }, [gun, id])
+  const roster = withHolders(o, stats)
+  const rows = roster
+    .map((p) => {
+      const pk = o.cube.kills.filter((r) => r[1] === p.id)
+      const ph = o.cube.held.filter((r) => r[1] === p.id)
+      return { ...p, all: sum(pk, (r) => r[5]), fb: sum(pk, (r) => (r[3] ? r[5] : 0)), held: sum(ph, (r) => r[4]), played: sum(ph, (r) => r[3]) }
+    })
+    .sort((a, b) => b.all - a.all || b.held - a.held)
+  const agentOf = (pid: string) =>
+    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
+    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
+  const kills = (local ?? []).filter((k) => inSel(sel, k.patch)).sort((a, b) => b.date.localeCompare(a.date) || b.round - a.round)
+  // without the local API: the same kills, grouped from the count cube
+  const grouped = new Map<string, { p: string; map: string; side: Side; n: number; fb: number }>()
+  for (const [mk, pid, s, fb, , n] of o.cube.kills) {
+    const key = `${pid}|${mk}|${s}`
+    const g = grouped.get(key) ?? { p: pid, map: mk, side: s, n: 0, fb: 0 }
+    grouped.set(key, { ...g, n: g.n + n, fb: g.fb + (fb ? n : 0) })
+  }
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">{G} profile · {team.team.name}</div>
+          <h1>Who holds the {G}</h1>
+          <p className="lede">
+            {note && <b className="patch-note">{note}: </b>}
+            {plural(o.kills, `${G} kill`)} in {plural(stats.sample.maps, 'map')} <SampleWarn>few kills</SampleWarn>
+          </p>
+        </div>
+      </div>
+      <section className="section">
+        <div className="card list-card op-players">
+          <h2>{G} players</h2>
+          {rows.map((p) => (
+            <div key={p.id} className="roster-row">
+              <a href={href(id, 'players', [p.id])}>
+                <AgentWho agent={agentOf(p.id)} player={p.name} />
+              </a>
+              <div className="op-nums">
+                <span>
+                  <b>{num(p.all)}</b> {pluralWord(p.all, 'kill')}
+                </span>
+                <GunRounds G={G} held={p.held} rounds={p.played} kills={p.all} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      {o.kills > 0 && (
+        <section className="section">
+          <div className="card list-card op-players">
+            <h2>{G} kills</h2>
+            {local === undefined && <div className="dim small">Loading the kills…</div>}
+            {local
+              ? kills.map((k, i) => (
+                  <a key={i} className="roster-row few-kill" href={k.game ? href(id, 'matches', [k.series, String(k.game)], { r: String(k.round) }) : undefined}>
+                    <span>
+                      <AgentWho agent={k.agent ?? undefined} player={k.name} size={22} /> <span className="dim">killed</span>{' '}
+                      <AgentWho agent={k.vagent ?? undefined} player={k.vname} size={22} />
+                    </span>
+                    <span className="op-nums">
+                      <span>
+                        {mapName(k.map)} · {SIDE_WORD[k.side].toLowerCase()} · round {k.round}
+                        {k.fb && <b className="accent"> · first kill</b>}
+                      </span>
+                      <span className="dim">
+                        vs {k.opp} · {new Date(k.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    </span>
+                  </a>
+                ))
+              : local === null &&
+                [...grouped.values()].map((g) => (
+                  <div key={`${g.p}|${g.map}|${g.side}`} className="roster-row">
+                    <AgentWho agent={agentOf(g.p)} player={roster.find((p) => p.id === g.p)?.name ?? '?'} size={22} />
+                    <span className="op-nums">
+                      <span>
+                        {plural(g.n, 'kill')} on {mapName(g.map)} · {SIDE_WORD[g.side].toLowerCase()}
+                        {g.fb > 0 && <b className="accent"> · {plural(g.fb, 'first kill')}</b>}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+          </div>
+        </section>
+      )}
     </>
   )
 }
