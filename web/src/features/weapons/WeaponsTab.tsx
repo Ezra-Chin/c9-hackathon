@@ -243,10 +243,12 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
             </button>
           </div>
         </div>
-        <div className="op-sample">
-          <span className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</span>
-          <b>{sample}</b>
-        </div>
+        {fbOnly && (
+          <div className="op-sample">
+            <span className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</span>
+            <b>{sample}</b>
+          </div>
+        )}
       </section>
 
       <section className="stats">
