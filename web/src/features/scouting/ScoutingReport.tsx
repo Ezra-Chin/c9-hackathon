@@ -60,13 +60,9 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
             <div className="eyebrow">Recon · Scouting report</div>
             <h1>{team.team.name}</h1>
             <p className="scout-summary">
-              {leagueText(team.team)} · {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
+              {leagueText(team.team)} · {plural(team.sample.maps, 'map')}, {plural(team.sample.rounds, 'round')} · {team.record.won}-{team.record.lost}
               {note && <> · <b>{note}</b></>} · printed {printed}
             </p>
-          </div>
-          <div className="scout-sample">
-            <span>Rounds</span>
-            <b>{team.sample.rounds.toLocaleString()}</b>
           </div>
         </header>
 

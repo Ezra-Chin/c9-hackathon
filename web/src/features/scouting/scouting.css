@@ -6,8 +6,6 @@
 .scout-header { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 .scout-header h1 { margin: 4px 0; font-size: 30px; }
 .scout-summary { margin: 0; color: var(--muted); font-size: 13px; }
-.scout-sample { display: flex; flex-direction: column; align-items: flex-end; color: var(--dim); font-size: 12px; }
-.scout-sample b { color: var(--text); font: 700 22px var(--display); }
 .scout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .scout-panel { min-width: 0; padding: 13px 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); break-inside: avoid; }
 .scout-section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 9px; }
@@ -71,9 +69,8 @@
   .scout-summary, .scout-section-title small, .scout-metric small, .scout-op-rates small,
   .scout-holder-list li span, .scout-finding-list li > span, .scout-finding-list small,
   .scout-player-table th, .scout-past, .scout-who { color: #4a5968; }
-  .scout-sample b, .scout-section-title h2, .scout-finding-list li, .scout-holder-list li,
+  .scout-section-title h2, .scout-finding-list li, .scout-holder-list li,
   .scout-player-table, .scout-map-rate b { color: #17212b; }
-  .scout-sample { color: #4a5968; }
   .scout-grid { gap: 3mm; }
   .scout-panel { padding: 3mm; border-color: #c4ccd4; border-radius: 2mm; background: #fff; }
   .scout-section-title { margin-bottom: 2mm; }
