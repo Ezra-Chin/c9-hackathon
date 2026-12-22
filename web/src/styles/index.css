@@ -115,7 +115,8 @@ input[type='checkbox']:disabled:hover { border-color: #3a5068; }
 .pick-empty { padding: 26px 4px 22px; text-align: center; color: var(--muted); font-size: 14px; }
 
 /* ---------- main column */
-.main { padding: 36px 44px 48px; max-width: 1320px; }
+/* centered in the space right of the sidebar: wide screens get even margins instead of a blank right side */
+.main { padding: 36px 44px 48px; width: 100%; max-width: 1320px; margin: 0 auto; }
 .eyebrow { font: 500 11px var(--mono); letter-spacing: .14em; color: var(--accent); text-transform: uppercase; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
 h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
