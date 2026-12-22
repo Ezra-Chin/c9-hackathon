@@ -25,7 +25,7 @@ export function AddToPlaybook({ teamId, map, evidence, className = '' }: { teamI
   }
   return (
     <>
-      <button className={`pb-add-btn ${className}`} onClick={click} title="Put this on one of your counter-strat boards, with its numbers and a link back here">
+      <button className={`pb-add-btn ${className}`} onClick={click} title="Add this stat to a board">
         + Playbook
       </button>
       {open && <Picker teamId={teamId} map={map} evidence={evidence} onClose={() => setOpen(false)} />}
@@ -91,7 +91,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal card pb-picker" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>{done ? 'Added to your Playbook' : 'Add to Playbook'}</h2>
+          <h2>{done ? 'Added to board' : 'Add to Playbook'}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -109,12 +109,12 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
         {done ? (
           <div className="pb-picker-done">
             <p>
-              On <b>{done.title}</b> ({mapName(done.map)}), now with {plural(done.evidence.length, 'piece')} of evidence
-              {evidence.layer && done.map === evidence.layer.map && ', and its data is drawn as a layer under the board'}.
+              <b>{done.title}</b> · {mapName(done.map)} · {plural(done.evidence.length, 'data card')}
+              {evidence.layer && done.map === evidence.layer.map && ' · shown on the map'}
             </p>
             <div className="upload-actions">
               <a className="primary" href={href(teamId, 'playbook', [done.id])} onClick={onClose}>
-                Open the board →
+                Open board
               </a>
               <button className="primary ghost" onClick={onClose}>
                 Keep scouting
@@ -134,7 +134,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
                       {b.title}
                     </span>
                     <span className="team-meta">
-                      {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {b.evidence} evidence
+                      {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {plural(b.evidence, 'data card')}
                     </span>
                   </span>
                   <span className="pick-state">Add</span>

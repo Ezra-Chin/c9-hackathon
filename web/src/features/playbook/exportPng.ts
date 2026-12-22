@@ -193,7 +193,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
     y += 12
   }
   if (board.evidence.length) {
-    section('EVIDENCE')
+    section('DATA CARDS')
     for (const e of board.evidence) {
       if (y > M - 110) break
       ctx.fillStyle = C.accent
