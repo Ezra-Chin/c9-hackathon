@@ -36,6 +36,12 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
   const [from, setFrom] = useState(1)
   const [to, setTo] = useState(last)
   const [view, setView] = useState<'dots' | 'heatmap'>('dots')
+  // round presets; the number boxes next to them pick any other range
+  const halves = [
+    { label: 'All', from: 1, to: last },
+    ...(last > 12 ? [{ label: '1st half', from: 1, to: 12 }, { label: '2nd half', from: 13, to: Math.min(24, last) }] : []),
+    ...(last > 24 ? [{ label: 'Overtime', from: 25, to: last }] : []),
+  ]
   const [hover, setHover] = useState<string | null>(null)
 
   const teamPlayers = Object.entries(game.players)
@@ -152,12 +158,16 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         <div>
           <div className="filter-label">ROUNDS</div>
           <div className="mu-range">
-            <input type="number" min={1} max={to} value={from} onChange={(e) => setFrom(clamp(Number(e.target.value), 1, to))} />
+            <div className="seg">
+              {halves.map((h) => (
+                <button key={h.label} className={from === h.from && to === h.to ? 'on' : ''} aria-pressed={from === h.from && to === h.to} onClick={() => (setFrom(h.from), setTo(h.to))}>
+                  {h.label}
+                </button>
+              ))}
+            </div>
+            <input type="number" aria-label="From round" min={1} max={to} value={from} onChange={(e) => setFrom(clamp(Number(e.target.value), 1, to))} />
             <span>to</span>
-            <input type="number" min={from} max={last} value={to} onChange={(e) => setTo(clamp(Number(e.target.value), from, last))} />
-            <button className="mv-mini" onClick={() => (setFrom(1), setTo(Math.min(12, last)))}>1st half</button>
-            <button className="mv-mini" onClick={() => (setFrom(Math.min(13, last)), setTo(last))}>2nd half</button>
-            <button className="mv-mini" onClick={() => (setFrom(1), setTo(last))}>all</button>
+            <input type="number" aria-label="To round" min={from} max={last} value={to} onChange={(e) => setTo(clamp(Number(e.target.value), from, last))} />
           </div>
         </div>
         <div>
@@ -174,13 +184,16 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         <div className="span-all">
           <div className="filter-label">AGENTS</div>
           <div className="mu-chips">
+            <button className={`mu-chip ${players.size === 0 ? 'on' : ''}`} aria-pressed={players.size === 0} onClick={() => (setPlayers(new Set()), setAbility(''))}>
+              All agents <span className="mu-n">{base.length}</span>
+            </button>
             {teamPlayers.map(([pid, p]) => {
               const n = base.filter((c) => c.p === pid).length
               const on = players.has(pid)
               return (
-                <button key={pid} className={`mu-chip ${on ? 'on' : ''} ${players.size && !on ? 'off' : ''}`} onClick={() => togglePlayer(pid)} style={{ borderColor: on ? agentColor(p.agent) : undefined }}>
+                <button key={pid} className={`mu-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => togglePlayer(pid)}>
                   <i style={{ background: agentColor(p.agent) }} />
-                  <b style={{ color: agentColor(p.agent) }}>{p.agentName}</b> <span className="who-player">({p.name})</span>
+                  <b style={on ? undefined : { color: agentColor(p.agent) }}>{p.agentName}</b> <span className="who-player">({p.name})</span>
                   <span className="mu-n">{n}</span>
                 </button>
               )
@@ -190,14 +203,14 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         <div className="span-all">
           <div className="filter-label">ABILITY</div>
           <div className="mu-chips">
-            <button className={`mu-chip ${ability === '' ? 'on' : ''}`} onClick={() => setAbility('')}>
+            <button className={`mu-chip ${ability === '' ? 'on' : ''}`} aria-pressed={ability === ''} onClick={() => setAbility('')}>
               All abilities <span className="mu-n">{byPlayer.length}</span>
             </button>
             {abilities.slice(0, 16).map(([key, n]) => {
               const [pid, ab] = key.split('|')
               const p = game.players[pid]
               return (
-                <button key={key} className={`mu-chip ${ability === key ? 'on' : ''}`} onClick={() => setAbility(ability === key ? '' : key)}>
+                <button key={key} className={`mu-chip ${ability === key ? 'on' : ''}`} aria-pressed={ability === key} onClick={() => setAbility(ability === key ? '' : key)}>
                   <i style={{ background: agentColor(p?.agent ?? '') }} />
                   {p?.agentName} · {game.abilityNames[ab] ?? ab}
                   <span className="mu-n">{n}</span>
