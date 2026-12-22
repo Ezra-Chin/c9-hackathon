@@ -31,3 +31,6 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .roster-seen { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .roster-row .roster-who { flex: 1; }
 .roster-who > div { min-width: 0; }
+
+/* stat card sub lines: one fact per line, never wrapped mid-phrase */
+.ov-stats .stat-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
