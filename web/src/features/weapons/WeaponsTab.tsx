@@ -17,13 +17,23 @@ import { inSel, patchesParam } from '../../lib/patch'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { heatCells, topSpots } from './weaponCube'
 import { usePatch } from '../../lib/patchContext'
-import { plural, pluralWord } from '../../lib/text'
+import { num, plural, pluralWord } from '../../lib/text'
 import { AggressionPanel } from './AggressionPanel'
 
 type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
+/** "97 Operator rounds of 961". Kills with a gun the player never held at the end of the buy phase (picked up
+ *  mid-round) have no gun rounds to count: "picked up" instead of "0 Odin rounds". */
+function GunRounds({ G, held, rounds, kills }: { G: string; held: number; rounds: number; kills: number }) {
+  if (!held && kills) return <span className="dim">picked up</span>
+  return (
+    <span>
+      <b>{num(held)}</b> {pluralWord(held, `${G} round`)} <span className="dim small">of {num(rounds)}</span>
+    </span>
+  )
+}
 const clock = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`
 
 export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: StatsFile | null | undefined; query: Query }) {
@@ -252,9 +262,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                     </span>
                   </>
                 )}
-                <span>
-                  <b>{pctText(p.fRounds ? (100 * p.fOp) / p.fRounds : null)}</b> {G} rounds <span className="dim small">({p.fOp}/{p.fRounds})</span>
-                </span>
+                <GunRounds G={G} held={p.fOp} rounds={p.fRounds} kills={fbOnly ? p.fb : p.all} />
                 <span className="dim small">
                   DEF {p.def} · ATK {p.atk}
                 </span>
