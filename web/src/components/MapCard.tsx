@@ -2,6 +2,7 @@
 
 import { MAPS, mapName, pctText, type MapPoolEntry, type SideStat } from '../lib/data'
 import { AgentIcon, SampleWarn } from './ui'
+import { ofText, plural } from '../lib/text'
 
 const SMALL_SAMPLE_MAPS = 3 // fewer maps than this on a map = flag it
 
@@ -13,7 +14,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
       <div className="map-banner" style={ref ? { backgroundImage: `url(${ref.thumb})` } : undefined}>
         <span className="map-title">{mapName(m.map)}</span>
         <span className="map-record">
-          {m.played} {m.played === 1 ? 'map' : 'maps'} · {m.won}-{m.lost}
+          {plural(m.played, 'map')} · {m.won}-{m.lost}
         </span>
       </div>
       <div className="map-body">
@@ -34,7 +35,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
                 ))}
               </span>
               <span className="dim small">
-                {c.count} of {m.played} · {c.won}W
+                {ofText(c.count, m.played)} · {c.won}W
               </span>
             </div>
           ))}
@@ -54,7 +55,7 @@ function SideBar({ label, s }: { label: string; s: SideStat }) {
       </span>
       <span className="side-pct">{pctText(s.pct)}</span>
       <span className="dim small side-n">
-        {s.won}/{s.played} rds
+        {ofText(s.won, s.played)}
       </span>
     </div>
   )

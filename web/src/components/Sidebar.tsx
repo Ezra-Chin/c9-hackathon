@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 import { useUpload } from '../lib/upload'
-import { plural } from '../lib/text'
+import { ofText, plural } from '../lib/text'
 import { LegalFooter } from '../features/legal/Legal'
 
 interface Props {
@@ -153,7 +153,7 @@ function AddTeamModal({
         />
         {results.length ? (
           <div className="modal-sub">
-            {results.length === TEAMS.length ? plural(TEAMS.length, 'team') : `${results.length} of ${plural(TEAMS.length, 'team')}`} · most maps first
+            {results.length === TEAMS.length ? plural(TEAMS.length, 'team') : ofText(results.length, TEAMS.length, 'team')} · most maps first
           </div>
         ) : (
           <div className="pick-empty">No team matches “{q.trim()}”</div>

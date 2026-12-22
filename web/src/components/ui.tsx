@@ -3,12 +3,13 @@
 import type { ReactNode } from 'react'
 import { CalloutLabels } from './CalloutLabels'
 import { AGENTS, MAPS, agentName } from '../lib/data'
+import { num } from '../lib/text'
 
 export function Stat({ k, v, sub, tone }: { k: string; v: string | number; sub?: ReactNode; tone?: 'accent' | 'warm' }) {
   return (
     <div className="card stat">
       <div className="k">{k}</div>
-      <div className={tone ? `v ${tone}` : 'v'}>{v}</div>
+      <div className={tone ? `v ${tone}` : 'v'}>{typeof v === 'number' ? num(v) : v}</div>
       {sub && <div className="s">{sub}</div>}
     </div>
   )
