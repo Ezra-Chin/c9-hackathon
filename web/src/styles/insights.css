@@ -43,13 +43,13 @@
 .aggr-legend { display: flex; gap: 14px; align-items: center; }
 .aggr-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .aggr-legend .tseg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-.aggr-legend .tick-key { display: inline-block; width: 2px; height: 14px; background: #fff; border-radius: 1px; }
+.aggr-legend .tick-key { display: inline-block; width: 2px; height: 16px; background: linear-gradient(#fff 0 5px, transparent 5px 11px, #fff 11px); }
 .info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border: 1px solid var(--border); border-radius: 50%; font: 600 11px var(--mono); color: var(--muted); vertical-align: middle; cursor: help; }
 .info-tip:hover, .info-tip:focus { color: var(--text); border-color: var(--accent); outline: none; }
 .aggr-card { margin-top: 14px; }
 .aggr-card .sub-h { margin-top: 0; }
 .tbar-wrap { position: relative; display: block; }
-.tbar-tick { position: absolute; top: -3px; width: 2px; height: 26px; background: #fff; opacity: .85; transform: translateX(-1px); border-radius: 1px; }
+.tbar-tick { position: absolute; top: -6px; width: 2px; height: 32px; background: linear-gradient(#fff 0 5px, transparent 5px 27px, #fff 27px); opacity: .85; transform: translateX(-1px); } /* notches above and below the bar, clear of the % labels */
 .op-time .side-n { white-space: nowrap; }
 /* a gun with only a few kills: one row per kill, opens that round */
 a.few-kill { color: inherit; }
