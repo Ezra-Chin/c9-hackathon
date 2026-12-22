@@ -188,7 +188,7 @@ function AddTeamModal({
   )
 }
 
-// Small inline icons (no icon library in the project); they inherit the text colour.
+// Small inline icons (no icon library in the project); they inherit the text color.
 const iconProps = {
   width: 16,
   height: 16,

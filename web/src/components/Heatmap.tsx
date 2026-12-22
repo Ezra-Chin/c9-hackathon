@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-/** Classic "football heatmap": soft blobs per grid cell, coloured blue -> yellow -> red by density. */
+/** Classic "football heatmap": soft blobs per grid cell, colored blue -> yellow -> red by density. */
 export function Heatmap({ bins, cells }: { bins: number; cells: [number, number, number][] }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
@@ -13,7 +13,7 @@ export function Heatmap({ bins, cells }: { bins: number; cells: [number, number,
     ctx.clearRect(0, 0, size, size)
     if (!cells.length) return
 
-    // 1. paint each cell as a soft grey blob; overlapping blobs add up
+    // 1. paint each cell as a soft gray blob; overlapping blobs add up
     const max = Math.max(...cells.map((c) => c[2]))
     const cell = size / bins
     const radius = cell * 2.2
@@ -29,7 +29,7 @@ export function Heatmap({ bins, cells }: { bins: number; cells: [number, number,
       ctx.fill()
     }
 
-    // 2. turn the "how much paint" value into a colour ramp
+    // 2. turn the "how much paint" value into a color ramp
     const img = ctx.getImageData(0, 0, size, size)
     const px = img.data
     for (let p = 0; p < px.length; p += 4) {
