@@ -27,7 +27,7 @@ import type { Layer } from '../playbook/types'
 import { rankMaps } from './mapRank'
 import { evidence, WEAK_EVIDENCE, type Evidence } from './habitScore'
 import type { Finding, InsightsFile } from '../../lib/insights'
-import { plural } from '../../lib/text'
+import { num, ofText, plural } from '../../lib/text'
 import { findingKicker, keyFindings, SURE } from './keyFindings'
 
 const SIDE_LEAN_PTS = 5 // attack vs defense difference (points) before we call a lean
@@ -216,7 +216,7 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
         {lean && `A ${Math.round(Math.abs(diff))}-point gap.`}
       </>
     ),
-    sample: `${attack.played.toLocaleString()} attack + ${plural(defense.played, 'defense round')}`,
+    sample: `${num(attack.played)} attack + ${plural(defense.played, 'defense round')}`,
     small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
@@ -281,15 +281,15 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
     ),
     evidence: (
       <>
-        {plural(p.kills, 'Op kill')}, {p.first_bloods} of them first bloods. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
+        {plural(p.kills, 'Op kill')}, {num(p.first_bloods)} of them first kills. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
         {pctText(op.held_pct.attacker)} on attack.
       </>
     ),
-    sample: `Op in ${p.held_rounds} of ${plural(p.rounds, 'round')}`,
+    sample: `Op in ${ofText(p.held_rounds, p.rounds, 'round')}`,
     small: p.held_rounds < 20,
     link: href(id, 'weapons'),
     linkLabel: 'Operator',
-    stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first bloods`,
+    stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first kills`,
     map: topMap,
     layer: topMap ? { kind: 'weapon', team: id, map: topMap, gun: 'operator', player: p.id, side: '', fb: false, pos: 'shooter', patches } : null,
     // no league baseline on this card ): middling score, weak on a small sample

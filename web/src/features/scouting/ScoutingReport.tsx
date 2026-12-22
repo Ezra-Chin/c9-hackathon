@@ -6,7 +6,7 @@ import { usePatch } from '../../lib/patchContext'
 import { fewMaps, rankMaps } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
 import { leagueText } from '../team/leagueText'
-import { plural } from '../../lib/text'
+import { num, ofText, plural } from '../../lib/text'
 import { SampleWarn } from '../../components/ui'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
@@ -128,14 +128,14 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                 <div className="scout-metric">
                   <span>Most common plant site</span>
                   <b>{spike!.topSite ? `${spike!.topSite.site} · ${pctText(spike!.topSite.pct)}` : 'No plants recorded'}</b>
-                  {spike!.topSite && <small>{spike!.topSite.count} of {plural(spike!.plant.k, 'plant')}</small>}
+                  {spike!.topSite && <small>{ofText(spike!.topSite.count, spike!.plant.k, 'plant')}</small>}
                 </div>
               </div>
             )}
           </section>
 
           <section className="scout-panel scout-players">
-            <SectionTitle title="Top players" detail="Current roster first, by ACS" />
+            <SectionTitle title="Top players" />
             {stats === undefined ? (
               <p className="scout-empty">Loading player statistics…</p>
             ) : stats === null ? (
@@ -153,7 +153,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                         {!player.current && <small className="scout-past"> · past roster</small>}
                       </td>
                       <td>{player.maps}</td>
-                      <td>{player.k} / {player.d} / {player.a}</td>
+                      <td>{num(player.k)} / {num(player.d)} / {num(player.a)}</td>
                       <td>{player.acs ?? '–'}</td>
                       <td>{player.adr?.toFixed(0) ?? '–'}</td>
                       <td>{player.op_kills}</td>
@@ -247,8 +247,8 @@ function OperatorPanel({
           <div className="scout-op-rates">
             {operator ? (
               <>
-                <div><span>Attack buy</span><b>{pctText(operator.held_pct.attacker)}</b><small>{operator.held_rounds.attacker} of {plural(sideRounds.attack, 'round')}</small></div>
-                <div><span>Defense buy</span><b>{pctText(operator.held_pct.defender)}</b><small>{operator.held_rounds.defender} of {plural(sideRounds.defense, 'round')}</small></div>
+                <div><span>Attack buy</span><b>{pctText(operator.held_pct.attacker)}</b><small>{ofText(operator.held_rounds.attacker, sideRounds.attack, 'round')}</small></div>
+                <div><span>Defense buy</span><b>{pctText(operator.held_pct.defender)}</b><small>{ofText(operator.held_rounds.defender, sideRounds.defense, 'round')}</small></div>
               </>
             ) : (
               <div><span>Op buy rate</span><b>{pctText(overallPct)}</b><small>{plural(stats.players.reduce((n, player) => n + player.op_rounds, 0), 'player round')}</small></div>
@@ -257,7 +257,7 @@ function OperatorPanel({
           {holders.length ? (
             <ul className="scout-holder-list">
               {holders.map((holder) => (
-                <li key={holder.id}><span className="scout-holder"><Who agent={holder.agent} name={holder.name} /></span><span>Op in {holder.heldRounds} of {plural(holder.rounds, 'round')} · {plural(holder.kills, 'kill')}</span></li>
+                <li key={holder.id}><span className="scout-holder"><Who agent={holder.agent} name={holder.name} /></span><span>Op in {ofText(holder.heldRounds, holder.rounds, 'round')} · {plural(holder.kills, 'kill')}</span></li>
               ))}
             </ul>
           ) : (
@@ -274,7 +274,7 @@ function Metric({ label, rate }: { label: string; rate: { k: number; n: number; 
     <div className="scout-metric">
       <span>{label}</span>
       <b>{rate.n ? pctText(rate.pct) : '–'}</b>
-      <small>{rate.n ? `${rate.k} of ${rate.n}` : 'None yet'}</small>
+      <small>{rate.n ? ofText(rate.k, rate.n) : 'None yet'}</small>
     </div>
   )
 }
