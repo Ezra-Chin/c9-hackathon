@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { agentName, mapName, pctText, weaponName, type PlayerStats, type Side, type StatsFile, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
-import { plural } from '../../lib/text'
+import { num as fmt, ofText, plural } from '../../lib/text'
 import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
 import { FlexIcons, PlayerWho } from './who'
 import { signatureAgent } from './playerLabel'
@@ -30,7 +30,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
           <h2>Players</h2>
           <div className="dim small">
             <PatchNote />
-            {plural(stats.players.length, 'player')} over {plural(stats.sample.maps, 'map')} ({plural(stats.sample.rounds, 'round')}) · current five first
+            {plural(stats.players.length, 'player')} · {plural(stats.sample.maps, 'map')}, {plural(stats.sample.rounds, 'round')}
           </div>
         </div>
       </div>
@@ -61,7 +61,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                   {(!p.current || p.maps < SMALL_MAPS) && (
                     <div className="dim small">
                       {!p.current && 'not in their last map'}
-                      {p.maps < SMALL_MAPS && <SampleWarn>{plural(p.maps, 'map')}</SampleWarn>}
+                      {p.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
                     </div>
                   )}
                 </td>
@@ -82,7 +82,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
                   </span>
                 </td>
                 <td className="mono">
-                  {p.k} / {p.d} / {p.a}
+                  {fmt(p.k)} / {fmt(p.d)} / {fmt(p.a)}
                 </td>
                 <td>{p.kpr?.toFixed(2) ?? '–'}</td>
                 <td>{p.adr?.toFixed(0) ?? '–'}</td>
@@ -134,7 +134,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
         </div>
       </div>
       <section className="stats">
-        <Stat k="K / D / A" v={`${p.k}/${p.d}/${p.a}`} sub={`K/D ${p.kd ?? '–'} · ${p.kpr ?? '–'} kills per round`} />
+        <Stat k="K / D / A" v={`${fmt(p.k)}/${fmt(p.d)}/${fmt(p.a)}`} sub={`K/D ${p.kd ?? '–'} · ${p.kpr ?? '–'} kills per round`} />
         <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS ${p.acs ?? '–'}`} />
         <Stat
           k="First kills"
@@ -142,7 +142,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           sub={`${plural(p.fd, 'first death')} · ${signed(p.fk_fd)} net · ${o ? pctText(o.fk_pct) : '–'} of rounds`}
           tone={p.fk_fd >= 0 ? 'accent' : 'warm'}
         />
-        <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${p.op_rounds} of ${plural(p.rounds, 'round')} (${pctText(p.op_buy_pct)})` : 'never held an Op at round start'} />
+        <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${ofText(p.op_rounds, p.rounds, 'round')}` : 'never held an Op at round start'} />
         <Stat k="Agents" v={p.agents.length} sub={p.agents.map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')} />
       </section>
 
@@ -186,7 +186,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
                 <tr key={b.map} onClick={() => (location.hash = href(team.team.id, 'maps', [b.map]))}>
                   <td className="l">
                     <a href={href(team.team.id, 'maps', [b.map])}>{mapName(b.map)}</a>
-                    {b.maps < SMALL_MAPS && <SampleWarn>small</SampleWarn>}
+                    {b.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
                   </td>
                   <td>{b.maps}</td>
                   <td>{b.rounds}</td>
@@ -247,7 +247,7 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
               <tr key={a.agent} className="static">
                 <td className="l">
                   <AgentWho agent={a.agent} player={profile.player?.name ?? ''} />
-                  {a.maps < SMALL_MAPS && <SampleWarn>small</SampleWarn>}
+                  {a.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
                 </td>
                 <td>{a.maps}</td>
                 <td>{a.rounds}</td>
@@ -259,8 +259,8 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
                 <td className="mono">
                   {a.fk} / {a.fd}
                 </td>
-                <td title={`${a.maps_won} of ${plural(a.maps, 'map')}`}>{pctText(a.map_win_pct)}</td>
-                <td title={`${a.rounds_won} of ${plural(a.rounds, 'round')}`}>{pctText(a.round_win_pct)}</td>
+                <td title={ofText(a.maps_won, a.maps, 'map')}>{pctText(a.map_win_pct)}</td>
+                <td title={ofText(a.rounds_won, a.rounds, 'round')}>{pctText(a.round_win_pct)}</td>
               </tr>
             ))}
           </tbody>
@@ -366,7 +366,7 @@ function OpeningSection({ profile }: { profile: PlayerProfile }) {
       <section className="stats four" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${plural(o.rounds, 'round')}`} tone="accent" />
         <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${plural(o.rounds, 'round')}`} tone="warm" />
-        <Stat k="Net (FK − FD)" v={signed(o.net)} sub={o.net > 0 ? 'wins more openings than they lose' : o.net < 0 ? 'loses more openings than they win' : 'even'} tone={o.net >= 0 ? 'accent' : 'warm'} />
+        <Stat k="Net (FK − FD)" v={signed(o.net)} tone={o.net >= 0 ? 'accent' : 'warm'} />
       </section>
 
       <div className="card ptable-wrap" style={{ marginTop: 16 }}>
