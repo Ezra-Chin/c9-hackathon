@@ -15,6 +15,7 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { usePatch } from '../../lib/patchContext'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { SpikePanel } from './SpikePanel'
+import './spike.css'
 import { ofText, plural } from '../../lib/text'
 
 const SMALL_MAPS = 3
@@ -140,9 +141,10 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
 
       <SpikePanel teamId={id} map={map} query={query} />
 
-      <section className="two-col">
+      <section className="map-lists">
         <div className="card list-card">
           <h2>Comps</h2>
+          <div className="map-comps">
           {m.comps.map((c, i) => (
             <div key={i} className="roster-row">
               <span className="agent-row">
@@ -153,8 +155,9 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
               <span className="dim small">{compText(c, m.played)}</span>
             </div>
           ))}
+          </div>
         </div>
-        <div className="card list-card">
+        <div className="card list-card map-results">
           <h2>Results on {mapName(map)}</h2>
           {results.map(({ s, x }) => (
             <a key={`${s.series_id}-${x.game}`} className="result-row link-row" href={href(id, 'matches', [s.series_id, x.game ?? 1])}>
