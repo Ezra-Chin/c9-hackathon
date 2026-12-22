@@ -106,7 +106,6 @@ export function GameView({
         </div>
         <div className="mv-strip-key">
           <i className="win" /> won <i className="loss" /> lost
-          {game.rounds.some((x) => x.economy) && <span className="dim"> · tag = {game.teams.find((t) => t.id === us)?.name} buy</span>}
         </div>
       </div>
       <div className="mv-from">
@@ -171,7 +170,6 @@ export function GameView({
             <span>
               <i className="mv-shape diamond" style={{ background: THEM }} /> {them?.name}
             </span>
-            <span>color = agent · arrow = aim</span>
             <span>
               <b className="mv-x">✕</b> death · <i className="mv-ring" /> involved in first contact
             </span>
@@ -301,14 +299,10 @@ export function NoLocalData({ apiDown }: { apiDown: boolean }) {
       <h3>{apiDown ? "Recon's local API isn't answering" : 'No round-by-round data for this map'}</h3>
       {apiDown ? (
         <p>
-          The Match Viewer reads the local database through Recon's API. Start Recon with <code>make dev</code> (it starts the API and the website
-          together) and open this page again.
+          Start Recon with <code>make dev</code> and open this page again.
         </p>
       ) : (
-        <p>
-          GRID's feed for this map has no rounds the viewer can replay (for example a map GRID restarted, or a map whose minimap Recon doesn't know).
-          The match result above still counts if the map passed validation.
-        </p>
+        <p>The match result above still counts.</p>
       )}
     </div>
   )

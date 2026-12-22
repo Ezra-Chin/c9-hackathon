@@ -250,9 +250,13 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
                 )
               })}
           </div>
-          <div className="map-legend">
-            {view === 'dots' ? <span>dot color = agent</span> : <span>Fewer<span className="ramp" />More casts</span>}
-          </div>
+          {view === 'heatmap' && (
+            <div className="map-legend">
+              <span>
+                Fewer<span className="ramp" />More casts
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="side-col">
