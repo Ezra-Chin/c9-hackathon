@@ -1,26 +1,20 @@
-// Best / weakest map without being fooled by tiny samples: maps are ranked by the 95% Wilson interval of their
-// map win rate (best = highest lower bound, weakest = lowest upper bound), so 10-4 beats 3-1 and 2-1 rarely leads.
+// Best / weakest map: ONE rule on every page (Overview, habit cards, Scouting report), one a coach can check against
+// the map table: only maps played MIN_MAPS+ times count (the tables tag the others "small sample"); among those,
+// best = highest map win %, weakest = lowest; ties go to the map played more. Needs 2+ such maps with different rates.
 
 import type { MapPoolEntry } from '../../lib/data'
 
 export const MIN_MAPS = 3 // a map needs this many games before it can be called best / weakest
 
-export function wilson(k: number, n: number, z = 1.96): [number, number] {
-  if (n <= 0) return [0, 1]
-  const p = k / n
-  const den = 1 + (z * z) / n
-  const mid = (p + (z * z) / (2 * n)) / den
-  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den
-  return [Math.max(0, mid - half), Math.min(1, mid + half)]
-}
+/** Played too few times to be called best / weakest (the map tables mark these with <SampleWarn>). */
+export const fewMaps = (m: MapPoolEntry) => m.played < MIN_MAPS
 
-/** {best, worst, ranked} among maps played MIN_MAPS+ times (worst is null with fewer than 2 such maps). */
+/** {best, worst, ranked}: ranked = maps played MIN_MAPS+ times, best first; best / worst are null with fewer than 2. */
 export function rankMaps(pool: MapPoolEntry[]) {
-  const ok = pool.filter((m) => m.played >= MIN_MAPS)
-  const lo = (m: MapPoolEntry) => wilson(m.won, m.played)[0]
-  const hi = (m: MapPoolEntry) => wilson(m.won, m.played)[1]
-  const ranked = [...ok].sort((a, b) => lo(b) - lo(a) || b.played - a.played)
-  const best = ranked[0] ?? null
-  const worst = ok.length > 1 ? [...ok].filter((m) => m !== best).sort((a, b) => hi(a) - hi(b) || b.played - a.played)[0] : null
-  return { best, worst, ranked }
+  const rate = (m: MapPoolEntry) => m.win_pct ?? 0
+  const ranked = pool.filter((m) => !fewMaps(m)).sort((a, b) => rate(b) - rate(a) || b.played - a.played)
+  const best = ranked[0]
+  const worst = [...ranked].sort((a, b) => rate(a) - rate(b) || b.played - a.played)[0]
+  const split = ranked.length > 1 && rate(best) !== rate(worst)
+  return { best: split ? best : null, worst: split ? worst : null, ranked }
 }

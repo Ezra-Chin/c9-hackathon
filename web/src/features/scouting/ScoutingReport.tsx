@@ -3,9 +3,11 @@ import { agentName, mapName, pctText, shortDate, type MapPoolEntry, type StatsFi
 import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../../lib/insights'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
-import { rankMaps } from '../team/mapRank'
+import { fewMaps, rankMaps } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
-import { plural } from '../../lib/text'
+import { leagueText } from '../team/leagueText'
+import { num, ofText, plural } from '../../lib/text'
+import { SampleWarn } from '../../components/ui'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
 
@@ -35,8 +37,8 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const { best, worst } = rankMaps(team.map_pool)
   const findings = keyFindings(report?.insights) // the same three, same order, as the Overview's Top habits
   const players = stats ? topPlayers(stats.players, 5) : []
-  const holders = stats ? operatorHolders(stats.players) : []
   const operator = stats?.weapons?.operator
+  const holders = stats ? operatorHolders(stats.players, operator) : []
   const playerRounds = stats?.players.reduce((total, player) => total + player.rounds, 0) ?? 0
   const operatorRounds = stats?.players.reduce((total, player) => total + player.op_rounds, 0) ?? 0
   const overallOperatorPct = playerRounds ? (100 * operatorRounds) / playerRounds : null
@@ -58,13 +60,9 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
             <div className="eyebrow">Recon · Scouting report</div>
             <h1>{team.team.name}</h1>
             <p className="scout-summary">
-              {team.team.league} · {team.team.region} · {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
+              {leagueText(team.team)} · {plural(team.sample.maps, 'map')}, {plural(team.sample.rounds, 'round')} · {team.record.won}-{team.record.lost}
               {note && <> · <b>{note}</b></>} · printed {printed}
             </p>
-          </div>
-          <div className="scout-sample">
-            <span>Rounds</span>
-            <b>{team.sample.rounds.toLocaleString()}</b>
           </div>
         </header>
 
@@ -81,7 +79,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
               </>
             ) : (
               <>
-                <p className="scout-empty">No map played 3+ times yet</p>
+                <p className="scout-empty">Too few maps to pick a best and weakest</p>
                 <MapList pool={team.map_pool} />
               </>
             )}
@@ -130,14 +128,14 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                 <div className="scout-metric">
                   <span>Most common plant site</span>
                   <b>{spike!.topSite ? `${spike!.topSite.site} · ${pctText(spike!.topSite.pct)}` : 'No plants recorded'}</b>
-                  {spike!.topSite && <small>{spike!.topSite.count} of {plural(spike!.plant.k, 'plant')}</small>}
+                  {spike!.topSite && <small>{ofText(spike!.topSite.count, spike!.plant.k, 'plant')}</small>}
                 </div>
               </div>
             )}
           </section>
 
           <section className="scout-panel scout-players">
-            <SectionTitle title="Top players" detail="Current roster first, by ACS" />
+            <SectionTitle title="Top players" />
             {stats === undefined ? (
               <p className="scout-empty">Loading player statistics…</p>
             ) : stats === null ? (
@@ -155,7 +153,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                         {!player.current && <small className="scout-past"> · past roster</small>}
                       </td>
                       <td>{player.maps}</td>
-                      <td>{player.k} / {player.d} / {player.a}</td>
+                      <td>{num(player.k)} / {num(player.d)} / {num(player.a)}</td>
                       <td>{player.acs ?? '–'}</td>
                       <td>{player.adr?.toFixed(0) ?? '–'}</td>
                       <td>{player.op_kills}</td>
@@ -205,14 +203,17 @@ function MapRate({ label, entry, tone }: { label: string; entry: MapPoolEntry; t
   )
 }
 
-/** Every map they played, most played first: map, record, map win %. */
+/** Every map they played, most played first: map, record, map win %; maps played under 3 times are tagged (not ranked). */
 function MapList({ pool }: { pool: MapPoolEntry[] }) {
   if (!pool.length) return null
   return (
     <ul className="scout-map-list">
       {pool.map((m) => (
         <li key={m.map}>
-          <b>{mapName(m.map)}</b>
+          <b>
+            {mapName(m.map)}
+            {fewMaps(m) && <SampleWarn>small sample</SampleWarn>}
+          </b>
           <span>{m.won}-{m.lost}</span>
           <span>{pctText(m.win_pct)}</span>
         </li>
@@ -246,8 +247,8 @@ function OperatorPanel({
           <div className="scout-op-rates">
             {operator ? (
               <>
-                <div><span>Attack buy</span><b>{pctText(operator.held_pct.attacker)}</b><small>{operator.held_rounds.attacker} of {plural(sideRounds.attack, 'round')}</small></div>
-                <div><span>Defense buy</span><b>{pctText(operator.held_pct.defender)}</b><small>{operator.held_rounds.defender} of {plural(sideRounds.defense, 'round')}</small></div>
+                <div><span>Attack buy</span><b>{pctText(operator.held_pct.attacker)}</b><small>{ofText(operator.held_rounds.attacker, sideRounds.attack, 'round')}</small></div>
+                <div><span>Defense buy</span><b>{pctText(operator.held_pct.defender)}</b><small>{ofText(operator.held_rounds.defender, sideRounds.defense, 'round')}</small></div>
               </>
             ) : (
               <div><span>Op buy rate</span><b>{pctText(overallPct)}</b><small>{plural(stats.players.reduce((n, player) => n + player.op_rounds, 0), 'player round')}</small></div>
@@ -256,7 +257,7 @@ function OperatorPanel({
           {holders.length ? (
             <ul className="scout-holder-list">
               {holders.map((holder) => (
-                <li key={holder.id}><span className="scout-holder"><Who agent={holder.agent} name={holder.name} /></span><span>Op in {holder.heldRounds} of {plural(holder.rounds, 'round')} · {plural(holder.kills, 'kill')}</span></li>
+                <li key={holder.id}><span className="scout-holder"><Who agent={holder.agent} name={holder.name} /></span><span>Op in {ofText(holder.heldRounds, holder.rounds, 'round')} · {plural(holder.kills, 'kill')}</span></li>
               ))}
             </ul>
           ) : (
@@ -273,7 +274,7 @@ function Metric({ label, rate }: { label: string; rate: { k: number; n: number; 
     <div className="scout-metric">
       <span>{label}</span>
       <b>{rate.n ? pctText(rate.pct) : '–'}</b>
-      <small>{rate.n ? `${rate.k} of ${rate.n}` : 'None yet'}</small>
+      <small>{rate.n ? ofText(rate.k, rate.n) : 'None yet'}</small>
     </div>
   )
 }

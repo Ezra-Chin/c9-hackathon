@@ -7,7 +7,8 @@ import { Overview } from './Overview'
 import { Habits } from './Habits'
 import { useInsights } from './useInsights'
 import { MIN_MAPS, rankMaps } from './mapRank'
-import { plural } from '../../lib/text'
+import { leagueText } from './leagueText'
+import { ofText, plural } from '../../lib/text'
 import './team.css'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
@@ -167,19 +168,24 @@ function TabBody({ teamId, team, fullTeam, stats, route }: { teamId: string; tea
 }
 
 function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
-  const { best } = rankMaps(team.map_pool) // Wilson-ranked: 10-4 beats 3-1
+  const { best } = rankMaps(team.map_pool) // the one best-map rule (mapRank.ts)
   const { note } = usePatch()
   const insights = useInsights(team.team.id)
   const league = insights?.baseline.sides
-  // same wording on both sides: "250 of 475 rounds · league 52%"
-  const sideSub = (s: SideStat, lg: number | null | undefined) => `${s.won.toLocaleString()} of ${plural(s.played, 'round')}${lg == null ? '' : ` · league ${pctText(lg)}`}`
+  // same wording on both sides: "250 of 475 rounds", then "league 52%" on its own line (never wrapped mid-phrase)
+  const sideSub = (s: SideStat, lg: number | null | undefined) => (
+    <>
+      <span className="stat-line">{ofText(s.won, s.played, 'round')}</span>
+      {lg != null && <span className="stat-line">league {pctText(lg)}</span>}
+    </>
+  )
   const events = team.sample.events
   return (
     <>
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            Team report · {team.team.league} · {team.team.region}
+            Team report · {leagueText(team.team)}
           </div>
           <h1>{team.team.name}</h1>
           <p className="lede">
@@ -208,11 +214,11 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           k="Map win rate"
           v={team.sample.maps < MIN_MAPS ? '–' : pctText(team.record.win_pct)}
           tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
-          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : 'No map played 3+ times yet'}
+          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : 'Too few maps to rank'}
         />
         <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
         <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />
-        <Stat k="Pistols won" v={pctText(team.rounds.pistols.pct)} sub={`${team.rounds.pistols.won} of ${plural(team.rounds.pistols.played, 'round')}`} />
+        <Stat k="Pistols won" v={pctText(team.rounds.pistols.pct)} sub={ofText(team.rounds.pistols.won, team.rounds.pistols.played, 'round')} />
       </section>
 
 

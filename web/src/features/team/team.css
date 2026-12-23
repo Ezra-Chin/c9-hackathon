@@ -10,9 +10,9 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .pool-row > span:nth-child(2) { color: var(--muted); }
 .pool-row-head { padding-top: 8px; padding-bottom: 6px; color: var(--dim); font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .pool-map { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.pool-map i { flex: none; width: 52px; height: 28px; border-radius: 5px; background: var(--panel-2) center / cover; }
+.pool-map i { flex: none; width: 52px; height: 28px; border-radius: 4px; background: var(--panel-2) center / cover; }
 .pool-win { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-.pool-win .bar { flex: 1; max-width: 110px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.pool-win .bar { flex: 1; max-width: 110px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .pool-win .bar span { display: block; height: 100%; }
 .pool-win .bar .good { background: var(--accent); }
 .pool-win .bar .bad { background: var(--warm); }
@@ -21,3 +21,19 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .pool-win b.good { color: var(--accent); }
 .pool-win b.bad { color: var(--warm); }
 .pool-win b.few { color: var(--muted); font-weight: 500; }
+
+/* Recent results: the event name moves to its own line whole (never broken mid-name), cut with … if still too long */
+.result-event { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* Roster: one line of agent icons (3 + a "+N" chip) and one line of "45 maps · last seen Aug 30, 2025" */
+.roster-agents { flex: none; flex-wrap: nowrap; }
+.roster-more { color: var(--muted); font-size: 12px; }
+.roster-seen { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster-row .roster-who { flex: 1; }
+.roster-who > div { min-width: 0; }
+
+/* stat card sub lines: one fact per line, never wrapped mid-phrase */
+.ov-stats .stat-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the small-sample tag stays one piece next to a map name */
+.pool-map .sample-warn { flex: none; white-space: nowrap; }
