@@ -42,9 +42,11 @@ export function agentColor(agent: string): string {
   return `hsl(${h} 75% 65%)`
 }
 
-// Team colors on the map: the team you're scouting from = Cloud9 sky blue, the other team = red.
+// Team colors in the Match Viewer: the scouted team = Cloud9 sky blue, the opponent = red, whatever the point of
+// view. Agents are told apart by their icon, never by color, so an opponent's Neon is never blue.
 export const US = '#00aeef'
 export const THEM = '#ff5a3c'
+export const teamColor = (teamId: string | null | undefined, scouted: string) => (teamId === scouted ? US : THEM)
 
 
 /** "Cypher (sarie)": agent first, player second (tooltips and plain-text labels). */

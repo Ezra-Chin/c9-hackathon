@@ -2,7 +2,8 @@
 // (#/team/{id}/matches/{seriesId}/{gameNo}?r=7); the round lives in the URL, the rest is local state.
 
 import { useEffect, useState } from 'react'
-import { agentColor, THEM, US } from './agents'
+import { teamColor } from './agents'
+import { AgentIcon } from '../../components/ui'
 import { MatchMap } from './MatchMap'
 import { itemTime, type Layer, type Selection } from './selection'
 import { Details, FirstContactList, RoundStory } from './RoundStory'
@@ -46,8 +47,10 @@ export function GameView({
     setPlaying(false)
   }
 
-  const us = game.teams.some((t) => t.id === team) ? team : game.teams[0].id
-  const them = game.teams.find((t) => t.id !== us)
+  // scouted = colors and shapes (blue circles vs red diamonds), fixed; us = the point of view (won / lost, side)
+  const scouted = game.teams.some((t) => t.id === teamId) ? teamId : game.teams[0].id
+  const teams = [...game.teams].sort((a) => (a.id === scouted ? -1 : 1))
+  const us = game.teams.some((t) => t.id === team) ? team : scouted
   const r = round !== 'all' ? (game.rounds.find((x) => x.n === round) ?? game.rounds[0]) : null
   // the whole buy phase is one step on the slider (its length includes pauses, see clock())
   const tMin = r && (r.buyPhase > 0 || r.casts.some((c) => c.t < 0)) ? -1 : 0
@@ -110,8 +113,8 @@ export function GameView({
       </div>
       <div className="mv-from">
         <span className="filter-label">POINT OF VIEW</span>
-        <div className="seg" title="Whose rounds are won/lost, circles vs diamonds">
-          {game.teams.map((t) => (
+        <div className="seg" title="Whose rounds are won or lost">
+          {teams.map((t) => (
             <button key={t.id} className={t.id === us ? 'on' : ''} onClick={() => setTeam(t.id)}>
               {t.name}
               {t.id !== teamId && ' (opponent)'}
@@ -148,7 +151,7 @@ export function GameView({
             layers={layers}
             hidden={hidden}
             time={shownTime}
-            us={us}
+            us={scouted}
             selected={selected}
             onSelect={select}
           />
@@ -164,12 +167,11 @@ export function GameView({
           )}
 
           <div className="mv-legend">
-            <span>
-              <i className="mv-shape circle" style={{ background: US }} /> {game.teams.find((t) => t.id === us)?.name}
-            </span>
-            <span>
-              <i className="mv-shape diamond" style={{ background: THEM }} /> {them?.name}
-            </span>
+            {teams.map((t) => (
+              <span key={t.id}>
+                <i className={`mv-shape ${t.id === scouted ? 'circle' : 'diamond'}`} style={{ background: teamColor(t.id, scouted) }} /> {t.name}
+              </span>
+            ))}
             <span>
               <b className="mv-x">✕</b> death · <i className="mv-ring" /> involved in first contact
             </span>
@@ -178,18 +180,18 @@ export function GameView({
             </span>
           </div>
 
-          <AgentToggles game={game} us={us} hidden={hidden} setHidden={setHidden} />
+          <AgentToggles game={game} scouted={scouted} hidden={hidden} setHidden={setHidden} />
         </div>
 
         {/* ---------------- story column */}
         <div className="mv-side">
-          <Details game={game} sel={selected} us={us} />
+          <Details game={game} sel={selected} us={scouted} />
           <div className="card mv-story-card">
             <h3>{r ? 'Round story' : 'First contact, every round'}</h3>
             {r ? (
-              <RoundStory game={game} round={r} us={us} hidden={hidden} time={shownTime} selected={selected} onSelect={select} />
+              <RoundStory game={game} round={r} us={scouted} hidden={hidden} time={shownTime} selected={selected} onSelect={select} />
             ) : (
-              <FirstContactList game={game} us={us} selected={selected} onSelect={select} onOpen={(n) => onRound(n)} />
+              <FirstContactList game={game} us={us} scouted={scouted} selected={selected} onSelect={select} onOpen={(n) => onRound(n)} />
             )}
           </div>
         </div>
@@ -245,14 +247,14 @@ function economyText(game: GameFile, r: Round): string {
   return parts.some(Boolean) ? ` · ${parts.filter(Boolean).join(' vs ')}` : ''
 }
 
-function AgentToggles({ game, us, hidden, setHidden }: { game: GameFile; us: string; hidden: Set<string>; setHidden: (s: Set<string>) => void }) {
+function AgentToggles({ game, scouted, hidden, setHidden }: { game: GameFile; scouted: string; hidden: Set<string>; setHidden: (s: Set<string>) => void }) {
   const toggle = (pid: string) => {
     const next = new Set(hidden)
     if (next.has(pid)) next.delete(pid)
     else next.add(pid)
     setHidden(next)
   }
-  const teams = [...game.teams].sort((a) => (a.id === us ? -1 : 1))
+  const teams = [...game.teams].sort((a) => (a.id === scouted ? -1 : 1))
   return (
     <div className="mv-agents">
       {teams.map((t) => {
@@ -262,7 +264,7 @@ function AgentToggles({ game, us, hidden, setHidden }: { game: GameFile; us: str
         return (
           <div key={t.id} className="mv-agent-team">
             <div className="filter-label">
-              <i className={`mv-shape ${t.id === us ? 'circle' : 'diamond'}`} style={{ background: t.id === us ? US : THEM }} /> {t.name}
+              <i className={`mv-shape ${t.id === scouted ? 'circle' : 'diamond'}`} style={{ background: teamColor(t.id, scouted) }} /> {t.name}
               <button
                 className="mv-mini"
                 onClick={() => {
@@ -280,8 +282,8 @@ function AgentToggles({ game, us, hidden, setHidden }: { game: GameFile; us: str
                 .map(([id, p]) => (
                   <label key={id} className={hidden.has(id) ? 'off' : ''}>
                     <input type="checkbox" checked={!hidden.has(id)} onChange={() => toggle(id)} />
-                    <i className={`mv-shape ${t.id === us ? 'circle' : 'diamond'}`} style={{ background: agentColor(p.agent) }} />
-                    <b style={{ color: agentColor(p.agent) }}>{p.agentName}</b> <span className="who-player">{p.name}</span>
+                    <AgentIcon agent={p.agent} size={20} />
+                    <b style={{ color: teamColor(t.id, scouted) }}>{p.agentName}</b> <span className="who-player">({p.name})</span>
                   </label>
                 ))}
             </div>

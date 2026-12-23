@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { layoutCallouts, overlaps, type Box } from '../../lib/calloutLayout'
-import { agentColor, THEM, US, whoText } from './agents'
+import { AGENTS } from '../../lib/data'
+import { THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
 import { clock, type Cast, type GameFile, type Round, type XY } from './types'
 
@@ -13,7 +14,7 @@ interface Props {
   layers: Record<Layer, boolean>
   hidden: Set<string> // player ids whose agent is toggled off
   time: number // only events at or before this round time are drawn (single-round mode)
-  us: string // team id we're scouting from
+  us: string // the scouted team: blue circles; the opponent: red diamonds (whatever the point of view)
   selected: Selection | null
   onSelect: (s: Selection) => void
 }
@@ -56,7 +57,7 @@ function Cross({ xy, color, size = 9, width = 3.2 }: { xy: XY; color: string; si
 }
 
 export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, selected, onSelect }: Props) {
-  const teamColor = (teamId: string | null | undefined) => (teamId === us ? US : THEM)
+  const teamColor = (teamId: string | null | undefined) => (teamId === us ? US : THEM) // see agents.ts
   const player = (pid: string) => game.players[pid]
   const visibleAt = (t: number) => allRounds || t <= time
   const shown = (pid: string) => !hidden.has(pid)
@@ -75,10 +76,12 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     const castNode = (c: Cast, emphasise: boolean) => {
       const pl = player(c.p)
       if (!pl) return null
-      const color = agentColor(pl.agent)
+      const color = teamColor(pl.team)
       const [x, y] = P(c.xy)
       const small = allRounds
-      const rad = small ? 5 : 8
+      // one round: a bigger marker with the agent's icon in it; all rounds: small team dots
+      const icon = small ? null : AGENTS[pl.agent]?.icon
+      const rad = small ? 5 : icon ? 13 : 8
       const isSel = selected?.kind === 'cast' && selected.round === r.n && selected.id === c.id
       return (
         <g key={`c${r.n}-${c.id}`} className="mv-hit" onClick={() => onSelect({ kind: 'cast', round: r.n, id: c.id })} opacity={small ? 0.8 : 1}>
@@ -99,6 +102,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
           ) : (
             <rect x={x - rad * 0.85} y={y - rad * 0.85} width={rad * 1.7} height={rad * 1.7} transform={`rotate(45 ${x} ${y})`} fill={color} stroke={isSel ? '#fff' : '#04070b'} strokeWidth={isSel ? 3 : 2} />
           )}
+          {icon && <image href={icon} x={x - 10} y={y - 10} width={20} height={20} clipPath="url(#mv-icon-clip)" className="mv-nohit" />}
         </g>
       )
     }
@@ -212,6 +216,11 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     <div className="mv-minimap">
       <img className="mv-base" src={game.map.image} alt={`${game.map.name} minimap`} />
       <svg viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">
+        <defs>
+          <clipPath id="mv-icon-clip" clipPathUnits="objectBoundingBox">
+            <circle cx={0.5} cy={0.5} r={0.5} />
+          </clipPath>
+        </defs>
         {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 15, labels, markers).map((c) => (
           <text key={c.name} x={c.x * S} y={c.y * S} className="mv-callout" textAnchor="middle" dominantBaseline="central">
             {c.name}
