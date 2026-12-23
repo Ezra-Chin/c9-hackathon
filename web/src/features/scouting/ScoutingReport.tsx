@@ -3,7 +3,7 @@ import { agentName, mapName, pctText, shortDate, type MapPoolEntry, type StatsFi
 import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../../lib/insights'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
-import { fewMaps, rankMaps } from '../team/mapRank'
+import { fewMaps, rankMaps, sweepText } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
 import { leagueText } from '../team/leagueText'
 import { topAgent } from '../team/topAgent'
@@ -37,9 +37,9 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const loading = !report || stats === undefined
   const { best, worst } = rankMaps(team.map_pool)
   const findings = keyFindings(report?.insights) // the same three, same order, as the Overview's Top habits
-  const players = stats ? topPlayers(stats.players, 5) : []
+  const players = stats ? topPlayers(stats.players, team.sample.maps, 5) : []
   const operator = stats?.weapons?.operator
-  const holders = stats ? operatorHolders(stats.players, operator) : []
+  const holders = stats ? operatorHolders(stats.players) : []
   const playerRounds = stats?.players.reduce((total, player) => total + player.rounds, 0) ?? 0
   const operatorRounds = stats?.players.reduce((total, player) => total + player.op_rounds, 0) ?? 0
   const overallOperatorPct = playerRounds ? (100 * operatorRounds) / playerRounds : null
@@ -67,73 +67,75 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
           </div>
         </header>
 
+        {/* two stacks, each card as tall as its content: a short card (a few maps) no longer leaves a hole inside it */}
         <div className="scout-grid">
-          <section className="scout-panel">
-            <SectionTitle title="Map win rates" />
-            {best ? (
-              <>
-                <div className="scout-map-pair">
-                  <MapRate label="Best" entry={best} tone="good" />
-                  {worst && <MapRate label="Weakest" entry={worst} tone="bad" />}
+          <div className="scout-col">
+            <section className="scout-panel">
+              <SectionTitle title="Map win rates" />
+              {best ? (
+                <>
+                  <div className="scout-map-pair">
+                    <MapRate label="Best" entry={best} tone="good" />
+                    {worst && <MapRate label="Weakest" entry={worst} tone="bad" />}
+                  </div>
+                  <MapList pool={team.map_pool} />
+                </>
+              ) : (
+                <>
+                  <p className="scout-empty">{sweepText(team.record) ?? 'Too few maps to pick a best and weakest'}</p>
+                  <MapList pool={team.map_pool} />
+                </>
+              )}
+            </section>
+            <OperatorPanel
+              stats={stats}
+              holders={holders}
+              operator={operator}
+              overallPct={overallOperatorPct}
+              sideRounds={{ attack: team.rounds.attack.played, defense: team.rounds.defense.played }}
+            />
+          </div>
+          <div className="scout-col">
+            <section className="scout-panel scout-findings">
+              <SectionTitle title="Key findings" detail="vs the league" />
+              {report === undefined ? (
+                <p className="scout-empty">Loading key findings…</p>
+              ) : report.insights === null ? (
+                <p className="scout-empty">Key findings are unavailable from the local API.</p>
+              ) : findings.length ? (
+                <ol className="scout-finding-list">
+                  {findings.map((finding) => (
+                    <li key={finding.key}>
+                      <b>{finding.head}</b>
+                      <span>{finding.evidence}</span>
+                      {finding.stat.conf && <small>{SURE[finding.stat.conf]}</small>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="scout-empty">Nothing stands out from the league yet.</p>
+              )}
+            </section>
+            <section className="scout-panel">
+              <SectionTitle title="Spike, post-plant & retake" />
+              {report === undefined ? (
+                <p className="scout-empty">Loading spike statistics…</p>
+              ) : report.spike === null ? (
+                <p className="scout-empty">Spike statistics are unavailable from the local API.</p>
+              ) : (
+                <div className="scout-metrics">
+                  <Metric label="Plant rate" rate={spike!.plant} />
+                  <Metric label="Post-plant win" rate={spike!.postPlant} />
+                  <Metric label="Retake win" rate={spike!.retake} />
+                  <div className="scout-metric">
+                    <span>Most common plant site</span>
+                    <b>{spike!.topSite ? `${spike!.topSite.site} · ${pctText(spike!.topSite.pct)}` : 'No plants recorded'}</b>
+                    {spike!.topSite && <small>{ofText(spike!.topSite.count, spike!.plant.k, 'plant')}</small>}
+                  </div>
                 </div>
-                <MapList pool={team.map_pool} />
-              </>
-            ) : (
-              <>
-                <p className="scout-empty">Too few maps to pick a best and weakest</p>
-                <MapList pool={team.map_pool} />
-              </>
-            )}
-          </section>
-
-          <section className="scout-panel scout-findings">
-            <SectionTitle title="Key findings" detail="vs the league" />
-            {report === undefined ? (
-              <p className="scout-empty">Loading key findings…</p>
-            ) : report.insights === null ? (
-              <p className="scout-empty">Key findings are unavailable from the local API.</p>
-            ) : findings.length ? (
-              <ol className="scout-finding-list">
-                {findings.map((finding) => (
-                  <li key={finding.key}>
-                    <b>{finding.head}</b>
-                    <span>{finding.evidence}</span>
-                    {finding.stat.conf && <small>{SURE[finding.stat.conf]}</small>}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="scout-empty">Nothing stands out from the league yet.</p>
-            )}
-          </section>
-
-          <OperatorPanel
-            stats={stats}
-            holders={holders}
-            operator={operator}
-            overallPct={overallOperatorPct}
-            sideRounds={{ attack: team.rounds.attack.played, defense: team.rounds.defense.played }}
-          />
-
-          <section className="scout-panel">
-            <SectionTitle title="Spike, post-plant & retake" />
-            {report === undefined ? (
-              <p className="scout-empty">Loading spike statistics…</p>
-            ) : report.spike === null ? (
-              <p className="scout-empty">Spike statistics are unavailable from the local API.</p>
-            ) : (
-              <div className="scout-metrics">
-                <Metric label="Plant rate" rate={spike!.plant} />
-                <Metric label="Post-plant win" rate={spike!.postPlant} />
-                <Metric label="Retake win" rate={spike!.retake} />
-                <div className="scout-metric">
-                  <span>Most common plant site</span>
-                  <b>{spike!.topSite ? `${spike!.topSite.site} · ${pctText(spike!.topSite.pct)}` : 'No plants recorded'}</b>
-                  {spike!.topSite && <small>{ofText(spike!.topSite.count, spike!.plant.k, 'plant')}</small>}
-                </div>
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          </div>
 
           <section className="scout-panel scout-players">
             <SectionTitle title="Top players" />

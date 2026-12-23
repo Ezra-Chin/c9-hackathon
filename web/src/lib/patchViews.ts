@@ -146,7 +146,7 @@ export function combineTeam(team: TeamFile, slices: TeamPatchSlice[], history: R
     map_pool,
     agents: ranked(agents).map(([agent, picks]) => ({ agent, picks })),
     roster: [...roster.entries()]
-      .map(([id, e]) => ({ id, name: e.name, maps: e.maps, current: current.has(id), last_seen: e.last, agents: ranked(e.agents).slice(0, 4).map(([agent, n]) => ({ agent, maps: n })) }))
+      .map(([id, e]) => ({ id, name: e.name, maps: e.maps, current: current.has(id), last_seen: e.last, agents: ranked(e.agents).map(([agent, n]) => ({ agent, maps: n })) }))
       .sort((a, b) => Number(!a.current) - Number(!b.current) || b.maps - a.maps),
     recent: history.slice(0, 10),
     history,

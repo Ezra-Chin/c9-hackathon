@@ -19,10 +19,14 @@ import { heatCells, topSpots } from './weaponCube'
 import { usePatch } from '../../lib/patchContext'
 import { num, ofText, plural, pluralWord } from '../../lib/text'
 import { AggressionPanel } from './AggressionPanel'
+import { mainAgent } from '../../lib/playerLabel'
 
 type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SHORT: Record<string, string> = { operator: 'Op' }
+
+/** A player's most-played agent in the current scope (the naming rule); undefined without agent data. */
+const mainAgentOf = (stats: StatsFile, pid: string) => mainAgent(stats.players.find((p) => p.id === pid)?.agents ?? []) ?? undefined
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 /** Under this many kills with a gun (whole team) the tab lists the kills instead of building style / timing reads. */
@@ -97,6 +101,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const cube = o.cube
   const G = weaponName(gun)
   const g = SHORT[gun] ?? G // "Op held on attack", as on Overview and the report
+  const heldOnWord = SHORT[gun] ? `${SHORT[gun]} on` : 'Held on' // stat labels: "Op on defense", "Held on defense"
   const id = team.team.id
   const rounds = (o.rounds.attacker ?? 0) + (o.rounds.defender ?? 0)
   const player = o.players.some((p) => p.id === query.player) ? query.player : ''
@@ -132,12 +137,9 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
     return { rounds: sum(hs, (r) => r[3]), op: sum(hs, (r) => r[4]) }
   }
   const opRounds = sum(held, (r) => r[4])
-  // every row is labelled with the agent the player's kills with this gun came on (most of them; ties by name), so
-  // mitch reads "KAY/O (mitch)" here even though he mains Breach; a player who held the gun without a kill falls back
-  // to their main (most-played) agent
-  const agentOf = (pid: string) =>
-    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
-    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
+  // the naming rule (lib/playerLabel.ts): every player list / read names a player by their most-played agent, whatever
+  // agent they had this gun on; only a single kill row shows the agent actually used
+  const agentOf = (pid: string) => mainAgentOf(stats, pid)
   const roster = withHolders(o, stats)
   const nameOf = (pid: string) => roster.find((p) => p.id === pid)?.name ?? '?'
 
@@ -253,13 +255,18 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         )}
       </section>
 
+      {/* labels fit one line at 1280 for every gun: "Op on defense" (the Op's short name) or "Held on defense" */}
       <section className="stats">
-        <Stat k={fbOnly ? `${G} first kills` : `${G} kills`} v={num(kills)} sub={`${num(bySide('defender'))} on defense · ${num(bySide('attacker'))} on attack`} tone="accent" />
-        <Stat k="First kills" v={num(firstKills)} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${plural(opKills, `${G} kill`)}` : `no ${G} kills`} />
-        <Stat k={`${g} held on defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${ofText(def.op, def.rounds, 'defense round')}${player ? ` (${nameOf(player)})` : ''}`} />
-        <Stat k={`${g} held on attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${ofText(atk.op, atk.rounds, 'attack round')}${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={fbOnly ? 'First kills' : `${G} kills`} v={num(kills)} sub={`${num(bySide('defender'))} on defense · ${num(bySide('attacker'))} on attack`} tone="accent" />
+        {fbOnly ? (
+          <Stat k={`${G} kills`} v={num(opKills)} sub={opKills ? `${pctText((100 * firstKills) / opKills)} first kills` : `no ${G} kills`} />
+        ) : (
+          <Stat k="First kills" v={num(firstKills)} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${plural(opKills, `${G} kill`)}` : `no ${G} kills`} />
+        )}
+        <Stat k={`${heldOnWord} defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${ofText(def.op, def.rounds, 'defense round')}${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={`${heldOnWord} attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${ofText(atk.op, atk.rounds, 'attack round')}${player ? ` (${nameOf(player)})` : ''}`} />
         <Stat
-          k={fbOnly ? `First kills per ${G} round` : `Kills per ${G} round`}
+          k={fbOnly ? 'First kill rate' : 'Kill rate'} /* per round holding the gun: the sub says so */
           v={opRounds ? (kills / opRounds).toFixed(2) : '–'}
           sub={`${plural(kills, fbOnly ? 'first kill' : 'kill')} in ${plural(opRounds, `${G} round`)}`}
         />
@@ -444,9 +451,7 @@ function FewKills({ team, stats, gun, o }: { team: TeamFile; stats: StatsFile; g
       return { ...p, all: sum(pk, (r) => r[5]), fb: sum(pk, (r) => (r[3] ? r[5] : 0)), held: sum(ph, (r) => r[4]), played: sum(ph, (r) => r[3]) }
     })
     .sort((a, b) => b.all - a.all || b.held - a.held)
-  const agentOf = (pid: string) =>
-    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
-    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
+  const agentOf = (pid: string) => mainAgentOf(stats, pid) // grouped rows too; only the single kill rows show the agent used
   const kills = (local ?? []).filter((k) => inSel(sel, k.patch)).sort((a, b) => b.date.localeCompare(a.date) || b.round - a.round)
   // without the local API: the same kills, grouped from the count cube
   const grouped = new Map<string, { p: string; map: string; side: Side; n: number; fb: number }>()

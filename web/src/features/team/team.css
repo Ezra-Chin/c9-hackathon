@@ -30,6 +30,11 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .roster-row .roster-who { flex: 1; }
 .roster-who > div { min-width: 0; }
 
+/* Roster + Recent results end on one line: both cards stretch to the taller one and their rows share the height */
+.two-col.ov-people { align-items: stretch; }
+.ov-people > .card { display: flex; flex-direction: column; }
+.ov-people .roster-row, .ov-people .result-row { flex: 1 0 auto; }
+
 /* stat card sub lines: one fact per line, never wrapped mid-phrase */
 .ov-stats .stat-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

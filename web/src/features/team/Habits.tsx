@@ -25,6 +25,7 @@ import { gamesOnPatches, scopedSummary } from '../utility/utilityScope'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import type { Layer } from '../playbook/types'
 import { rankMaps } from './mapRank'
+import { topAgent } from './topAgent'
 import { evidence, WEAK_EVIDENCE, type Evidence } from './habitScore'
 import type { Finding, InsightsFile } from '../../lib/insights'
 import { num, ofText, plural } from '../../lib/text'
@@ -134,7 +135,6 @@ function findingCard(id: string, f: Finding, patches: string): Card {
     // a low-confidence finding says so once, in the tag
     sample: f.stat.conf && f.stat.conf !== 'low' ? SURE[f.stat.conf] : '',
     small: f.stat.conf === 'low' || !f.stat.conf,
-    warn: 'could be chance',
     link: href(id, f.link.tab, f.link.path ?? [], f.link.query ?? {}),
     linkLabel,
     stat: `${f.head}; ${f.evidence}`,
@@ -263,8 +263,8 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
   const p = op && [...op.players].sort((a, b) => b.held_rounds - a.held_rounds)[0]
   if (!op || !p || p.held_rounds < 5) return null
   const topMap = Object.entries(op.maps).sort((a, b) => b[1].kills - a[1].kills)[0]?.[0]
-  // named by the agent they took the Op on most (as on Weapons): "Vyse (jid)"
-  const agent = Object.entries(p.agents).sort((a, b) => b[1] - a[1])[0]?.[0]
+  // named by their most-played agent (the naming rule), not the agent they had the Op on
+  const agent = topAgent(stats.players.find((s) => s.id === p.id)?.agents ?? [])
   const who = agent ? `${agentName(agent)} (${p.name})` : p.name
   return {
     kicker: 'Operator',
