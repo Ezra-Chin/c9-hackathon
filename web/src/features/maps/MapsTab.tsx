@@ -43,8 +43,8 @@ export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: St
       </section>
     )
   }
-  // first contact defaults to one side (both sides blur attack and defense spots into one blob)
-  const side: Side = query.side === 'all' || query.side === 'attacker' ? query.side : 'defender'
+  // first contact defaults to both sides, so its % matches the "First contact" card in the header
+  const side: Side = query.side === 'attacker' || query.side === 'defender' ? query.side : 'all'
   return <MapPage team={team} stats={stats} map={map} side={side} query={query} />
 }
 
@@ -62,7 +62,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
   const fc: FirstContactSide | undefined = (stats ? firstContactByType(stats, sel, fcRt, map) : undefined)?.[side]
   const fcCount = stats ? firstContactCounts(stats, sel, map, side) : undefined
   const small = m.played < SMALL_MAPS
-  const setSide = (s: Side) => navigate(href(id, 'maps', [map], { ...query, view: undefined, side: s === 'defender' ? undefined : s }), true)
+  const setSide = (s: Side) => navigate(href(id, 'maps', [map], { ...query, view: undefined, side: s === 'all' ? undefined : s }), true)
   const setFcRt = (v: RoundTypeFilter) => navigate(href(id, 'maps', [map], { ...query, view: undefined, fcrt: v === 'all' ? undefined : v }), true)
 
   return (
@@ -121,7 +121,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
             <div className="fc-filter">
               <span className="filter-label">SIDE</span>
               <div className="seg">
-                {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
+                {(['all', 'attacker', 'defender'] as Side[]).map((s) => (
                   <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
                     {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
                   </button>
