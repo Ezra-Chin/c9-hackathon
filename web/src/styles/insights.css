@@ -35,11 +35,10 @@
 #spike { scroll-margin-top: 120px; }
 
 /* ---------- weapons: timing and aggression */
-.aggr-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid #16324a; font-size: 14px; }
+.aggr-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-top: 1px solid #16324a; font-size: 14px; }
 .eyebrow + .aggr-read { border-top: none; padding-top: 6px; }
-.aggr-where { white-space: nowrap; }
-.aggr-where .style-tag { font-size: 12.5px; }
-.aggr-detail { color: #c4cfdb; }
+.aggr-say { color: #d3dce6; cursor: help; }
+.aggr-count { margin-left: auto; white-space: nowrap; }
 .aggr-legend { display: flex; gap: 14px; align-items: center; }
 .aggr-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .aggr-legend .tseg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
@@ -51,13 +50,25 @@
 .tbar-wrap { position: relative; display: block; }
 .tbar-tick { position: absolute; top: -6px; width: 2px; height: 32px; background: linear-gradient(#fff 0 5px, transparent 5px 27px, #fff 27px); opacity: .85; transform: translateX(-1px); } /* notches above and below the bar, clear of the % labels */
 .op-time .side-n { white-space: nowrap; }
+/* map card header: the title never wraps; the counts sit beside it, or drop below it when there's no room */
+.op-map-head { flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.op-map-head h2 { white-space: nowrap; }
+.op-map-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* gun player rows: fixed, right-aligned columns so "picked up" or a short count never shifts the others */
+.op-cols { flex-wrap: nowrap; }
+.op-cols > span { text-align: right; white-space: nowrap; }
+.op-c-k { min-width: 64px; }
+.op-c-f { min-width: 52px; }
+.op-c-r { min-width: 190px; }
+.op-c-s { min-width: 104px; }
 /* a gun with only a few kills: one row per kill, opens that round */
 a.few-kill { color: inherit; }
 a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .few-kill > span:first-child { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .few-kill .accent { color: var(--accent); }
 .aggr-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1.6fr) 72px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
-.aggr-row:first-of-type { border-top: none; }
+.aggr-row:first-of-type, .aggr-group + .aggr-row { border-top: none; }
+.aggr-group { margin-top: 10px; padding: 12px 0 2px; border-top: 1px solid var(--border); font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .aggr-who { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
 .aggr-n { white-space: nowrap; }
 .aggr-row .style-tag { text-align: right; cursor: help; }

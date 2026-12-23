@@ -1,9 +1,9 @@
 // Weapons tab → "Timing and aggression": for the chosen gun, how each player's kills split over Early / Mid / Late
 // (0-20 s / 20-40 s / 40 s+) and how many were Forward ("aggressive" in the data: shot from further forward than the
 // league's median kill with that gun on that map and side; pipeline/queries/aggression.py) or Deep. Three levels:
-//   1. "The read": one line each ("Jett (OXY) Haven · Deep · defense  8 of 10 kills from a deep spot · early-heavy: 4 of
-//      10 in the first 20s (most players 28%)"), from the strongest player x spot rows on the chosen map, else from
-//      player-level numbers; counts out of the total, never two percentages that look like they should add up;
+//   1. "The read": one plain sentence each ("Jett (OXY) plays the Op from deep spots on Haven defense, more often in the
+//      first 20s than most players."; the counts in its tooltip), from the strongest player x spot rows on the chosen
+//      map, else from player-level numbers;
 //   2. per player on every map (enough kills for a real read), each next to its league baseline;
 //   3. on the chosen map: the whole team, each player (these add up to the team), then per player x spot.
 // Follows the page's player / side / first-kills filters and the patch filter (the cube is per patch).
@@ -135,22 +135,34 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
     return a == null ? 0 : (Math.abs(a - 50) / 50) * Math.sqrt(r.agg + r.pas)
   }
   const killNoun = fbOnly ? 'first kill' : 'kill' // singular: plural(n, killNoun)
-  // one line per read: "Haven · Deep · defense — 8 of 10 kills from deep spots · early-heavy: 4 of 10 in the first 20s (most players 28%)"
-  const readLine = (r: Row) => {
+  // when the kills come: the biggest bucket if it holds more than half, else a bucket that stands out against the
+  // league, else nothing
+  const whenText = (r: Row) => {
+    const big = r.t.indexOf(Math.max(...r.t))
+    if (2 * r.t[big] > r.kills) return `mostly ${timePhrase(labels, big)}`
     const { i, standout } = peak(r)
+    return standout ? `more often ${timePhrase(labels, i)} than most players` : ''
+  }
+  // one plain sentence per read: "Jett (OXY) takes forward Op fights on Pearl defense, mostly after 40s."; the
+  // counts behind it in the tooltip
+  const readLine = (r: Row) => {
     const st = styleOf(r)
-    const word = timeWord(labels, i)
-    const l = r.lt?.[i]
+    const what = fbOnly
+      ? { aggressive: `gets ${g} first kills from forward spots`, passive: `gets ${g} first kills from deep spots`, mixed: `gets ${g} first kills from forward and deep spots`, unknown: `gets ${g} first kills` }[st]
+      : { aggressive: `takes forward ${g} fights`, passive: `plays the ${g} from deep spots`, mixed: `plays the ${g} from forward and deep spots`, unknown: `gets ${g} kills` }[st]
+    const where = `${r.spot ? ` at ${r.spot}` : ''} on ${r.map ? `${mapName(r.map)} ` : ''}${SIDE_WORD[r.side]}`
+    const when = whenText(r)
+    const tip = [spotCounts(r, st, killNoun), ...labels.map((lab, i) => `${timeWord(labels, i)} (${lab}): ${r.t[i]} of ${r.kills}, most players ${pctText(r.lt?.[i])}`)].join('\n')
     return (
       <>
         {r.player && <AgentWho agent={whoOf(r.player)} player={nameOf(r.player)} size={22} />}
-        <b className="aggr-where">
-          {r.spot ? `${r.spot}, ${mapName(r.map)}` : r.map ? mapName(r.map) : 'Every map'} · <span className={`style-tag ${st}`}>{STYLE_WORD[st]}</span> · {SIDE_WORD[r.side]}
-        </b>
-        <span className="aggr-detail">
-          {spotCounts(r, st, killNoun)} · {standout ? `${word.toLowerCase()}-heavy` : `mostly ${word.toLowerCase()}`}: {r.t[i]} of {r.kills} {timePhrase(labels, i)}
-          {l != null && <span className="dim"> (most players {pctText(l)})</span>}
+        <span className="aggr-say" title={tip}>
+          {r.player ? '' : 'The team '}
+          {what}
+          {where}
+          {when && `, ${when}`}.
         </span>
+        <span className="aggr-count dim small">{plural(r.kills, killNoun)}</span>
       </>
     )
   }
@@ -222,6 +234,7 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
               mapPlayers.map((r) => (
                 <AggrRow key={`${r.player}|${r.side}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={SIDE_WORD[r.side]} noun={killNoun} />
               ))}
+            {spots.length > 0 && <div className="aggr-group">By spot</div>}
             {spots.map((r) => (
               <AggrRow key={`${r.player}|${r.side}|${r.spot}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={`${r.spot} · ${SIDE_WORD[r.side]}`} noun={killNoun} />
             ))}
@@ -272,9 +285,22 @@ function TimeLegend({ labels }: { labels: string[] }) {
 
 const FEW_KILLS = 10
 
+/** Whole-number % shares that add up to 100 (largest remainder): 1/1/1 of 3 -> 34/33/33, not 33/33/33. */
+function wholeShares(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0)
+  if (!total) return counts.map(() => 0)
+  const exact = counts.map((n) => (100 * n) / total)
+  const out = exact.map(Math.floor)
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  const missing = 100 - out.reduce((a, b) => a + b, 0)
+  for (let k = 0; k < missing; k++) out[order[k][1]]++
+  return out
+}
+
 function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: string[]; agent?: string; name: string; where: string; noun: string }) {
   const st = styleOf(r)
   const known = r.agg + r.pas
+  const shown = wholeShares(r.t)
   const tagTip =
     st === 'unknown'
       ? `no known spot for ${r.kills === 1 ? 'this' : 'these'} ${plural(r.kills, noun)}`
@@ -296,7 +322,7 @@ function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: stri
         <span className="tbar">
           {r.t.map((n, i) => (
             <span key={i} className={`tseg t${i}`} style={{ width: `${(100 * n) / r.kills}%` }}>
-              {n && (100 * n) / r.kills >= 15 ? pctText((100 * n) / r.kills) : ''}
+              {n && (100 * n) / r.kills >= 15 ? `${shown[i]}%` : ''}
             </span>
           ))}
         </span>
