@@ -455,7 +455,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="map-legend">
                   {view === 'dots' ? (
                     <>
-                      <span><i style={{ background: 'var(--accent)' }} />Setup</span>
+                      <span><i style={{ background: 'var(--good)' }} />Setup</span>
                       <span><i style={{ background: 'var(--warm)' }} />Mid-round</span>
                     </>
                   ) : (

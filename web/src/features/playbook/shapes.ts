@@ -9,7 +9,7 @@ export const S = 1000
 
 export const TEAM_COLOUR: Record<Team, string> = { us: '#00aeef', them: '#ff5a3c' }
 export const TEAM_LABEL: Record<Team, string> = { us: 'Us', them: 'Them' }
-/** Arrow / zone colours: Recon's accent blue, hot red, warm orange, white, mint. */
+/** Arrow / zone colours: our team blue, their team red, warm orange, white, mint (saved on boards, so not tied to the UI theme). */
 export const PALETTE = ['#00aeef', '#ff5a3c', '#ff9a3c', '#e6edf3', '#52e6b6']
 
 export const ROLE_BG: Record<string, string> = { Duelist: '#ff9a3c', Initiator: '#69d1f5', Controller: '#8796a8', Sentinel: '#e8eef4' }

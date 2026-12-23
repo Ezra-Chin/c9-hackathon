@@ -51,7 +51,7 @@ function Cross({ xy, color, size = 9, width = 3.2 }: { xy: XY; color: string; si
   const [x, y] = P(xy)
   return (
     <g stroke={color} strokeWidth={width} strokeLinecap="round" className="mv-nohit">
-      <path d={`M${x - size} ${y - size}L${x + size} ${y + size}M${x + size} ${y - size}L${x - size} ${y + size}`} stroke="#04070b" strokeWidth={width + 2.5} />
+      <path d={`M${x - size} ${y - size}L${x + size} ${y + size}M${x + size} ${y - size}L${x - size} ${y + size}`} stroke="#0d0c0b" strokeWidth={width + 2.5} />
       <path d={`M${x - size} ${y - size}L${x + size} ${y + size}M${x + size} ${y - size}L${x - size} ${y + size}`} />
     </g>
   )
@@ -99,9 +99,9 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
             </g>
           )}
           {pl.team === us ? (
-            <circle cx={x} cy={y} r={rad} fill={color} stroke={isSel ? '#fff' : '#04070b'} strokeWidth={isSel ? 3 : 2} />
+            <circle cx={x} cy={y} r={rad} fill={color} stroke={isSel ? '#fff' : '#0d0c0b'} strokeWidth={isSel ? 3 : 2} />
           ) : (
-            <rect x={x - rad * 0.85} y={y - rad * 0.85} width={rad * 1.7} height={rad * 1.7} transform={`rotate(45 ${x} ${y})`} fill={color} stroke={isSel ? '#fff' : '#04070b'} strokeWidth={isSel ? 3 : 2} />
+            <rect x={x - rad * 0.85} y={y - rad * 0.85} width={rad * 1.7} height={rad * 1.7} transform={`rotate(45 ${x} ${y})`} fill={color} stroke={isSel ? '#fff' : '#0d0c0b'} strokeWidth={isSel ? 3 : 2} />
           )}
           {icon && <image href={icon} x={x - 10} y={y - 10} width={20} height={20} clipPath="url(#mv-icon-clip)" className="mv-nohit" />}
         </g>
@@ -129,7 +129,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
           <g key={`k${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: i })}>
             <title>{`${whoText(game, k.k)} killed ${whoText(game, k.v)} · R${r.n} ${clock(k.t)}`}</title>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={1.6} strokeOpacity={0.55} />
-            <circle cx={x1} cy={y1} r={allRounds ? 4 : 5.5} fill={col} stroke="#04070b" strokeWidth={1.5} />
+            <circle cx={x1} cy={y1} r={allRounds ? 4 : 5.5} fill={col} stroke="#0d0c0b" strokeWidth={1.5} />
             <Cross xy={k.vxy} color={teamColor(player(k.v)?.team)} size={allRounds ? 4.5 : 6} width={2.2} />
           </g>,
         )
@@ -170,9 +170,9 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
       top.push(
         <g key={`fc${r.n}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: fc.kill })}>
           <title>{`First contact R${r.n}: ${whoText(game, fcKill.k)} killed ${whoText(game, fcKill.v)}`}</title>
-          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#04070b" strokeWidth={allRounds ? 4.5 : 6} strokeOpacity={0.7} />
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#0d0c0b" strokeWidth={allRounds ? 4.5 : 6} strokeOpacity={0.7} />
           <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={allRounds ? 2.5 : 3.5} />
-          <circle cx={x1} cy={y1} r={allRounds ? 6.5 : 10} fill={col} stroke="#04070b" strokeWidth={2} />
+          <circle cx={x1} cy={y1} r={allRounds ? 6.5 : 10} fill={col} stroke="#0d0c0b" strokeWidth={2} />
           <Cross xy={fcKill.vxy} color={allRounds ? col : teamColor(player(fcKill.v)?.team)} size={allRounds ? 6 : 9} />
           {allRounds ? (
             <text x={x1} y={y1 - 10} className="mv-label mv-label-sm" textAnchor="middle">{r.n}</text>
@@ -204,7 +204,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         top.push(
           <g key={`s${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'spike', round: r.n, idx: i })}>
             <title>{s.type === 'explode' ? 'Spike exploded' : `${whoText(game, s.p)} ${s.type === 'plant' ? 'planted' : 'defused'} the spike`}</title>
-            <rect x={x - 10} y={y - 10} width={20} height={20} rx={4} transform={`rotate(45 ${x} ${y})`} fill={fill} stroke="#04070b" strokeWidth={2} />
+            <rect x={x - 10} y={y - 10} width={20} height={20} rx={4} transform={`rotate(45 ${x} ${y})`} fill={fill} stroke="#0d0c0b" strokeWidth={2} />
             <text x={x} y={y + 4.5} textAnchor="middle" className="mv-spike-letter">{letter}</text>
           </g>,
         )
