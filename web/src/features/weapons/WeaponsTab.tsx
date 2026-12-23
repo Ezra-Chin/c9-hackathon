@@ -44,9 +44,9 @@ function withHolders(o: WeaponBlock, stats: StatsFile): WeaponPlayer[] {
 /** "97 Operator rounds of 961". Kills with a gun the player never held at the end of the buy phase (picked up
  *  mid-round) have no gun rounds to count: "picked up" instead of "0 Odin rounds". */
 function GunRounds({ G, held, rounds, kills }: { G: string; held: number; rounds: number; kills: number }) {
-  if (!held && kills) return <span className="dim">picked up</span>
+  if (!held && kills) return <span className="op-c-r dim">picked up</span>
   return (
-    <span>
+    <span className="op-c-r">
       <b>{num(held)}</b> {pluralWord(held, `${G} round`)} <span className="dim small">of {num(rounds)}</span>
     </span>
   )
@@ -273,23 +273,23 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               <a href={href(id, 'players', [p.id])}>
                 <AgentWho agent={agentOf(p.id)} player={p.name} />
               </a>
-              <div className="op-nums">
+              <div className="op-nums op-cols">
                 {fbOnly ? (
-                  <span>
+                  <span className="op-c-k">
                     <b>{num(p.fb)}</b> {pluralWord(p.fb, 'first kill')} <span className="dim small">of {num(p.all)}</span>
                   </span>
                 ) : (
                   <>
-                    <span>
+                    <span className="op-c-k">
                       <b>{num(p.all)}</b> {pluralWord(p.all, 'kill')}
                     </span>
-                    <span>
+                    <span className="op-c-f">
                       <b>{num(p.fb)}</b> first
                     </span>
                   </>
                 )}
                 <GunRounds G={G} held={p.fOp} rounds={p.fRounds} kills={fbOnly ? p.fb : p.all} />
-                <span className="dim small">
+                <span className="op-c-s dim small">
                   DEF {p.def} · ATK {p.atk}
                 </span>
               </div>
@@ -473,8 +473,8 @@ function FewKills({ team, stats, gun, o }: { team: TeamFile; stats: StatsFile; g
               <a href={href(id, 'players', [p.id])}>
                 <AgentWho agent={agentOf(p.id)} player={p.name} />
               </a>
-              <div className="op-nums">
-                <span>
+              <div className="op-nums op-cols">
+                <span className="op-c-k">
                   <b>{num(p.all)}</b> {pluralWord(p.all, 'kill')}
                 </span>
                 <GunRounds G={G} held={p.held} rounds={p.played} kills={p.all} />
