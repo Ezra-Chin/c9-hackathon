@@ -383,7 +383,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${num(games.length)} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={num(data.sample.maps)} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
+                <Stat k="Maps" v={num(data.sample.maps)} sub={`${data.sample.series !== data.sample.maps ? `${plural(data.sample.series, 'match')} · ` : ''}${monthRange(data.sample.first, data.sample.last)}`} />
               )}
               <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={num(s.rounds)} sub={`used in ${ofText(s.rounds_with_cast, s.rounds)}`} />
               <Stat k={`${aName} casts`} v={num(s.casts)} />
@@ -525,12 +525,16 @@ function urlParam(key: string): string {
   return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(key) ?? ''
 }
 
-/** The read's one line under the headline: the top spot in their main part of the map (counts are on the cards). */
+/** The read's one line under the headline: the busiest callout in their main part of the map (counts are on the cards). */
 function topSpotLine(s: SideSummary): string | null {
   const top = s.regions[0]
-  // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
-  const spot = top && s.spots.find((sp) => sp.region === top.region)
-  return spot ? `Most often near ${spot.label} (${Math.round(spot.pct)}% of casts).` : null
+  if (!top) return null
+  // the callout named here sits in that same part of the map (the overall top spot can be elsewhere); Top spots can list one
+  // callout more than once (toward different places), so the read adds those up: C Main 21% + 20% reads as C Main 41%
+  const byLabel = new Map<string, number>()
+  for (const sp of s.spots) if (sp.region === top.region) byLabel.set(sp.label, (byLabel.get(sp.label) ?? 0) + sp.pct)
+  const [label, pct] = [...byLabel].sort((a, b) => b[1] - a[1])[0] ?? []
+  return label ? `Most often near ${label} (${Math.round(pct)}% of casts).` : null
 }
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
