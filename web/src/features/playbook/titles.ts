@@ -28,17 +28,15 @@ function shorten(t: string): string {
   return t.replace(/ sets up /, ' ').replace(/ in the (.+?) area\b/, ' in $1')
 }
 
-/** A new board's title from a piece of evidence: "Lotus: Vyse (Xeppaa) puts 69% of Razorvine on defense in the C site area"
- *  (map once, at the front; no "Utility setup:" kicker in front of a sentence). */
+/** A new board's title from a piece of evidence: "Vyse (Xeppaa) puts 69% of Razorvine on defense in C site" (no
+ *  "Utility setup:" kicker in front of a sentence, and no map: the board's meta line already names it). */
 export function boardTitleFor(e: Pick<EvidenceIn, 'title' | 'stat'>, map?: string): string {
   const rep = repeatedBody(e)
   let t = shorten(rep && rep.body.length >= 12 ? rep.body : e.title)
   if (!map) return t
   const name = mapName(map)
-  // "… in B site on Icebox defense" -> "… in B site on defense" (the map moves to the front)
+  // "… in B site on Icebox defense" -> "… in B site on defense"
   t = t.replace(new RegExp(`\\s+on ${esc(name)} (attack|defense)$`, 'i'), ' on $1')
-  // "… kills on Lotus, defense" / "… first kill on Lotus on defense" -> "Lotus: … kills, defense"; a map named mid-sentence ("Best on Haven: 5-3") stays put
-  const trailing = new RegExp(`\\s+(on|in) ${esc(name)}(?=(\\s+on \\w+)?\\s*([,;][^:]*)?$)`, 'i')
-  if (trailing.test(t)) return `${name}: ${t.replace(trailing, '')}`
-  return new RegExp(`\\b${esc(name)}\\b`, 'i').test(t) ? t : `${name}: ${t}`
+  // "… kills on Lotus, defense" / "… first kill on Lotus on defense" -> "… kills, defense"; a map named mid-sentence ("Best on Haven: 5-3") stays put
+  return t.replace(new RegExp(`\\s+(on|in) ${esc(name)}(?=(\\s+on \\w+)?\\s*([,;][^:]*)?$)`, 'i'), '')
 }

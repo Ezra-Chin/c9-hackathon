@@ -386,7 +386,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
             {tool === 'agent' && (
               <>
                 <TeamToggle value={side} onChange={setSide} />
-                {comp.length > 0 && (
+                {side === 'them' && comp.length > 0 && (
                   <div className="pb-palette" title={`${team.team.name}'s most played comp on ${mapName(meta.map)}`}>
                     <span className="filter-label">THEIR {mapName(meta.map).toUpperCase()} COMP</span>
                     {comp.map((a) => (
@@ -400,7 +400,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
             {tool === 'utility' && (
               <>
                 <TeamToggle value={side} onChange={setSide} />
-                {comp.length > 0 && (
+                {side === 'them' && comp.length > 0 && (
                   <div className="pb-palette" title={`${team.team.name}'s most played comp on ${mapName(meta.map)}`}>
                     <span className="filter-label">THEIR {mapName(meta.map).toUpperCase()} COMP</span>
                     {comp.map((a) => (
@@ -663,9 +663,7 @@ function SizeSlider({
   live: Record<string, () => void>
   onChange: (radius: number, record: boolean) => void
 }) {
-  if (isPoint(item.ability) || isWhole(item.ability)) {
-    return <span className="pb-range">{isWhole(item.ability) ? 'size: whole map' : 'size: no area'}</span>
-  }
+  if (isPoint(item.ability) || isWhole(item.ability)) return null
   const k = mapScale(map)
   const bar = isBar(item) // walls / strips show their full length
   const toRadius = (m: number) => (bar ? m / 2 : m) * k

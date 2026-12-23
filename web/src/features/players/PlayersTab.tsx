@@ -110,7 +110,6 @@ const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defens
 function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: PlayerStats }) {
   const profile = usePlayerProfile(team.team.id, p.id)
   const main = mainAgent(p.agents)
-  const o = profile?.opening
   const best = bestMap(p.by_map)
   return (
     <>
@@ -134,14 +133,10 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
         </div>
       </div>
       <section className="stats">
-        <Stat k="K / D / A" v={`${fmt(p.k)}/${fmt(p.d)}/${fmt(p.a)}`} sub={`K/D ${p.kd ?? '–'} · ${p.kpr ?? '–'} kills per round`} />
+        <Stat k="K / D / A" v={`${fmt(p.k)}/${fmt(p.d)}/${fmt(p.a)}`} sub={`K/D ${p.kd?.toFixed(2) ?? '–'} · ${p.kpr?.toFixed(2) ?? '–'} kills per round`} />
         <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS ${p.acs ?? '–'}`} />
-        <Stat
-          k="First kills"
-          v={p.fk}
-          sub={`${plural(p.fd, 'first death')} · ${signed(p.fk_fd)} net · ${o ? pctText(o.fk_pct) : '–'} of rounds`}
-          tone={p.fk_fd >= 0 ? 'accent' : 'warm'}
-        />
+        {/* first deaths / net / % of rounds: "How they open rounds" below */}
+        <Stat k="First kills" v={p.fk} />
         <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${ofText(p.op_rounds, p.rounds, 'round')}` : 'never held an Op at round start'} />
         {best && <Stat k="Best map" v={mapName(best.map)} sub={`${best.kpr?.toFixed(2)} kills per round · ${plural(best.maps, 'map')}`} />}
       </section>
