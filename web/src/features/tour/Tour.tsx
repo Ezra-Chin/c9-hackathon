@@ -24,6 +24,7 @@ interface Layout {
 const PAD = 6 // space around the lit element
 const GAP = 14 // between the lit area and the card
 const EDGE = 12 // keep the card this far from the window edge
+const MIN_CUT = 140 // shortest top part of a too-tall element worth lighting up
 const WAIT_MS = 6000 // how long a step waits for its element (pages load their data first)
 
 interface Props {
@@ -98,7 +99,7 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
       while (live) {
         const els = resolve(s)
         if (els.length) {
-          reveal(els[0])
+          reveal(els)
           return setFound({ i, els })
         }
         if (performance.now() - t0 > WAIT_MS) {
@@ -123,11 +124,31 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
     const side = step.side ?? 'bottom'
     let raf = 0
     let prev = ''
+    const root = document.documentElement
     const tick = () => {
       if (els.length && !els.every((e) => e.isConnected)) els = resolve(step) // re-rendered (or the coach clicked around)
-      const spot = els.length ? clipToWindow(union(els)) : null
+      let spot = els.length ? clipToWindow(union(els)) : null
       const pop = popRef.current
-      const pos = pop ? (spot ? place(spot, pop.offsetWidth, pop.offsetHeight, side) : centre(pop.offsetWidth, pop.offsetHeight)) : null
+      let pos: { top: number; left: number } | null = null
+      if (pop && !spot) pos = centre(pop.offsetWidth, pop.offsetHeight)
+      else if (pop && spot) {
+        const w = pop.offsetWidth
+        const h = pop.offsetHeight
+        pos = place(spot, w, h, side)
+        if (!pos && els[0]?.closest('.modal-backdrop')) {
+          // a modal with no room around it: slide it to the right so the card fits on its left (next frame)
+          root.classList.add('tour-shift')
+          pos = inside(spot, w, h)
+        } else if (!pos) {
+          // too big for the window: light up its top part and put the card under that
+          const cut = window.innerHeight - EDGE - h - GAP - spot.top
+          if (cut >= MIN_CUT) {
+            spot = { ...spot, height: round(cut) }
+            pos = place(spot, w, h, 'bottom')
+          }
+          pos ??= inside(spot, w, h)
+        }
+      }
       const key = JSON.stringify([spot, pos])
       if (key !== prev) {
         prev = key
@@ -136,7 +157,10 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      root.classList.remove('tour-shift')
+    }
   }, [found, step, i])
 
   // focus: into the card on each step, back to where it was when the tour closes
@@ -268,9 +292,13 @@ function resolve(s: Step): Element[] {
   return s.all ? all : all.slice(0, 1)
 }
 
-/** Bring an element on screen if it isn't (sidebar items scroll inside the sidebar). */
-function reveal(el: Element) {
-  const r = el.getBoundingClientRect()
+/** Bring the step's elements on screen if they aren't (sidebar items scroll inside the sidebar). */
+function reveal(els: Element[]) {
+  const el = els[0]
+  const rs = els.map((e) => e.getBoundingClientRect())
+  const top = Math.min(...rs.map((b) => b.top))
+  const bottom = Math.max(...rs.map((b) => b.bottom))
+  const r = { top, bottom, height: bottom - top }
   const vh = window.innerHeight
   if (el.closest('.sidebar') || getComputedStyle(el).position === 'fixed' || el.closest('.modal-backdrop')) return
   const head = document.querySelector('.team-top')?.getBoundingClientRect().bottom ?? 0 // sticky team header
@@ -298,7 +326,7 @@ function clipToWindow(b: Box): Box {
   return { top: round(top), left: round(left), width: round(Math.max(0, right - left)), height: round(Math.max(0, bottom - top)) }
 }
 
-/** Put the card on the preferred side of the lit area if it fits, else another side, else inside it near the bottom. */
+/** Put the card on the preferred side of the lit area if it fits, else another side; null if none fits. */
 function place(s: Box, w: number, h: number, pref: Side) {
   const vw = window.innerWidth
   const vh = window.innerHeight
@@ -317,7 +345,14 @@ function place(s: Box, w: number, h: number, pref: Side) {
     const p = tries[side]()
     if (p) return { top: round(p.top), left: round(p.left) }
   }
-  return { top: round(clampY(s.top + s.height - h - 24)), left: round(clampX(cx)) }
+  return null
+}
+
+/** Last resort: inside the lit area near its bottom. */
+function inside(s: Box, w: number, h: number) {
+  const top = Math.min(Math.max(EDGE, s.top + s.height - h - 24), window.innerHeight - h - EDGE)
+  const left = Math.min(Math.max(EDGE, s.left + s.width / 2 - w / 2), window.innerWidth - w - EDGE)
+  return { top: round(top), left: round(left) }
 }
 
 function centre(w: number, h: number) {

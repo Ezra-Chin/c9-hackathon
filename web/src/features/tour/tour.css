@@ -12,6 +12,8 @@
   box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
 }
 .tour-pop.centred { width: 390px; }
+/* a lit modal with no room around it slides right, so the card fits on its left */
+.tour-shift .modal-backdrop { justify-items: end; padding-right: 32px; }
 .tour-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tour-chapter { background: none; border: none; padding: 2px 0; font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .tour-chapter span { color: var(--dim); }

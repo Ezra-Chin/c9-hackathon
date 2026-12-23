@@ -309,8 +309,10 @@ export function tourSteps(team: string | null): { steps: Step[]; ctx: TourCtx } 
       chapter: 'Maps',
       id: 'spike',
       title: 'Post-plant and retakes',
-      text: 'Where they plant, and how their post-plants and retakes go. Great for anti-strat.',
-      target: '#spike',
+      text: 'How often they plant, and how their post-plants and retakes go, next to the league.',
+      // the heading and its four numbers: the whole section is taller than the window
+      target: () => [...document.querySelectorAll('main #spike > .section-head, main #spike > .stats')],
+      all: true,
       route: async () => {
         const m = await mapId()
         return m ? tab('maps', [m]) : null
@@ -374,7 +376,7 @@ export function tourSteps(team: string | null): { steps: Step[]; ctx: TourCtx } 
       chapter: 'Utility',
       id: 'util-spots',
       title: 'Top spots',
-      text: 'Their favourite spots ranked, with how often they use each one.',
+      text: 'Their favorite spots ranked, with how often they use each one.',
       target: '.util-body .spots',
       route: at('utility'),
       side: 'left',
