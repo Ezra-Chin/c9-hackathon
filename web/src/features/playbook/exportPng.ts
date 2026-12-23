@@ -11,7 +11,7 @@ import { EVIDENCE_LABEL, ROUND_LABEL, SIDE_LABEL, STATUS_LABEL, type Board } fro
 const W = 1500
 const M = 1000 // map size
 const PAD = 36
-const C = { bg: '#05080d', panel: '#0a1018', text: '#e6edf3', muted: '#8b98a8', dim: '#5d6b7c', accent: '#00aeef', warm: '#ff9a3c', border: '#1a2533' }
+const C = { bg: '#121110', panel: '#1b1a18', text: '#ede8df', muted: '#b3ab9e', dim: '#9a9285', accent: '#f0b44a', warm: '#ff7d3a', border: '#302d29' }
 const FONT = 'Inter, system-ui, sans-serif'
 const MONO = "'JetBrains Mono', ui-monospace, monospace"
 
@@ -100,7 +100,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = C.bg
   ctx.fillRect(0, 0, W, M)
-  ctx.fillStyle = '#070b11'
+  ctx.fillStyle = '#0d0c0b'
   ctx.fillRect(0, 0, M, M)
 
   // 1. minimap, tinted like .minimap img.base in index.css
@@ -143,7 +143,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
       ctx.lineJoin = 'round' // no miter spikes on A / M / V
       ctx.strokeStyle = '#000'
       ctx.strokeText(c.name.toUpperCase(), c.x * M, c.y * M)
-      ctx.fillStyle = '#8fa3b8'
+      ctx.fillStyle = '#b3ab9e'
       ctx.fillText(c.name.toUpperCase(), c.x * M, c.y * M)
     }
   }
@@ -179,7 +179,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
   }
   if (board.notes.trim()) {
     section('NOTES')
-    ctx.fillStyle = '#c4cfdb'
+    ctx.fillStyle = '#d6cfc3'
     ctx.font = `400 18px ${FONT}`
     y = wrap(ctx, board.notes.replace(/\*\*/g, '').replace(/^- /gm, '• '), x, y, w, 26, 9) + 12
   }
@@ -204,7 +204,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
       ctx.font = `600 17px ${FONT}`
       y = wrap(ctx, evidenceHeading(e), x, y, w, 23, 2)
       if (e.stat) {
-        ctx.fillStyle = '#c4cfdb'
+        ctx.fillStyle = '#d6cfc3'
         ctx.font = `400 16px ${FONT}`
         y = wrap(ctx, e.stat, x, y, w, 22, 2)
       }

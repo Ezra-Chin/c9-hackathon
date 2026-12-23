@@ -1,14 +1,14 @@
 /* Guided tour (Tour.tsx): dimmed page, one lit element, a small card beside it. */
 .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
 .tour-block { position: fixed; pointer-events: auto; }
-.tour-block.dim { background: rgba(2, 5, 9, .72); }
+.tour-block.dim { background: rgba(8, 7, 6, .72); }
 .tour-spot {
   position: fixed; border-radius: 10px; pointer-events: none;
-  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(2, 5, 9, .72);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(8, 7, 6, .72);
 }
 .tour-pop {
   position: fixed; width: 330px; max-width: calc(100vw - 24px); pointer-events: auto;
-  background: var(--panel); border: 1px solid #1b4a66; border-radius: 12px; padding: 12px 16px 12px;
+  background: var(--panel); border: 1px solid var(--accent-line); border-radius: 12px; padding: 12px 16px 12px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
 }
 .tour-pop.centred { width: 390px; }
