@@ -442,6 +442,7 @@ a.read.across h3 { color: var(--accent); }
 .ptable th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 12px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .ptable td { text-align: right; padding: 9px 10px; border-top: 1px solid var(--border); white-space: nowrap; }
 .ptable .l { text-align: left; }
+.ptable th.wrap { white-space: normal; }
 .ptable tbody tr { cursor: pointer; }
 .ptable tbody tr:hover { background: var(--panel-2); }
 .ptable tr.past { opacity: .6; }
