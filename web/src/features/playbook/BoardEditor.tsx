@@ -347,28 +347,34 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         <div className="card pb-toolbar">
           <div className="pb-tools">
             {TOOLS.map((t) => (
-              <button key={t.id} className={tool === t.id ? 'on' : ''} onClick={() => pickTool(t.id)} title={`${t.label} (${t.key}): ${t.hint}`}>
-                <span className="pb-ico">{t.icon}</span>
-                {t.label}
+              <button key={t.id} className={tool === t.id ? 'on' : ''} onClick={() => pickTool(t.id)} title={`${t.label} (${t.key}): ${t.hint}`} aria-label={t.label}>
+                <span className="pb-ico" aria-hidden>
+                  {t.icon}
+                </span>
+                <span className="pb-lbl">{t.label}</span>
               </button>
             ))}
             <span className="pb-sep" />
             <span className="pb-group">
-              <button onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">
+              <button onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
                 ↶
               </button>
-              <button onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Y)">
+              <button onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Y)" aria-label="Redo">
                 ↷
               </button>
-              <button onClick={() => items.length && history.set(() => [])} disabled={!items.length} title="Clear the drawing (Ctrl+Z brings it back)">
-                Clear
+              <button onClick={() => items.length && history.set(() => [])} disabled={!items.length} title="Clear the drawing (Ctrl+Z brings it back)" aria-label="Clear">
+                <svg className="pb-svg-ico" viewBox="0 0 24 24" aria-hidden>
+                  <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.5 11v5M13.5 11v5" />
+                </svg>
               </button>
             </span>
             <span className="pb-sep" />
-            <label className={callouts ? 'pb-check on' : 'pb-check'} title="Callout names on the minimap">
-              <input type="checkbox" checked={callouts} onChange={() => setCallouts(!callouts)} />
-              Callouts
-            </label>
+            <button className={callouts ? 'pb-toggle on' : 'pb-toggle'} aria-pressed={callouts} onClick={() => setCallouts(!callouts)} title="Callout names on the minimap" aria-label="Callouts">
+              <svg className="pb-svg-ico" viewBox="0 0 24 24" aria-hidden>
+                <path d="M4 5.5h16v10H13l-4 3.5v-3.5H4z" />
+                <path d="M8 9.5h8M8 12.5h5" />
+              </svg>
+            </button>
             <span className="pb-tools-end">
               <Shortcuts />
               <button
@@ -376,6 +382,9 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
                 onClick={() => exportBoardPng({ ...initial, ...meta, items, evidence }, mapRef.current!, callouts, team.team.name).catch((e: Error) => alert(`Couldn't export: ${e.message}`))}
                 title="Download this board as a PNG (map, layers, drawing, title and notes)"
               >
+                <svg className="pb-svg-ico" viewBox="0 0 24 24" aria-hidden>
+                  <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+                </svg>
                 Export PNG
               </button>
             </span>

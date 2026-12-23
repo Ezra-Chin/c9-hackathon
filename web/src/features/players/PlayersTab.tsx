@@ -251,8 +251,8 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
                   <span className="agent-who">
                     <AgentIcon agent={a.agent} size={26} />
                     <b>{agentName(a.agent)}</b>
+                    {a.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
                   </span>
-                  {a.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
                 </td>
                 <td>{a.maps}</td>
                 <td>{a.rounds}</td>
