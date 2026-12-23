@@ -19,10 +19,14 @@ import { heatCells, topSpots } from './weaponCube'
 import { usePatch } from '../../lib/patchContext'
 import { num, ofText, plural, pluralWord } from '../../lib/text'
 import { AggressionPanel } from './AggressionPanel'
+import { mainAgent } from '../../lib/playerLabel'
 
 type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SHORT: Record<string, string> = { operator: 'Op' }
+
+/** A player's most-played agent in the current scope (the naming rule); undefined without agent data. */
+const mainAgentOf = (stats: StatsFile, pid: string) => mainAgent(stats.players.find((p) => p.id === pid)?.agents ?? []) ?? undefined
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 /** Under this many kills with a gun (whole team) the tab lists the kills instead of building style / timing reads. */
@@ -132,12 +136,9 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
     return { rounds: sum(hs, (r) => r[3]), op: sum(hs, (r) => r[4]) }
   }
   const opRounds = sum(held, (r) => r[4])
-  // every row is labelled with the agent the player's kills with this gun came on (most of them; ties by name), so
-  // mitch reads "KAY/O (mitch)" here even though he mains Breach; a player who held the gun without a kill falls back
-  // to their main (most-played) agent
-  const agentOf = (pid: string) =>
-    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
-    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
+  // the naming rule (lib/playerLabel.ts): every player list / read names a player by their most-played agent, whatever
+  // agent they had this gun on; only a single kill row shows the agent actually used
+  const agentOf = (pid: string) => mainAgentOf(stats, pid)
   const roster = withHolders(o, stats)
   const nameOf = (pid: string) => roster.find((p) => p.id === pid)?.name ?? '?'
 
@@ -444,9 +445,7 @@ function FewKills({ team, stats, gun, o }: { team: TeamFile; stats: StatsFile; g
       return { ...p, all: sum(pk, (r) => r[5]), fb: sum(pk, (r) => (r[3] ? r[5] : 0)), held: sum(ph, (r) => r[4]), played: sum(ph, (r) => r[3]) }
     })
     .sort((a, b) => b.all - a.all || b.held - a.held)
-  const agentOf = (pid: string) =>
-    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
-    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
+  const agentOf = (pid: string) => mainAgentOf(stats, pid) // grouped rows too; only the single kill rows show the agent used
   const kills = (local ?? []).filter((k) => inSel(sel, k.patch)).sort((a, b) => b.date.localeCompare(a.date) || b.round - a.round)
   // without the local API: the same kills, grouped from the count cube
   const grouped = new Map<string, { p: string; map: string; side: Side; n: number; fb: number }>()
