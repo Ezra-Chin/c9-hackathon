@@ -10,20 +10,47 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dropdown } from '../../components/Dropdown'
 import { Heatmap } from '../../components/Heatmap'
-import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
+import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock, type WeaponPlayer } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
 import { inSel, patchesParam } from '../../lib/patch'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { heatCells, topSpots } from './weaponCube'
 import { usePatch } from '../../lib/patchContext'
-import { plural, pluralWord } from '../../lib/text'
+import { num, ofText, plural, pluralWord } from '../../lib/text'
 import { AggressionPanel } from './AggressionPanel'
 
 type Query = Record<string, string>
 const DEFAULT_GUN = 'operator'
 const SIDE_WORD: Record<Side, string> = { defender: 'Defense', attacker: 'Attack' }
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
+/** Under this many kills with a gun (whole team) the tab lists the kills instead of building style / timing reads. */
+const MIN_GUN_KILLS = 5
+
+/** The gun's player list plus every rostered player who held it without a kill (stats.py lists those only from 5
+ *  rounds), so the player rows add up to the team's gun rounds. */
+function withHolders(o: WeaponBlock, stats: StatsFile): WeaponPlayer[] {
+  const held = new Map<string, number>()
+  for (const r of o.cube.held) if (r[1]) held.set(r[1], (held.get(r[1]) ?? 0) + r[4])
+  const extra = [...held]
+    .filter(([pid, n]) => n > 0 && !o.players.some((p) => p.id === pid))
+    .map(([pid, n]): WeaponPlayer => {
+      const sp = stats.players.find((p) => p.id === pid)
+      return { id: pid, name: sp?.name ?? '?', kills: 0, agents: {}, first_bloods: 0, by_side: { attacker: 0, defender: 0 }, held_rounds: n, rounds: sp?.rounds ?? 0, held_pct: null }
+    })
+  return [...o.players, ...extra]
+}
+
+/** "97 Operator rounds of 961". Kills with a gun the player never held at the end of the buy phase (picked up
+ *  mid-round) have no gun rounds to count: "picked up" instead of "0 Odin rounds". */
+function GunRounds({ G, held, rounds, kills }: { G: string; held: number; rounds: number; kills: number }) {
+  if (!held && kills) return <span className="dim">picked up</span>
+  return (
+    <span>
+      <b>{num(held)}</b> {pluralWord(held, `${G} round`)} <span className="dim small">of {num(rounds)}</span>
+    </span>
+  )
+}
 const clock = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`
 
 export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: StatsFile | null | undefined; query: Query }) {
@@ -52,10 +79,12 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
           ))}
         </div>
       </div>
-      {o.kills === 0 && o.players.length === 0 ? (
+      {o.kills === 0 && withHolders(o, stats).length === 0 ? (
         <Empty title={`${team.team.name} doesn't use the ${G}`}>
           No {G} kills in {plural(stats.sample.maps, 'map')} ({plural(rounds, 'round')}).
         </Empty>
+      ) : o.kills < MIN_GUN_KILLS ? (
+        <FewKills key={gun} team={team} stats={stats} gun={gun} o={o} />
       ) : (
         <WeaponView key={gun} team={team} stats={stats} gun={gun} o={o} query={query} />
       )}
@@ -107,9 +136,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
   const agentOf = (pid: string) =>
     Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
     stats.players.find((p) => p.id === pid)?.agents[0]?.agent
-  const nameOf = (pid: string) => o.players.find((p) => p.id === pid)?.name ?? '?'
+  const roster = withHolders(o, stats)
+  const nameOf = (pid: string) => roster.find((p) => p.id === pid)?.name ?? '?'
 
-  const players = o.players
+  const players = roster
     .map((p) => {
       const pr = cube.kills.filter((r) => r[1] === p.id && onSide(r[2]))
       const ph = cube.held.filter((r) => r[1] === p.id && onSide(r[2]))
@@ -126,6 +156,10 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
       }
     })
     .sort((a, b) => (fbOnly ? b.fb - a.fb : b.all - a.all) || b.fOp - a.fOp)
+
+  // the team's gun rounds count a round once; two holders in one round count once per player, so the rows can add
+  // up to more than the team total: say by how much
+  const doubled = sum(players, (p) => p.fOp) - sum(cube.held.filter((r) => r[1] === '' && onSide(r[2])), (r) => r[4])
 
   // ---- maps (dropdown shows the filtered count per map)
   const mapKills = (mk: string) => sum(rows, (r) => (r[0] === mk ? r[5] : 0))
@@ -176,7 +210,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
             onChange={(v) => set({ player: v })}
             options={[
               { value: '', label: 'Whole team' },
-              ...o.players.map((p) => {
+              ...roster.map((p) => {
                 const ag = agentOf(p.id)
                 return {
                   value: p.id,
@@ -209,21 +243,23 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
             </button>
           </div>
         </div>
-        <div className="op-sample">
-          <span className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</span>
-          <b>{sample}</b>
-        </div>
+        {fbOnly && (
+          <div className="op-sample">
+            <span className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</span>
+            <b>{sample}</b>
+          </div>
+        )}
       </section>
 
       <section className="stats">
-        <Stat k={fbOnly ? `${G} first kills` : `${G} kills`} v={kills} sub={`${bySide('defender')} on defense · ${bySide('attacker')} on attack`} tone="accent" />
-        <Stat k="First kills" v={firstKills} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${plural(opKills, `${G} kill`)} open the round` : `no ${G} kills`} />
-        <Stat k={`${G} on defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${def.op} of ${plural(def.rounds, 'defense round')}${player ? ` (${nameOf(player)})` : ''}`} />
-        <Stat k={`${G} on attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${atk.op} of ${plural(atk.rounds, 'attack round')}${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={fbOnly ? `${G} first kills` : `${G} kills`} v={num(kills)} sub={`${num(bySide('defender'))} on defense · ${num(bySide('attacker'))} on attack`} tone="accent" />
+        <Stat k="First kills" v={num(firstKills)} sub={opKills ? `${pctText((100 * firstKills) / opKills)} of ${plural(opKills, `${G} kill`)}` : `no ${G} kills`} />
+        <Stat k={`${G} on defense`} v={pctText(def.rounds ? (100 * def.op) / def.rounds : null)} sub={side === 'attacker' ? 'side filter: attack' : `${ofText(def.op, def.rounds, 'defense round')}${player ? ` (${nameOf(player)})` : ''}`} />
+        <Stat k={`${G} on attack`} v={pctText(atk.rounds ? (100 * atk.op) / atk.rounds : null)} sub={side === 'defender' ? 'side filter: defense' : `${ofText(atk.op, atk.rounds, 'attack round')}${player ? ` (${nameOf(player)})` : ''}`} />
         <Stat
           k={fbOnly ? `First kills per ${G} round` : `Kills per ${G} round`}
           v={opRounds ? (kills / opRounds).toFixed(2) : '–'}
-          sub={`${plural(kills, killOne)} ÷ ${plural(opRounds, `${G} round`)}`}
+          sub={`${plural(kills, fbOnly ? 'first kill' : 'kill')} in ${plural(opRounds, `${G} round`)}`}
         />
       </section>
 
@@ -240,27 +276,35 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               <div className="op-nums">
                 {fbOnly ? (
                   <span>
-                    <b>{p.fb}</b> {pluralWord(p.fb, 'first kill')} <span className="dim small">of {p.all}</span>
+                    <b>{num(p.fb)}</b> {pluralWord(p.fb, 'first kill')} <span className="dim small">of {num(p.all)}</span>
                   </span>
                 ) : (
                   <>
                     <span>
-                      <b>{p.all}</b> {pluralWord(p.all, 'kill')}
+                      <b>{num(p.all)}</b> {pluralWord(p.all, 'kill')}
                     </span>
                     <span>
-                      <b>{p.fb}</b> first
+                      <b>{num(p.fb)}</b> first
                     </span>
                   </>
                 )}
-                <span>
-                  <b>{pctText(p.fRounds ? (100 * p.fOp) / p.fRounds : null)}</b> {G} rounds <span className="dim small">({p.fOp}/{p.fRounds})</span>
-                </span>
+                <GunRounds G={G} held={p.fOp} rounds={p.fRounds} kills={fbOnly ? p.fb : p.all} />
                 <span className="dim small">
                   DEF {p.def} · ATK {p.atk}
                 </span>
               </div>
             </div>
           ))}
+          {doubled > 0 && (
+            <div className="roster-row op-doubled">
+              <span className="dim">Two players on the {G} in the same round</span>
+              <span className="op-nums">
+                <span>
+                  <b>{num(doubled)}</b> {pluralWord(doubled, 'round')}
+                </span>
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -285,7 +329,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                   {mapName(map)}: {G} {fbOnly ? 'first kills' : 'kills'}
                 </h2>
                 <span>
-                  {fbOnly ? `${plural(mk, 'first kill')} of ${plural(mapAll(map), `${G} kill`)}` : plural(mk, `${G} kill`)} · {mh.op} {pluralWord(mh.op, `${G} round`)} of {mh.rounds}
+                  {fbOnly ? `${plural(mk, 'first kill')} of ${plural(mapAll(map), `${G} kill`)}` : plural(mk, `${G} kill`)} · {G} in {ofText(mh.op, mh.rounds, 'round')}
                   {mk < 10 && <SampleWarn>few kills</SampleWarn>}
                   <AddToPlaybook
                     teamId={id}
@@ -297,7 +341,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
                         `${plural(mk, killOne)} on ${mapName(map)}` +
                         (spots[0] && mk ? `; top spot ${spots[0].zone} (${pctText((100 * spots[0].count) / mk)})` : '') +
                         `; ${G} held in ${pctText(mh.rounds ? (100 * mh.op) / mh.rounds : null)} of rounds`,
-                      sample: `${note ? `${note}: ` : ''}${plural(mk, killOne)}, ${mh.op} ${pluralWord(mh.op, `${G} round`)} of ${mh.rounds} on ${mapName(map)} (all maps: ${sample})`,
+                      sample: `${note ? `${note}: ` : ''}${plural(mk, killOne)}, ${G} in ${ofText(mh.op, mh.rounds, 'round')} on ${mapName(map)} (all maps: ${sample})`,
                       route: href(id, 'weapons', [], { ...query, map }),
                       layer: { kind: 'weapon', team: id, map, gun, player, side, fb: fbOnly, pos: shooter ? 'shooter' : 'victim', patches: patchesParam(sel, available) },
                     }}
@@ -377,6 +421,106 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         </section>
       )}
       {map && <AggressionPanel gun={gun} o={o} map={map} player={player} side={side} fbOnly={fbOnly} whoOf={agentOf} nameOf={nameOf} />}
+    </>
+  )
+}
+
+/** A gun with only a few kills: who held it and each kill, no filters or style / timing reads. */
+function FewKills({ team, stats, gun, o }: { team: TeamFile; stats: StatsFile; gun: string; o: WeaponBlock }) {
+  const G = weaponName(gun)
+  const id = team.team.id
+  const [local, setLocal] = useState<LocalWeaponKill[] | null | undefined>(undefined)
+  const { sel, note } = usePatch()
+  useEffect(() => {
+    loadLocalWeapon(gun, id).then(setLocal)
+  }, [gun, id])
+  const roster = withHolders(o, stats)
+  const rows = roster
+    .map((p) => {
+      const pk = o.cube.kills.filter((r) => r[1] === p.id)
+      const ph = o.cube.held.filter((r) => r[1] === p.id)
+      return { ...p, all: sum(pk, (r) => r[5]), fb: sum(pk, (r) => (r[3] ? r[5] : 0)), held: sum(ph, (r) => r[4]), played: sum(ph, (r) => r[3]) }
+    })
+    .sort((a, b) => b.all - a.all || b.held - a.held)
+  const agentOf = (pid: string) =>
+    Object.entries(o.players.find((p) => p.id === pid)?.agents ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
+    stats.players.find((p) => p.id === pid)?.agents[0]?.agent
+  const kills = (local ?? []).filter((k) => inSel(sel, k.patch)).sort((a, b) => b.date.localeCompare(a.date) || b.round - a.round)
+  // without the local API: the same kills, grouped from the count cube
+  const grouped = new Map<string, { p: string; map: string; side: Side; n: number; fb: number }>()
+  for (const [mk, pid, s, fb, , n] of o.cube.kills) {
+    const key = `${pid}|${mk}|${s}`
+    const g = grouped.get(key) ?? { p: pid, map: mk, side: s, n: 0, fb: 0 }
+    grouped.set(key, { ...g, n: g.n + n, fb: g.fb + (fb ? n : 0) })
+  }
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">{G} profile · {team.team.name}</div>
+          <h1>Who holds the {G}</h1>
+          <p className="lede">
+            {note && <b className="patch-note">{note}: </b>}
+            {plural(o.kills, `${G} kill`)} in {plural(stats.sample.maps, 'map')} <SampleWarn>few kills</SampleWarn>
+          </p>
+        </div>
+      </div>
+      <section className="section">
+        <div className="card list-card op-players">
+          <h2>{G} players</h2>
+          {rows.map((p) => (
+            <div key={p.id} className="roster-row">
+              <a href={href(id, 'players', [p.id])}>
+                <AgentWho agent={agentOf(p.id)} player={p.name} />
+              </a>
+              <div className="op-nums">
+                <span>
+                  <b>{num(p.all)}</b> {pluralWord(p.all, 'kill')}
+                </span>
+                <GunRounds G={G} held={p.held} rounds={p.played} kills={p.all} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      {o.kills > 0 && (
+        <section className="section">
+          <div className="card list-card op-players">
+            <h2>{G} kills</h2>
+            {local === undefined && <div className="dim small">Loading the kills…</div>}
+            {local
+              ? kills.map((k, i) => (
+                  <a key={i} className="roster-row few-kill" href={k.game ? href(id, 'matches', [k.series, String(k.game)], { r: String(k.round) }) : undefined}>
+                    <span>
+                      <AgentWho agent={k.agent ?? undefined} player={k.name} size={22} /> <span className="dim">killed</span>{' '}
+                      <AgentWho agent={k.vagent ?? undefined} player={k.vname} size={22} />
+                    </span>
+                    <span className="op-nums">
+                      <span>
+                        {mapName(k.map)} · {SIDE_WORD[k.side].toLowerCase()} · round {k.round}
+                        {k.fb && <b className="accent"> · first kill</b>}
+                      </span>
+                      <span className="dim">
+                        vs {k.opp} · {new Date(k.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    </span>
+                  </a>
+                ))
+              : local === null &&
+                [...grouped.values()].map((g) => (
+                  <div key={`${g.p}|${g.map}|${g.side}`} className="roster-row">
+                    <AgentWho agent={agentOf(g.p)} player={roster.find((p) => p.id === g.p)?.name ?? '?'} size={22} />
+                    <span className="op-nums">
+                      <span>
+                        {plural(g.n, 'kill')} on {mapName(g.map)} · {SIDE_WORD[g.side].toLowerCase()}
+                        {g.fb > 0 && <b className="accent"> · {plural(g.fb, 'first kill')}</b>}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+          </div>
+        </section>
+      )}
     </>
   )
 }

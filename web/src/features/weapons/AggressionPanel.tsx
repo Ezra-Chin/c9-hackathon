@@ -44,8 +44,10 @@ type Props = {
 }
 
 const aggPct = (r: Row) => (r.agg + r.pas ? (100 * r.agg) / (r.agg + r.pas) : null)
+// judged on the whole percent, so a team row of 11 of 17 (64.7%) and its main player's 10 of 15 (66.7%) get the same word
 const styleOf = (r: Row) => {
-  const a = aggPct(r)
+  const p = aggPct(r)
+  const a = p == null ? null : Math.round(p)
   return a == null ? 'unknown' : a >= LEAN ? 'aggressive' : a <= 100 - LEAN ? 'passive' : 'mixed'
 }
 
@@ -220,7 +222,6 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
               mapPlayers.map((r) => (
                 <AggrRow key={`${r.player}|${r.side}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={SIDE_WORD[r.side]} noun={killNoun} />
               ))}
-            {spots.length === 0 && <div className="dim small">No player has {MIN_SPOT_KILLS}+ kills from one spot here.</div>}
             {spots.map((r) => (
               <AggrRow key={`${r.player}|${r.side}|${r.spot}`} r={r} labels={labels} agent={whoOf(r.player)} name={nameOf(r.player)} where={`${r.spot} · ${SIDE_WORD[r.side]}`} noun={killNoun} />
             ))}
