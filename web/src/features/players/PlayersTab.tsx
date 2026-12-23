@@ -9,8 +9,8 @@ import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { num as fmt, ofText, plural } from '../../lib/text'
 import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
-import { FlexIcons, PlayerWho } from './who'
-import { signatureAgent } from './playerLabel'
+import { PlayerWho } from './who'
+import { mainAgent } from '../../lib/playerLabel'
 import { GUN_TYPE_LABEL, GUN_TYPE_ORDER, usePlayerProfile, type PlayerProfile, type ProfileGun } from './playerProfile'
 
 const SMALL_MAPS = 3
@@ -56,7 +56,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
               <tr key={p.id} className={p.current ? '' : 'past'} onClick={() => (location.hash = href(id, 'players', [p.id]))}>
                 <td className="l">
                   <a href={href(id, 'players', [p.id])}>
-                    <PlayerWho name={p.name} agents={p.agents} maps={p.maps} />
+                    <PlayerWho name={p.name} agents={p.agents} />
                   </a>
                   {(!p.current || p.maps < SMALL_MAPS) && (
                     <div className="dim small">
@@ -109,7 +109,7 @@ const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defens
 
 function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: PlayerStats }) {
   const profile = usePlayerProfile(team.team.id, p.id)
-  const main = signatureAgent(p.agents, p.maps)
+  const main = mainAgent(p.agents)
   const o = profile?.opening
   return (
     <>
@@ -120,9 +120,8 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           </div>
           <h1 className="player-h1">
             {main && <AgentIcon agent={main} size={44} />}
-            {!main && <FlexIcons agents={p.agents} size={44} />}
             <span>
-              {p.name} {main ? <span className="who-player">({agentName(main)})</span> : p.agents.length > 1 && <span className="who-player">(flex)</span>}
+              {main ? agentName(main) : p.name} {main && <span className="who-player">({p.name})</span>}
             </span>
           </h1>
           <p className="lede">
