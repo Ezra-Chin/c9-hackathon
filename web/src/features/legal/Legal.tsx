@@ -6,7 +6,7 @@ const DOCS: Record<LegalDoc, { title: string; text: string }> = {
   terms: { title: 'Terms', text: "Fan project under Riot's Legal Jibber Jabber policy; not endorsed by Riot Games." },
   privacy: {
     title: 'Privacy',
-    text: 'Recon runs on your machine and collects nothing (fonts and map art load from Google Fonts and valorant-api.com).',
+    text: 'Recon runs on your machine and collects nothing (only the fonts load from Google Fonts; map art ships with the app).',
   },
 }
 

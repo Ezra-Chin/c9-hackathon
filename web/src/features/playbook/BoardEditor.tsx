@@ -16,7 +16,7 @@ import { boardMaps } from './boardMaps'
 import { AgentMenu } from './AgentMenu'
 import { MapPicker } from './MapPicker'
 import { CalloutLabels } from '../../components/CalloutLabels'
-import { AgentIcon } from '../../components/ui'
+import { AgentIcon, MapBase } from '../../components/ui'
 import { href } from '../../lib/state'
 import { plural } from '../../lib/text'
 import { DataLayer } from './DataLayers'
@@ -446,7 +446,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         {/* ---------------- the map: minimap, data layers, callouts, drawing */}
         <div className="pb-map-frame">
           <div ref={mapRef} className={`minimap pb-map tool-${tool}`}>
-            {mapRefData && <img className="base" src={mapRefData.minimap} alt={`${mapRefData.name} minimap`} />}
+            {mapRefData && <MapBase src={mapRefData.minimap} name={mapRefData.name} />}
             <div className="pb-layers" style={{ opacity: meta.layer_opacity }}>
               {layers.map((e, i) => (
                 <DataLayer key={e.id} layer={e.layer!} tone={i} />

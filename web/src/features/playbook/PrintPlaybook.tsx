@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { MAPS, mapName, shortDate, type TeamFile } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
+import { MapBase } from '../../components/ui'
 import { href } from '../../lib/state'
 import { DataLayer } from './DataLayers'
 import { Drawing } from './Drawing'
@@ -96,7 +97,7 @@ function Sheet({ board: b, n, teamName }: { board: Board; n: number; teamName: s
       </div>
       <div className="pb-sheet-body">
         <div className="minimap pb-map">
-          {ref && <img className="base" src={ref.minimap} alt={`${ref.name} minimap`} />}
+          {ref && <MapBase src={ref.minimap} name={ref.name} />}
           <div className="pb-layers" style={{ opacity: b.layer_opacity }}>
             {layers.map((e, i) => (
               <DataLayer key={e.id} layer={e.layer!} tone={i} />

@@ -187,6 +187,8 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .map-head span { color: var(--muted); font-size: 13px; }
 .minimap { position: relative; width: 100%; aspect-ratio: 1; background: #070b11; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .minimap img.base { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .42; filter: sepia(1) hue-rotate(170deg) saturate(2.2) brightness(.8); }
+/* <MapBase> when the minimap image is missing: a neutral panel with the map name */
+.map-missing { position: absolute; inset: 0; display: grid; place-items: center; background: var(--panel); color: var(--dim); font: 600 13px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .minimap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .callout-layer { position: absolute; inset: 0; pointer-events: none; }
 .callout { position: absolute; transform: translate(-50%, -50%); font: 500 10px var(--mono); color: #8fa3b8; letter-spacing: .04em; white-space: nowrap; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 2px #000; }

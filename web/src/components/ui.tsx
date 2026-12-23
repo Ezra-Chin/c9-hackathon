@@ -113,12 +113,24 @@ export function Breadcrumbs({ items }: { items: { label: ReactNode; href?: strin
   )
 }
 
+/** The minimap image under a map's overlays. If it can't load, a neutral panel with the map name (never a broken image). */
+export function MapBase({ src, name, className = 'base' }: { src?: string; name: string; className?: string }) {
+  const [failed, setFailed] = useState('')
+  if (!src || failed === src)
+    return (
+      <span className={`${className} map-missing`} role="img" aria-label={`${name} minimap`}>
+        {name}
+      </span>
+    )
+  return <img className={className} src={src} alt={`${name} minimap`} onError={() => setFailed(src)} />
+}
+
 /** Minimap with callout labels; overlays (heatmap canvas, dots, rings) go in children. */
 export function Minimap({ map, children, callouts = true }: { map: string; children?: ReactNode; callouts?: boolean }) {
   const ref = MAPS[map.toLowerCase()]
   return (
     <div className="minimap">
-      {ref && <img className="base" src={ref.minimap} alt={`${ref.name} minimap`} />}
+      {ref && <MapBase src={ref.minimap} name={ref.name} />}
       {children}
       {callouts && ref && <CalloutLabels callouts={ref.callouts} />}
     </div>

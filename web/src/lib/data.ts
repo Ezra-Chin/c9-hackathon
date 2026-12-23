@@ -473,8 +473,31 @@ export async function bootstrap(): Promise<DataStatus> {
     for (const k of Object.keys(target)) delete target[k]
     Object.assign(target, source)
   }
+  localArt()
   warmImages()
   return TEAMS.length ? 'ok' : 'empty'
+}
+
+// Map art and agent / ability icons ship with the app (web/public/, from scripts/fetch-assets.mjs), so Recon needs no
+// network after install. /api/meta still names the valorant-api.com URLs; they're swapped for the local copies here.
+const ASSETS = import.meta.env.BASE_URL
+const assetSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+/** The bundled minimap for a map name ('Abyss' -> /maps/abyss.webp). */
+export const minimapSrc = (name: string) => `${ASSETS}maps/${assetSlug(name)}.webp`
+function localArt() {
+  for (const m of Object.values(MAPS)) {
+    const s = assetSlug(m.name)
+    m.minimap = minimapSrc(m.name)
+    m.thumb = `${ASSETS}maps/${s}-thumb.webp`
+    m.splash = `${ASSETS}maps/${s}-splash.webp`
+  }
+  for (const a of Object.values(AGENTS)) {
+    const s = assetSlug(a.name)
+    a.icon = `${ASSETS}agents/${s}.webp`
+    a.kit?.forEach((k) => {
+      if (k.icon) k.icon = `${ASSETS}agents/${s}-${assetSlug(k.name)}.webp`
+    })
+  }
 }
 
 // Agent portraits (and then ability icons) are fetched once at start-up, so rosters and the board palette don't pop in

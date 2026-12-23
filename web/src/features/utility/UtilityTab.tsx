@@ -26,7 +26,7 @@ import { gamesOnPatches, scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, s
 import { countIn, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
 import { Heatmap } from '../../components/Heatmap'
-import { AgentIcon, SampleWarn, Stat } from '../../components/ui'
+import { AgentIcon, MapBase, SampleWarn, Stat } from '../../components/ui'
 import { LoadError } from '../../components/LoadError'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
@@ -428,7 +428,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   </span>
                 </div>
                 <div className="minimap" ref={setMapEl}>
-                  {mapRef && <img className="base" src={mapRef.minimap} alt={`${data.map.name} minimap`} />}
+                  {mapRef && <MapBase src={mapRef.minimap} name={data.map.name} />}
                   {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
                   {view === 'dots' &&
                     points.map(([x, y, setup], i) => (
