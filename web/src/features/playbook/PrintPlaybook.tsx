@@ -123,7 +123,7 @@ function Sheet({ board: b, n, teamName }: { board: Board; n: number; teamName: s
           )}
           {b.evidence.length > 0 && (
             <>
-              <div className="filter-label">EVIDENCE (RECON)</div>
+              <div className="filter-label">DATA CARDS</div>
               {b.evidence.map((e) => (
                 <div key={e.id} className="pb-print-ev">
                   <span className="eyebrow">{EVIDENCE_LABEL[e.type]}</span>

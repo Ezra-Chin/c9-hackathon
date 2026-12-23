@@ -597,7 +597,7 @@ function Swatches({ value, onChange }: { value: string; onChange: (c: string) =>
   return (
     <div className="pb-swatches">
       {PALETTE.map((c) => (
-        <button key={c} className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={`colour ${c}`} />
+        <button key={c} className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={`color ${c}`} />
       ))}
     </div>
   )

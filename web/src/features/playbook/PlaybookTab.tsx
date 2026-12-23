@@ -7,10 +7,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Dropdown } from '../../components/Dropdown'
-import { mapName, shortDate, type TeamFile } from '../../lib/data'
+import { MAPS, mapName, shortDate, type TeamFile } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
-import { plural } from '../../lib/text'
-import { Empty } from '../../components/ui'
+import { ofText, plural } from '../../lib/text'
 import { BoardEditor } from './BoardEditor'
 import { PrintPlaybook } from './PrintPlaybook'
 import { createBoard, deleteBoard, duplicateBoard, listBoards, reorderBoards } from './api'
@@ -119,9 +118,7 @@ function Boards({ team, boardId }: { team: TeamFile; boardId?: string }) {
       {boards === undefined ? (
         <p className="lede">Loading boards…</p>
       ) : boards.length === 0 ? (
-        <Empty title={`No boards against ${team.team.name} yet`}>
-          Start one with <b>+ New board</b>, or <b>+ Playbook</b> next to any stat.
-        </Empty>
+        <FirstBoard team={team} onCreate={create} />
       ) : (
         <div className="pb-layout">
           <BoardList boards={boards} active={boardId} teamId={teamId} onDuplicate={duplicate} onDelete={remove} onMove={move} />
@@ -186,19 +183,19 @@ function BoardList({
         />
       </div>
       <div className="filter-label pb-list-count">
-        {(filtering ? `${filtered.length} of ${plural(boards.length, 'board')}` : plural(boards.length, 'board')).toUpperCase()}
+        {(filtering ? ofText(filtered.length, boards.length, 'board') : plural(boards.length, 'board')).toUpperCase()}
       </div>
-      {filtered.map((b) => (
+      {filtered.map((b, i) => (
         <div key={b.id} className={b.id === active ? 'pb-row on' : 'pb-row'}>
           {confirming === b.id ? (
             <div className="pb-confirm">
-              Delete “{b.title}”? Its drawing and evidence go too.
+              Delete “{b.title}”? Its drawing and data cards go too.
               <div>
                 <button className="pb-del" onClick={() => (setConfirming(null), onDelete(b.id))}>
                   Delete
                 </button>
-                <button className="mv-mini" onClick={() => setConfirming(null)}>
-                  keep it
+                <button className="pb-row-btn" onClick={() => setConfirming(null)}>
+                  Keep it
                 </button>
               </div>
             </div>
@@ -213,32 +210,67 @@ function BoardList({
                   {b.round_type !== 'any' && ` · ${ROUND_LABEL[b.round_type]}`}
                 </span>
                 <span className="pb-row-meta">
-                  <span className={`pb-status st-${b.status}`}>{STATUS_LABEL[b.status]}</span> {b.evidence} evidence · {shortDate(b.updated_at)}
+                  <span className={`pb-status st-${b.status}`}>{STATUS_LABEL[b.status]}</span> {plural(b.evidence, 'data card')} · {shortDate(b.updated_at)}
                 </span>
               </a>
-              <div className="pb-row-actions">
-                {!filtering && (
-                  <>
-                    <button onClick={() => onMove(b.id, -1)} title="Move up" aria-label="Move up">
-                      ↑
-                    </button>
-                    <button onClick={() => onMove(b.id, 1)} title="Move down" aria-label="Move down">
-                      ↓
-                    </button>
-                  </>
-                )}
-                <button onClick={() => onDuplicate(b.id)} title="Duplicate" aria-label="Duplicate">
-                  ⧉
-                </button>
-                <button className="danger" onClick={() => setConfirming(b.id)} title="Delete" aria-label="Delete">
-                  ×
-                </button>
-              </div>
+              {b.id === active && (
+                <div className="pb-row-actions">
+                  {!filtering && (
+                    <>
+                      <button onClick={() => onMove(b.id, -1)} disabled={i === 0} title="Move up the list" aria-label="Move up">
+                        ↑
+                      </button>
+                      <button onClick={() => onMove(b.id, 1)} disabled={i === filtered.length - 1} title="Move down the list" aria-label="Move down">
+                        ↓
+                      </button>
+                    </>
+                  )}
+                  <button onClick={() => onDuplicate(b.id)} title="Make a copy of this board">
+                    Duplicate
+                  </button>
+                  <button className="danger" onClick={() => setConfirming(b.id)} title="Delete this board">
+                    Delete
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>
       ))}
       {filtered.length === 0 && <p className="dim small">No board matches.</p>}
+    </div>
+  )
+}
+
+/** No boards yet: start one on a map they play (most played first), or from a stat with + Playbook. */
+function FirstBoard({ team, onCreate }: { team: TeamFile; onCreate: (map: string) => void }) {
+  const pool = team.map_pool.filter((m) => MAPS[m.map]).slice(0, 4)
+  return (
+    <div className="card pb-first">
+      <h3>No boards against {team.team.name} yet</h3>
+      {pool.length > 0 ? (
+        <>
+          <p>Start one on a map they play:</p>
+          <div className="pb-first-maps">
+            {pool.map((m) => (
+              <button key={m.map} type="button" className="pb-map-card" onClick={() => onCreate(m.map)}>
+                <span className="pb-map-img" style={{ backgroundImage: `url(${MAPS[m.map].thumb})` }} />
+                <span className="pb-map-text">
+                  <b>{mapName(m.map)}</b>
+                  <small>{plural(m.played, 'map')} played</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="dim">
+            Or press <b>+ Playbook</b> next to any stat to start a board from it.
+          </p>
+        </>
+      ) : (
+        <p>
+          Start one with <b>+ New board</b>, or press <b>+ Playbook</b> next to any stat.
+        </p>
+      )}
     </div>
   )
 }

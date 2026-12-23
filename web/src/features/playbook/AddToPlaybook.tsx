@@ -6,7 +6,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Dropdown } from '../../components/Dropdown'
 import { createPortal } from 'react-dom'
-import { mapName, teamById } from '../../lib/data'
+import { loadTeam, mapName, teamById, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { plural } from '../../lib/text'
 import { addEvidence, createBoard, listBoards } from './api'
@@ -25,7 +25,7 @@ export function AddToPlaybook({ teamId, map, evidence, className = '' }: { teamI
   }
   return (
     <>
-      <button className={`pb-add-btn ${className}`} onClick={click} title="Put this on one of your counter-strat boards, with its numbers and a link back here">
+      <button className={`pb-add-btn ${className}`} onClick={click} title="Add this stat to a board">
         + Playbook
       </button>
       {open && <Picker teamId={teamId} map={map} evidence={evidence} onClose={() => setOpen(false)} />}
@@ -38,11 +38,18 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<Board | null>(null)
-  const maps = boardMaps(null)
-  const [newMap, setNewMap] = useState(map ?? maps[0] ?? 'haven')
+  const [teamFile, setTeamFile] = useState<TeamFile | null>(null)
+  const maps = boardMaps(teamFile)
+  // the stat's own map; else (an all-maps habit) the team's most played map once the team file is in
+  const ownMap = map ?? evidence.layer?.map
+  const [pickedMap, setNewMap] = useState<string | null>(null)
+  const newMap = pickedMap ?? ownMap ?? maps[0] ?? 'haven'
   const [title, setTitle] = useState(() => boardTitleFor(evidence, map))
   const team = teamById(teamId)
 
+  useEffect(() => {
+    loadTeam(teamId).then(setTeamFile, () => setTeamFile(null))
+  }, [teamId])
   useEffect(() => {
     listBoards(teamId).then(setBoards, (e: Error) => {
       setError(e.message)
@@ -84,7 +91,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal card pb-picker" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>{done ? 'Added to your Playbook' : 'Add to Playbook'}</h2>
+          <h2>{done ? 'Added to board' : 'Add to Playbook'}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -102,12 +109,12 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
         {done ? (
           <div className="pb-picker-done">
             <p>
-              On <b>{done.title}</b> ({mapName(done.map)}), now with {plural(done.evidence.length, 'piece')} of evidence
-              {evidence.layer && done.map === evidence.layer.map && ', and its data is drawn as a layer under the board'}.
+              <b>{done.title}</b> · {mapName(done.map)} · {plural(done.evidence.length, 'data card')}
+              {evidence.layer && done.map === evidence.layer.map && ' · shown on the map'}
             </p>
             <div className="upload-actions">
               <a className="primary" href={href(teamId, 'playbook', [done.id])} onClick={onClose}>
-                Open the board →
+                Open board
               </a>
               <button className="primary ghost" onClick={onClose}>
                 Keep scouting
@@ -127,7 +134,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
                       {b.title}
                     </span>
                     <span className="team-meta">
-                      {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {b.evidence} evidence
+                      {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {plural(b.evidence, 'data card')}
                     </span>
                   </span>
                   <span className="pick-state">Add</span>

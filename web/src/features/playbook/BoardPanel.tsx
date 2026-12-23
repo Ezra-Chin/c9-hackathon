@@ -66,7 +66,7 @@ export function BoardPanel({
           value={meta.notes}
           rows={6}
           maxLength={20000}
-          placeholder={'The idea in a few lines. Markdown works: **bold**, - bullets.\ne.g. - Fake A with Sova dart, rotate B on 30s\n- Their Cypher cage is always C Long: smoke it first'}
+          placeholder="Notes"
           onChange={(e) => set('notes', e.target.value)}
         />
         <div className="filter-label">CHECKLIST · {check.filter((c) => c.done).length}/{check.length}</div>
@@ -88,12 +88,12 @@ export function BoardPanel({
 
       <div className="card pb-panel-card">
         <div className="pb-ev-head">
-          <h3>Evidence</h3>
-          <span className="dim small">{evidence.length} from Recon</span>
+          <h3>Data cards</h3>
+          {evidence.length > 0 && <span className="dim small">{evidence.length}</span>}
         </div>
         {anyLayer && (
           <label className="pb-range pb-opacity">
-            Data layers
+            Map overlay
             <input type="range" min={0.1} max={1} step={0.05} value={meta.layer_opacity} onChange={(e) => set('layer_opacity', Number(e.target.value))} />
             <span className="mono small">{Math.round(meta.layer_opacity * 100)}%</span>
           </label>
@@ -116,7 +116,7 @@ export function BoardPanel({
             <div key={e.id} className="pb-ev">
               <div className="pb-ev-top">
                 <span className="eyebrow">{EVIDENCE_LABEL[e.type]}</span>
-                <button className="icon-btn" title="Remove from this board" onClick={() => confirm(`Remove “${e.title}” from this board?`) && act(deleteEvidence(e.id))}>
+                <button className="icon-btn" title="Remove from board" aria-label="Remove from board" onClick={() => confirm(`Remove “${e.title}” from this board?`) && act(deleteEvidence(e.id))}>
                   ×
                 </button>
               </div>
@@ -128,12 +128,12 @@ export function BoardPanel({
               </div>
               <div className="pb-ev-foot">
                 {e.layer ? (
-                  <label className={e.layer_on && !otherMap ? 'pb-check on' : 'pb-check'} title={otherMap ? `This is on ${mapName(e.layer.map)}; the board is on ${mapName(boardMap)}` : `Draw the ${layerLabel(e.layer)} under the drawing`}>
+                  <label className={e.layer_on && !otherMap ? 'pb-check on' : 'pb-check'} title={otherMap ? `This is on ${mapName(e.layer.map)}; the board is on ${mapName(boardMap)}` : `Show the ${layerLabel(e.layer)} on the map`}>
                     <input type="checkbox" disabled={!!otherMap} checked={e.layer_on && !otherMap} onChange={() => act(updateEvidence(e.id, { layer_on: !e.layer_on }))} />
-                    {otherMap ? `layer: on ${mapName(e.layer.map)}` : 'Show on map'}
+                    {otherMap ? `${mapName(e.layer.map)} only` : 'Show on map'}
                   </label>
                 ) : (
-                  <span className="dim small">no map layer</span>
+                  <span />
                 )}
                 <a href={e.route} className="pb-open">
                   Open →

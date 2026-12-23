@@ -15,7 +15,7 @@ export type XY = [number, number]
 
 export const SIDE_LABEL: Record<BoardSide, string> = { atk: 'Attack', def: 'Defense', both: 'Both sides' }
 export const ROUND_LABEL: Record<BoardRoundType, string> = { any: 'Any round', pistol: 'Pistol', eco: 'Eco', force: 'Force', full: 'Full buy', bonus: 'Bonus' }
-export const STATUS_LABEL: Record<BoardStatus, string> = { idea: 'Idea', practising: 'Practising', ready: 'Ready' }
+export const STATUS_LABEL: Record<BoardStatus, string> = { idea: 'Idea', practising: 'Practicing', ready: 'Ready' }
 
 // ---------------------------------------------------------------- the drawing (board_items)
 
