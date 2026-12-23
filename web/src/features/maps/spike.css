@@ -1,0 +1,26 @@
+/* Spike panel (SpikePanel.tsx): one line per rate row, label | bar + league tick | % | league % (| tag) */
+.spike-rates { display: grid; }
+.spike-rate {
+  display: grid; grid-template-columns: 112px minmax(40px, 1fr) 36px 72px; gap: 8px; align-items: center;
+  padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px;
+}
+.spike-rates.tags .spike-rate { grid-template-columns: 112px minmax(40px, 1fr) 36px 72px 84px; }
+.spike-rate:first-child { border-top: none; }
+.spike-rate-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.spike-rate-label .dim { font-weight: 400; }
+.spike-rate-label.mono { font: 500 12px var(--mono); color: var(--muted); }
+.spike-rate-pct { text-align: right; }
+.spike-rate-league { white-space: nowrap; }
+.spike-rate-none { grid-column: 2 / -1; }
+.spike-rate .vs-tag { justify-self: start; padding: 2px 6px; }
+.sub-h + .spike-rates { margin-top: 4px; }
+
+/* Map page: Comps, then Results, each full width (side by side the short Comps card left a tall gap) */
+.map-lists { display: grid; gap: 18px; margin-top: 24px; }
+.map-comps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: 28px; }
+.map-comps .roster-row { justify-content: flex-start; gap: 14px; }
+.map-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); column-gap: 28px; align-content: start; }
+.map-results > h2 { grid-column: 1 / -1; margin-bottom: 4px; }
+.spike-defense { margin-top: 16px; }
+.spike-defense .spike-rates { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); column-gap: 36px; }
+.spike-defense .spike-rate:nth-child(-n + 2) { border-top: none; }

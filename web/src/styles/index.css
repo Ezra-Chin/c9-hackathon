@@ -258,6 +258,7 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .map-title, .map-record { position: relative; }
 .map-title { font: 700 19px var(--display); }
 .map-record { font: 500 12px var(--mono); color: #c4cfdb; }
+.map-banner .sample-warn { position: absolute; top: 10px; right: 12px; margin: 0; }
 .map-body { padding: 12px 14px 14px; }
 .win-line { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .win-line .sample-warn { margin-left: auto; } /* right edge of the card: fits next to "100% map win rate" at 1280 */

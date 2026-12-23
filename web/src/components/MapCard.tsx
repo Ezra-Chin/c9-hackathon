@@ -1,6 +1,7 @@
 // Map pool card (record, map win %, attack/defense round win %, usual comps). Used by Overview and the Maps tab.
 
 import { MAPS, mapName, pctText, type MapPoolEntry, type SideStat } from '../lib/data'
+import { compText } from '../lib/comps'
 import { AgentIcon, SampleWarn } from './ui'
 import { ofText, plural } from '../lib/text'
 
@@ -13,6 +14,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
     <div className="card map-pool-card">
       <div className="map-banner" style={ref ? { backgroundImage: `url(${ref.thumb})` } : undefined}>
         <span className="map-title">{mapName(m.map)}</span>
+        {small && <SampleWarn>{plural(m.played, 'map')}</SampleWarn>}
         <span className="map-record">
           {plural(m.played, 'map')} · {m.won}-{m.lost}
         </span>
@@ -21,7 +23,6 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
         <div className="win-line">
           <span className={winClass(m.win_pct)}>{pctText(m.win_pct)}</span>
           <span className="dim">map win rate</span>
-          {small && <SampleWarn>{plural(m.played, 'map')}</SampleWarn>}
         </div>
         <SideBar label="ATK" s={m.attack} />
         <SideBar label="DEF" s={m.defense} />
@@ -34,9 +35,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
                   <AgentIcon key={j} agent={a} size={24} />
                 ))}
               </span>
-              <span className="dim small">
-                {ofText(c.count, m.played)} · {c.won}W
-              </span>
+              <span className="dim small">{compText(c, m.played)}</span>
             </div>
           ))}
         </div>
