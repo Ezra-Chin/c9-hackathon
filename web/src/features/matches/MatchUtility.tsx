@@ -2,7 +2,7 @@
 // Per-event data from the local API (same as the Match Viewer).
 
 import { useMemo, useState } from 'react'
-import { AGENTS, MAPS } from '../../lib/data'
+import { MAPS } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { ROUND_TYPE_LABEL, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
@@ -98,12 +98,10 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
     return [...cells.entries()].map(([k, n]) => [...k.split(',').map(Number), n] as [number, number, number])
   }, [shown])
 
-  // "across all games": one agent picked -> that agent; else this team's sentinel, else controller
-  const picked = players.size === 1 ? game.players[[...players][0]] : null
-  const fallback = teamPlayers.map(([, p]) => p).sort((a, b) => roleRank(a.agent) - roleRank(b.agent))[0]
-  const acrossAgent = (picked ?? fallback)?.agent
-  const acrossName = (picked ?? fallback)?.agentName
+  // "across all games": the one picked agent of the scouted team, else the scouted team as a whole
   const isUs = team === teamId
+  const picked = isUs && players.size === 1 ? game.players[[...players][0]] : null
+  const acrossName = picked?.agentName ?? game.teams.find((t) => t.id === teamId)?.name ?? 'them'
 
   const togglePlayer = (pid: string) => {
     const next = new Set(players)
@@ -260,10 +258,9 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
         </div>
 
         <div className="side-col">
-          <a className="card read across" href={href(teamId, 'utility', [], { map: mapKey, agent: isUs ? acrossAgent : undefined })}>
+          <a className="card read across" href={href(teamId, 'utility', [], { map: mapKey, agent: picked?.agent })}>
             <h3>
-              See {isUs && acrossName ? `${acrossName} on ` : ''}
-              {game.map.name} across all games →
+              See {acrossName} on {game.map.name} across all <span className="mu-nowrap">games →</span>
             </h3>
           </a>
           <div className="card spots">
@@ -297,7 +294,6 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
   )
 }
 
-const roleRank = (agent: string) => ({ Sentinel: 0, Controller: 1, Initiator: 2, Duelist: 3 })[AGENTS[agent]?.role ?? 'Duelist'] ?? 4
 const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo)
 
 function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
