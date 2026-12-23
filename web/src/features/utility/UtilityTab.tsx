@@ -31,7 +31,7 @@ import { LoadError } from '../../components/LoadError'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges, type Badge } from '../../lib/ringLayout'
-import { plural, pluralWord } from '../../lib/text'
+import { num, ofText, plural, pluralWord } from '../../lib/text'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -238,7 +238,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
   const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)} (patch ${patchLabel(g.patch)})`
   const scopeLabel =
-    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${plural(games.length, 'match')}` : 'All matches') +
+    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? ofText(scopeGames.length, games.length, 'match') : 'All matches') +
     (patchNote ? ` · ${patchNote}` : '')
   const togglePick = (k: string) => {
     const next = new Set(scope === 'custom' ? picked : scopeGames.map((g) => g.key))
@@ -272,6 +272,13 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const aName = abilityName(data.agent, current ?? '')
   const sideWord = side === 'defender' ? 'defense' : 'attack'
   const sideRounds = roundsOf(roundType)
+  // one small-sample tag on the sample line: few rounds, else few casts, else only 1-2 maps
+  const sampleTag =
+    keys && keys.size === 0 ? null
+    : sideRounds < LOW_SAMPLE_ROUNDS ? 'few rounds'
+    : s && s.casts < LOW_SAMPLE_ROUNDS ? 'few casts'
+    : scopeGames.length > 0 && scopeGames.length < 3 ? 'small sample'
+    : null
   const topRegion = s?.regions[0]
   const headline = !s || !topRegion
     ? ''
@@ -369,21 +376,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
 
       <div className="util-body">
         <div className="rt-sample">
-          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{castsOf(roundType)}</b> {aName}{' '}
-          {pluralWord(castsOf(roundType), 'cast')} over <b>{sideRounds}</b> {sideWord} {pluralWord(sideRounds, 'round')}
+          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{num(castsOf(roundType))}</b> {aName}{' '}
+          {pluralWord(castsOf(roundType), 'cast')} over <b>{num(sideRounds)}</b> {sideWord} {pluralWord(sideRounds, 'round')}
+          {sampleTag && <SampleWarn>{sampleTag}</SampleWarn>}
         </div>
         {keys && keys.size === 0 && <div className="low-sample mild">No games selected. Tick at least one game above.</div>}
-        {(sideRounds < LOW_SAMPLE_ROUNDS || (s && s.casts < LOW_SAMPLE_ROUNDS)) && (
-          <div className="low-sample">
-            Low sample: only {plural(sideRounds, `${rtWord.trim() ? `${rtWord.trim()} ` : ''}${sideWord} round`)}
-            {s ? ` and ${plural(s.casts, 'cast')}` : ''} on this map.
-          </div>
-        )}
-        {scopeGames.length > 0 && scopeGames.length < 3 && sideRounds >= LOW_SAMPLE_ROUNDS && (
-          <div className="low-sample mild">
-            Based on {plural(scopeGames.length, 'map')} only.
-          </div>
-        )}
 
         {s ? (
           <>
@@ -392,13 +389,13 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <Stat
                   k="Maps"
                   v={scopeGames.length}
-                  sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
+                  sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${num(games.length)} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={data.sample.maps} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
+                <Stat k="Maps" v={num(data.sample.maps)} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
               )}
-              <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
-              <Stat k={`${aName} casts`} v={s.casts} />
+              <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={num(s.rounds)} sub={`used in ${ofText(s.rounds_with_cast, s.rounds)}`} />
+              <Stat k={`${aName} casts`} v={num(s.casts)} />
               <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`per ${sideWord} round`} />
               {/* one definition of setup everywhere on this tab: the card, the read and the dot colors */}
               <Stat k="Setup" v={s.setup_pct === 0 ? 'None' : `${Math.round(s.setup_pct)}%`} sub={s.setup_pct === 0 ? 'all mid-round' : SETUP_WINDOW} />
@@ -526,7 +523,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
             <h3>No {aName} casts on {sideWord}{roundType !== 'all' && ` in ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds`}</h3>
             <p>
               {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {plural(keys ? scopeGames.length : data.sample.maps, 'map')} ({plural(sideRounds, `${rtWord.trim() ? `${rtWord.trim()} ` : ''}round`)}).
-              {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
             </p>
           </div>
         )}
@@ -545,7 +541,7 @@ function writeRead(s: SideSummary, player: string, sideWord: string, ability: st
   const top = s.regions[0]
   const topSpot = top && s.spots.find((sp) => sp.region === top.region)
   return (
-    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${s.rounds_with_cast} of ${plural(s.rounds, `${sideWord} round`)}), ${timing(s.setup_pct)}. ` +
+    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${ofText(s.rounds_with_cast, s.rounds, `${sideWord} round`)}), ${timing(s.setup_pct)}. ` +
     (top ? `${Math.round(top.pct)}% are used from ${inRegion(top.region)}` : '') +
     // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
     (topSpot ? `, most often near ${topSpot.label} (${Math.round(topSpot.pct)}%).` : '.')
