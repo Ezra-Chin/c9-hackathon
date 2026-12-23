@@ -64,7 +64,7 @@ export function Overview({ team }: { team: TeamFile }) {
         </div>
       </section>
 
-      <section className="two-col">
+      <section className="two-col ov-people">
         <div className="card list-card">
           <h2>Roster</h2>
           {team.roster.map((p) => (

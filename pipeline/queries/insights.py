@@ -151,8 +151,12 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
                 head = f"{T} use the {G} on defense: {c['k']:,} of {c['n']:,} {g_short} kills"
             else:
                 head = f"{T} take the {G} on attack more than most: {c['n'] - c['k']:,} of {c['n']:,} {g_short} kills on attack"
-            # one line: the rate the finding is tested on (who holds it lives on the Weapons tab)
-            ev = f"{pct_s(c['pct'])} of {g_short} kills on defense vs league {pct_s(c['league_pct'])}."
+            # the head already gives their count; the body adds only the league's rate for the same side (who holds
+            # it lives on the Weapons tab)
+            if c["pct"] >= 97 or c["diff"] > 0:
+                ev = f"League: {pct_s(c['league_pct'])} of {g_short} kills on defense."
+            else:
+                ev = f"League: {pct_s(100 - c['league_pct'])} of {g_short} kills on attack."
             add(finding("gun_side", c, head, ev, {"tab": "weapons", "query": {"gun": gun}}, f"gun_side:{gun}", gun=gun))
         for side in ("defender", "attacker"):
             t = tk[side]

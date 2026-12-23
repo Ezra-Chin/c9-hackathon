@@ -65,6 +65,10 @@ assert.equal(maps.best?.map, 'best')
 assert.equal(maps.worst?.map, 'worst')
 assert.equal(rankMaps([map('single', 2, 3)]).worst, null)
 assert.deepEqual(rankMaps([map('none', 0, 2)]), { best: null, worst: null, ranked: [] })
+// a longer record beats a short one at a similar rate: Haven 5-3 over Fracture 2-1, Lotus 6-7 isn't weaker than Ascent 1-2
+const c9 = rankMaps([map('lotus', 6, 13), map('haven', 5, 8), map('fracture', 2, 3), map('ascent', 1, 3), map('bind', 2, 2)])
+assert.equal(c9.best?.map, 'haven')
+assert.equal(c9.worst?.map, 'ascent')
 assert.equal(rankMaps([map('a', 0, 5), map('b', 0, 4)]).best, null) // lost every map: nothing to pick
 assert.equal(sweepText({ won: 0, lost: 11 }), 'Lost every map')
 assert.equal(sweepText({ won: 4, lost: 0 }), 'Won every map')
