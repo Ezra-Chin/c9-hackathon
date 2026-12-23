@@ -1,6 +1,7 @@
 // "Export PNG": one image of a board to drop in a team chat or a slide. 1500 x 1000 px:
 //   left  1000 x 1000  the minimap (same tint as in the app), the data layers that are on, callouts, the drawing
-//   right  500 px      title, tags, notes, checklist and the evidence (stat + sample size)
+//   right  500 px      title, tags, notes, checklist and the evidence (stat + sample size); the canvas grows taller
+//                      when the column needs more than 1000 px
 // The drawing is the editor's own SVG, rendered standalone (agent portraits inlined as data URLs so they show).
 
 import { MAPS, mapName } from '../../lib/data'
@@ -24,8 +25,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-/** A remote image (minimap, agent portrait) through fetch: valorant-api.com sends CORS headers, so the canvas stays
- *  exportable. `reload` (skip the HTTP cache) because the app's <img> tags cached it WITHOUT CORS, and that cached copy would taint it. */
+/** An image (minimap, agent portrait) through fetch with CORS, so the canvas stays exportable. `reload` (skip the HTTP cache) because the app's <img> tags cached it WITHOUT CORS, and that cached copy would taint it. */
 async function fetchBlob(url: string): Promise<Blob> {
   const res = await fetch(url, { mode: 'cors', cache: 'reload' })
   if (!res.ok) throw new Error(`couldn't load ${url} (HTTP ${res.status})`)
@@ -71,35 +71,128 @@ async function drawingImage(svg: SVGSVGElement): Promise<HTMLImageElement> {
   }
 }
 
-/** Word-wrap `text` into lines of at most `width` px; returns the y after the last line. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lh: number, maxLines = 99): number {
-  let lines = 0
+/** Word-wrap `text` into lines of at most `width` px (measureText), a word wider than a line is cut by character.
+ *  More than `maxLines` lines: the last one ends in an ellipsis. `draw` false only measures. Returns the y after the last line. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lh: number, maxLines = Infinity, draw = true): number {
+  const fits = (t: string) => ctx.measureText(t).width <= width
+  const lines: string[] = []
   for (const para of text.split('\n')) {
     let line = ''
-    for (const word of para.split(/\s+/)) {
+    for (let word of para.split(/\s+/).filter(Boolean)) {
       const next = line ? `${line} ${word}` : word
-      if (ctx.measureText(next).width > width && line) {
-        if (lines++ >= maxLines) return y
-        ctx.fillText(line, x, y)
-        y += lh
-        line = word
-      } else line = next
+      if (fits(next)) {
+        line = next
+        continue
+      }
+      if (line) lines.push(line)
+      while (!fits(word) && word.length > 1) {
+        let n = word.length - 1
+        while (n > 1 && !fits(word.slice(0, n))) n--
+        lines.push(word.slice(0, n))
+        word = word.slice(n)
+      }
+      line = word
     }
-    if (lines++ >= maxLines) return y
-    ctx.fillText(line, x, y)
+    lines.push(line)
+  }
+  if (lines.length > maxLines) {
+    lines.length = maxLines
+    let last = lines[maxLines - 1]
+    while (last && !fits(`${last}…`)) last = last.slice(0, -1)
+    lines[maxLines - 1] = `${last.trimEnd()}…`
+  }
+  for (const line of lines) {
+    if (draw) ctx.fillText(line, x, y)
     y += lh
   }
   return y
+}
+
+/** Title, tags, notes, checklist, data cards and the footer in the right column. Every data card prints in full.
+ *  `draw` false only measures; returns the canvas height the column needs. */
+function sidePanel(ctx: CanvasRenderingContext2D, board: Board, teamName: string, H: number, draw: boolean): number {
+  const x = M + PAD
+  const w = W - M - PAD * 2
+  const text = (t: string, tx: number, ty: number) => draw && ctx.fillText(t, tx, ty)
+  if (draw) {
+    ctx.fillStyle = C.panel
+    ctx.fillRect(M, 0, W - M, H)
+    ctx.fillStyle = C.border
+    ctx.fillRect(M, 0, 1, H)
+  }
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = C.accent
+  ctx.font = `500 14px ${MONO}`
+  let y = wrap(ctx, `RECON PLAYBOOK · VS ${teamName.toUpperCase()}`, x, 56, w, 20, 2, draw)
+  ctx.fillStyle = C.text
+  ctx.font = `700 34px ${FONT}`
+  y = wrap(ctx, board.title, x, y + 28, w, 40, 3, draw)
+  ctx.fillStyle = C.muted
+  ctx.font = `500 16px ${MONO}`
+  y = wrap(ctx, [mapName(board.map), SIDE_LABEL[board.side], ROUND_LABEL[board.round_type], STATUS_LABEL[board.status]].join(' · '), x, y + 6, w, 24, Infinity, draw) + 14
+
+  const section = (label: string) => {
+    ctx.fillStyle = C.dim
+    ctx.font = `500 13px ${MONO}`
+    text(label, x, y)
+    y += 26
+  }
+  if (board.notes.trim()) {
+    section('NOTES')
+    ctx.fillStyle = '#d6cfc3'
+    ctx.font = `400 18px ${FONT}`
+    y = wrap(ctx, board.notes.replace(/\*\*/g, '').replace(/^- /gm, '• '), x, y, w, 26, 9, draw) + 12
+  }
+  if (board.checklist.length) {
+    section(`CHECKLIST · ${board.checklist.filter((c) => c.done).length}/${board.checklist.length}`)
+    ctx.font = `400 17px ${FONT}`
+    for (const c of board.checklist.slice(0, 6)) {
+      ctx.fillStyle = c.done ? C.accent : C.muted
+      y = wrap(ctx, `${c.done ? '☑' : '☐'} ${c.text}`, x, y, w, 25, 2, draw)
+    }
+    y += 12
+  }
+  if (board.evidence.length) {
+    section('DATA CARDS')
+    for (const e of board.evidence) {
+      ctx.fillStyle = C.accent
+      ctx.font = `500 12px ${MONO}`
+      text(EVIDENCE_LABEL[e.type].toUpperCase(), x, y)
+      y += 22
+      ctx.fillStyle = C.text
+      ctx.font = `600 17px ${FONT}`
+      y = wrap(ctx, evidenceHeading(e), x, y, w, 23, Infinity, draw)
+      if (e.stat) {
+        ctx.fillStyle = '#d6cfc3'
+        ctx.font = `400 16px ${FONT}`
+        y = wrap(ctx, e.stat, x, y, w, 22, Infinity, draw)
+      }
+      ctx.fillStyle = C.dim
+      ctx.font = `400 14px ${FONT}`
+      y = wrap(ctx, e.sample, x, y, w, 20, Infinity, draw) + 12
+    }
+  }
+  // footer: bottom of the column, same margin left and right
+  ctx.fillStyle = C.dim
+  ctx.font = `400 13px ${FONT}`
+  const footer = `Made with Recon · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · data: GRID · map art: Riot Games`
+  const footerH = wrap(ctx, footer, x, 0, w, 18, 2, false)
+  const footerY = Math.max(H, y + 24 + footerH) - 30 - (footerH - 18)
+  wrap(ctx, footer, x, footerY, w, 18, 2, draw)
+  return footerY + footerH - 18 + 30
 }
 
 /** Render the board and download it as recon-playbook-<title>.png. Returns the PNG blob. */
 export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts: boolean, teamName: string): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = W
-  canvas.height = M
   const ctx = canvas.getContext('2d')!
+  // the side panel is laid out twice: measured first so the canvas can grow to fit every line, then drawn
+  canvas.height = Math.max(M, Math.ceil(sidePanel(ctx, board, teamName, M, false)))
+  const H = canvas.height
   ctx.fillStyle = C.bg
-  ctx.fillRect(0, 0, W, M)
+  ctx.fillRect(0, 0, W, H)
   ctx.fillStyle = '#0d0c0b'
   ctx.fillRect(0, 0, M, M)
 
@@ -153,69 +246,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
   if (svg) ctx.drawImage(await drawingImage(svg), 0, 0, M, M)
 
   // 5. the side panel
-  const x = M + PAD
-  const w = W - M - PAD * 2
-  ctx.fillStyle = C.panel
-  ctx.fillRect(M, 0, W - M, M)
-  ctx.fillStyle = C.border
-  ctx.fillRect(M, 0, 1, M)
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = C.accent
-  ctx.font = `500 14px ${MONO}`
-  ctx.fillText(`RECON PLAYBOOK · VS ${teamName.toUpperCase()}`, x, 56)
-  ctx.fillStyle = C.text
-  ctx.font = `700 34px ${FONT}`
-  let y = wrap(ctx, board.title, x, 104, w, 40, 2)
-  ctx.fillStyle = C.muted
-  ctx.font = `500 16px ${MONO}`
-  y = wrap(ctx, [mapName(board.map), SIDE_LABEL[board.side], ROUND_LABEL[board.round_type], STATUS_LABEL[board.status]].join(' · '), x, y + 6, w, 24) + 14
-
-  const section = (label: string) => {
-    ctx.fillStyle = C.dim
-    ctx.font = `500 13px ${MONO}`
-    ctx.fillText(label, x, y)
-    y += 26
-  }
-  if (board.notes.trim()) {
-    section('NOTES')
-    ctx.fillStyle = '#d6cfc3'
-    ctx.font = `400 18px ${FONT}`
-    y = wrap(ctx, board.notes.replace(/\*\*/g, '').replace(/^- /gm, '• '), x, y, w, 26, 9) + 12
-  }
-  if (board.checklist.length) {
-    section(`CHECKLIST · ${board.checklist.filter((c) => c.done).length}/${board.checklist.length}`)
-    ctx.font = `400 17px ${FONT}`
-    for (const c of board.checklist.slice(0, 6)) {
-      ctx.fillStyle = c.done ? C.accent : C.muted
-      y = wrap(ctx, `${c.done ? '☑' : '☐'} ${c.text}`, x, y, w, 25, 1)
-    }
-    y += 12
-  }
-  if (board.evidence.length) {
-    section('DATA CARDS')
-    for (const e of board.evidence) {
-      if (y > M - 110) break
-      ctx.fillStyle = C.accent
-      ctx.font = `500 12px ${MONO}`
-      ctx.fillText(EVIDENCE_LABEL[e.type].toUpperCase(), x, y)
-      y += 22
-      ctx.fillStyle = C.text
-      ctx.font = `600 17px ${FONT}`
-      y = wrap(ctx, evidenceHeading(e), x, y, w, 23, 2)
-      if (e.stat) {
-        ctx.fillStyle = '#d6cfc3'
-        ctx.font = `400 16px ${FONT}`
-        y = wrap(ctx, e.stat, x, y, w, 22, 2)
-      }
-      ctx.fillStyle = C.dim
-      ctx.font = `400 14px ${FONT}`
-      y = wrap(ctx, e.sample, x, y, w, 20, 2) + 12
-    }
-  }
-  ctx.fillStyle = C.dim
-  ctx.font = `400 13px ${FONT}`
-  ctx.fillText(`Made with Recon · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · data: GRID · minimap: valorant-api.com`, x, M - 30)
+  sidePanel(ctx, board, teamName, H, true)
 
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'))
   const a = document.createElement('a')
