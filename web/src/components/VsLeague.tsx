@@ -3,6 +3,7 @@
 
 import { pctText } from '../lib/data'
 import { CONF_LABEL, type Confidence, type Rate } from '../lib/insights'
+import { ofText } from '../lib/text'
 
 export function ConfBadge({ conf }: { conf: Confidence | null }) {
   if (!conf) return <span className="conf conf-none">not significant</span>
@@ -17,7 +18,7 @@ export function ConfBadge({ conf }: { conf: Confidence | null }) {
 export function VsLeague({ r, label = 'league' }: { r: Rate; label?: string }) {
   const pct = r.pct ?? 0
   return (
-    <div className="vs-league" role="img" aria-label={`${pctText(r.pct)} (${r.k} of ${r.n}) vs ${label} ${pctText(r.league_pct)}`}>
+    <div className="vs-league" role="img" aria-label={`${pctText(r.pct)} (${ofText(r.k, r.n)}) vs ${label} ${pctText(r.league_pct)}`}>
       <div className="vs-track">
         <span className="vs-ci" style={{ left: `${r.ci[0]}%`, width: `${Math.max(0.5, r.ci[1] - r.ci[0])}%` }} />
         <span className={r.diff >= 0 ? 'vs-bar up' : 'vs-bar down'} style={{ width: `${pct}%` }} />
@@ -27,7 +28,7 @@ export function VsLeague({ r, label = 'league' }: { r: Rate; label?: string }) {
         <b>{pctText(r.pct)}</b>
         <span className="dim">
           {' '}
-          ({r.k}/{r.n}) vs {label} {pctText(r.league_pct)}
+          ({ofText(r.k, r.n)}) vs {label} {pctText(r.league_pct)}
         </span>
       </div>
     </div>

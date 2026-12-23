@@ -309,7 +309,7 @@ export function combineStats(stats: StatsFile, slices: StatsPatchSlice[]): Stats
 function firstContact(parts: FcSlice[]): FirstContactSide {
   let rounds = 0, contacts = 0, fk = 0, fd = 0, wfk = 0, wfd = 0
   const times: Counts = {}
-  // zone -> [first kills, sum x, sum y, first deaths, sum x, sum y] (centres weighted by count)
+  // zone -> [first kills, sum x, sum y, first deaths, sum x, sum y] (centers weighted by count)
   const z = new Map<string, number[]>()
   for (const f of parts) {
     rounds += f.rounds
@@ -334,7 +334,7 @@ function firstContact(parts: FcSlice[]): FirstContactSide {
       .sort((a, b) => b.count - a.count)
       .slice(0, TOP_ZONES)
       .map(({ zone, count, won, sx, sy }) => {
-        // same licence rule as the pipeline: a centre from fewer than 3 events sits on a coarse 5% grid
+        // same license rule as the pipeline: a center from fewer than 3 events sits on a coarse 5% grid
         const step = count < 3 ? 0.05 : 0.01
         const snap = (v: number) => pyRound(pyRound(v / count / step) * step, 4)
         return { zone, count, pct: pct(count, total), won, won_pct: pct(won, count), x: snap(sx), y: snap(sy) }

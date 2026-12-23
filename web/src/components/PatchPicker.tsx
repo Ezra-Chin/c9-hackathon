@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { byMajor, majorLabel, patchesParam, patchLabel, type PatchInfo, type PatchSel } from '../lib/patch'
 import { navigate } from '../lib/state'
+import { num, plural } from '../lib/text'
 
 export function PatchPicker({ available, sel, label }: { available: PatchInfo[]; sel: PatchSel; label: string }) {
   const [open, setOpen] = useState(false)
@@ -51,7 +52,7 @@ export function PatchPicker({ available, sel, label }: { available: PatchInfo[];
         <div className="patch-pop card">
           <div className="patch-pop-head">
             <button className={!sel ? 'on' : ''} onClick={() => apply(null)}>
-              All patches <span className="seg-n">{total}</span>
+              All patches <span className="seg-n">{num(total)}</span>
             </button>
             <button onClick={() => apply(new Set())}>Clear</button>
           </div>
@@ -70,7 +71,7 @@ export function PatchPicker({ available, sel, label }: { available: PatchInfo[];
                   />
                   <b>{majorLabel(g.major)}</b>
                   <span className="dim small">
-                    {g.maps} {g.maps === 1 ? 'map' : 'maps'} · {g.patches.length} {g.patches.length === 1 ? 'patch' : 'patches'}
+                    {plural(g.maps, 'map')} · {plural(g.patches.length, 'patch')}
                   </span>
                 </label>
                 <div className="patch-list">
@@ -79,7 +80,7 @@ export function PatchPicker({ available, sel, label }: { available: PatchInfo[];
                       <input type="checkbox" checked={has(p.patch)} onChange={() => toggle([p.patch], !has(p.patch))} />
                       <span className="mono">{patchLabel(p.patch)}</span>
                       <span className="dim small">
-                        · {p.maps} {p.maps === 1 ? 'map' : 'maps'}
+                        · {plural(p.maps, 'map')}
                       </span>
                     </label>
                   ))}
@@ -87,7 +88,6 @@ export function PatchPicker({ available, sel, label }: { available: PatchInfo[];
               </div>
             )
           })}
-          <div className="dim small patch-foot">Every tab counts only the maps on the ticked patches.</div>
         </div>
       )}
     </div>

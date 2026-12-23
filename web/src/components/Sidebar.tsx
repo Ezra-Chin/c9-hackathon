@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 import { useUpload } from '../lib/upload'
-import { plural } from '../lib/text'
+import { ofText, plural } from '../lib/text'
 import { LegalFooter } from '../features/legal/Legal'
 
 interface Props {
@@ -55,7 +55,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
             aria-label={collapsed ? t.name : undefined}
             aria-current={t.id === activeId ? 'page' : undefined}
           >
-            <span className="team-badge">{initials(t.name)}</span>
+            <TeamBadge name={t.name} />
             <span className="team-text">
               <span className="team-name">{t.name}</span>
               <span className="team-meta">
@@ -77,7 +77,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
         className="add-team upload-btn"
         data-tour="upload"
         onClick={upload}
-        title={collapsed ? 'Upload match' : 'Add a new GRID match file to the local database'}
+        title="Upload match"
         aria-label={collapsed ? 'Upload match' : undefined}
       >
         <UploadIcon />
@@ -153,7 +153,7 @@ function AddTeamModal({
         />
         {results.length ? (
           <div className="modal-sub">
-            {results.length === TEAMS.length ? plural(TEAMS.length, 'team') : `${results.length} of ${plural(TEAMS.length, 'team')}`} · most maps first
+            {results.length === TEAMS.length ? plural(TEAMS.length, 'team') : ofText(results.length, TEAMS.length, 'team')} · most maps first
           </div>
         ) : (
           <div className="pick-empty">No team matches “{q.trim()}”</div>
@@ -163,7 +163,7 @@ function AddTeamModal({
             const added = myTeams.includes(t.id)
             return (
               <button key={t.id} className="pick-row" onClick={() => onPick(t.id)}>
-                <span className="team-badge">{initials(t.name)}</span>
+                <TeamBadge name={t.name} />
                 <span className="team-text">
                   <span className="team-name">
                     {t.name}
@@ -188,7 +188,7 @@ function AddTeamModal({
   )
 }
 
-// Small inline icons (no icon library in the project); they inherit the text colour.
+// Small inline icons (no icon library in the project); they inherit the text color.
 const iconProps = {
   width: 16,
   height: 16,
@@ -224,9 +224,45 @@ const UploadIcon = () => (
   </svg>
 )
 
-/** "Cloud9 GC" -> "CG", "Sentinels" -> "SE": a short badge for team lists. */
-function initials(name: string) {
-  const words = name.replace(/\(.*?\)/g, '').split(/\s+/).filter(Boolean)
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
-  return words.map((w) => w[0]).join('').slice(0, 3).toUpperCase()
+/** Team badge: "Cloud9" -> C9, "Cloud9 GC" -> C9 over a small GC, "100 Thieves" -> 100T, "G2 Esports" -> G2,
+ *  "Team Liquid" -> TL, "LOUD" -> LOUD, "Sentinels" -> SE. */
+function TeamBadge({ name }: { name: string }) {
+  const { main, sub } = teamInitials(name)
+  return (
+    <span className="team-badge" aria-hidden>
+      {main}
+      {sub && <small>{sub}</small>}
+    </span>
+  )
+}
+
+const FILLER = new Set(['esports', 'e-sports', 'gaming'])
+/** A word's short form: digits stay ("Cloud9" -> C9, "1UP" -> 1UP), otherwise its first letter. */
+const short = (w: string) => {
+  const m = w.match(/^([^\d]*?)(\d+)/)
+  if (!m) return w[0]
+  if (m[1]) return m[1][0] + m[2]
+  const rest = w.slice(m[2].length)
+  return rest && rest === rest.toUpperCase() ? w.slice(0, 3) : m[2] + rest.slice(0, 1) // "1UP" -> 1UP, "2Game" -> 2G
+}
+function teamInitials(name: string): { main: string; sub: string } {
+  let words = name.replace(/\(.*?\)/g, '').split(/\s+/).filter(Boolean)
+  let sub = ''
+  if (words.length > 1 && words[words.length - 1].toUpperCase() === 'GC') {
+    sub = 'GC'
+    words = words.slice(0, -1)
+  }
+  while (words.length > 1 && FILLER.has(words[words.length - 1].toLowerCase())) words = words.slice(0, -1)
+  const alnum = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean)
+  let main: string
+  if (!alnum.join('').match(/\p{L}/u)) main = name.trim().slice(0, 3) // ":3", "^-^"
+  else if (/^\p{Lu}{2,4}$/u.test(alnum[0]) && alnum.length > 1) main = alnum[0] // "DRX Changers" -> DRX, "SEN Otters" -> SEN
+  else if (alnum.length === 1) {
+    const w = alnum[0]
+    main = /\d/.test(w) ? short(w) : w.length <= 4 && w === w.toUpperCase() ? w : w.slice(0, 2)
+  } else {
+    const s = alnum.map(short).join('')
+    main = s.slice(0, /\d/.test(s) ? 4 : 3)
+  }
+  return { main: main.toUpperCase(), sub }
 }

@@ -1,5 +1,5 @@
 // Numbered badges next to "top spot" rings on a minimap (Utility tab), placed so they don't sit on top of each other
-// or on the callout names when spots are only a few metres apart (Lotus C Main: four spots in one corner).
+// or on the callout names when spots are only a few meters apart (Lotus C Main: four spots in one corner).
 // Works in pixels at the minimap's real width. Each badge tries the ring's edge first, then steps further out
 // (with a thin leader line back to its ring); every candidate is scored and the cheapest one wins.
 
@@ -14,7 +14,7 @@ export interface RingSpot {
 export type Label = CalloutPos
 
 export interface Badge {
-  dx: number // px from the ring's centre
+  dx: number // px from the ring's center
   dy: number
   leader: boolean // the badge sits away from its ring: draw a line back to it
 }
@@ -24,7 +24,7 @@ const BADGE = 22 // px: badge diameter + a little air
 const ANGLES = [-45, -135, 45, 135, -90, 90, 0, 180, -22, -158, 22, 158, -68, -112, 68, 112].map((d) => (d * Math.PI) / 180)
 const STEPS = [2, 14, 28, 44, 62, 84] // px beyond the ring's edge
 
-/** Badge offsets from each ring's centre, in the same order as `spots` (rank 1 first gets the best place). */
+/** Badge offsets from each ring's center, in the same order as `spots` (rank 1 first gets the best place). */
 export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width = 0): Badge[] {
   const W = width || NOMINAL_W
   const font = W < 520 ? 10 : 10.5

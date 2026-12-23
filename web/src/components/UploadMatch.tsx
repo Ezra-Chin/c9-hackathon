@@ -1,4 +1,4 @@
-// "⬆ Upload match": a coach adds a new GRID match (events file + optional ability supplement). The local API
+// "Upload match": a coach adds a new GRID match (match events file + optional ability supplement = "utility file"). The local API
 // (POST /api/upload) checks it with the same validation as `make db`, loads it into the DuckDB database and answers
 // with a report; then refreshData() reloads the team list so the new match, team or patch shows up straight away.
 
@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { mapName, refreshData } from '../lib/data'
 import { addStoredTeam, href } from '../lib/state'
-import { plural } from '../lib/text'
+import { ofText, plural } from '../lib/text'
 
 interface ReportTeam {
   id: string
@@ -101,7 +101,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
     } else if (status === 409 && body?.exists) {
       setState({ kind: 'exists', exists: body.exists as Exists })
     } else if (status === 0) {
-      setState({ kind: 'error', message: "Recon's local API isn't answering. Is Recon still running (make dev)?" })
+      setState({ kind: 'error', message: "Recon isn't answering. Start it again with make dev, then upload again." })
     } else {
       setState({ kind: 'error', message: (body?.error as string) ?? `The upload failed (HTTP ${status}).` })
     }
@@ -122,10 +122,8 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
           <Report report={state.report} onClose={onClose} />
         ) : (
           <>
-            <p className="modal-sub">Adds one GRID match to the database on this computer.</p>
             <DropZone
-              label="EVENTS FILE"
-              hint="events_<id>_grid.jsonl.zst"
+              label="MATCH FILE"
               file={events}
               disabled={busy}
               inputRef={first}
@@ -135,8 +133,8 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
               }}
             />
             <DropZone
-              label="ABILITY SUPPLEMENT (optional, for the Utility tab)"
-              hint="<id>.jsonl.zst"
+              label="UTILITY FILE"
+              optional
               file={supplement}
               disabled={busy}
               onFile={(f) => {
@@ -168,9 +166,8 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
             {state.kind !== 'exists' && (
               <div className="upload-actions">
                 <button className="primary" disabled={!events || busy} onClick={() => upload(false)}>
-                  {state.kind === 'sending' ? (state.pct < 100 ? `Sending… ${state.pct}%` : 'Checking and loading…') : 'Upload and check'}
+                  {state.kind === 'sending' ? (state.pct < 100 ? `Uploading… ${state.pct}%` : 'Checking and loading…') : 'Upload'}
                 </button>
-                {state.kind === 'sending' && <span className="dim small">big matches take a few seconds</span>}
               </div>
             )}
           </>
@@ -187,14 +184,14 @@ const sizeText = (bytes: number) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)}
 /** One file slot: drop a file on it, or click / Enter to browse. Checks the extension (a drop skips the picker's filter). */
 function DropZone({
   label,
-  hint,
+  optional,
   file,
   disabled,
   inputRef,
   onFile,
 }: {
   label: string
-  hint: string
+  optional?: boolean
   file: File | null
   disabled: boolean
   inputRef?: RefObject<HTMLInputElement | null>
@@ -205,7 +202,7 @@ function DropZone({
   const take = (f: File | undefined) => {
     if (!f) return
     if (!ACCEPT.some((ext) => f.name.toLowerCase().endsWith(ext))) {
-      setWrong(`${f.name} isn't a GRID file (.jsonl.zst or .jsonl)`)
+      setWrong(`${f.name} isn't a match file. Pick a .jsonl.zst or .jsonl file.`)
       return
     }
     setWrong('')
@@ -214,7 +211,10 @@ function DropZone({
   const cls = ['drop-zone', over && 'over', file && 'has-file', wrong && 'wrong', disabled && 'off'].filter(Boolean).join(' ')
   return (
     <div className="upload-field">
-      <span className="filter-label">{label}</span>
+      <span className="filter-label">
+        {label}
+        {optional && <span className="upload-optional">optional</span>}
+      </span>
       <label
         className={cls}
         onDragOver={(e) => {
@@ -263,7 +263,6 @@ function DropZone({
             <span>
               Drop file or <span className="drop-browse">browse</span>
             </span>
-            <code className="drop-hint">{hint}</code>
           </>
         )}
       </label>
@@ -290,8 +289,8 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
     <div className="upload-report">
       <p className="modal-sub">
         {r.replaced ? 'Replaced' : 'Added'} match <b className="mono">{r.series_id}</b> · {r.tournament || r.event || 'unknown event'} ·{' '}
-        {r.maps_loaded} of {plural(r.maps.length, 'map')} used · {plural(r.rounds, 'round')} · patch {r.patches.length ? r.patches.join(', ') : 'unknown'}
-        {r.has_supplement ? ' · with ability data' : ' · no ability supplement (Utility tab not updated)'} · {r.seconds}s
+        {ofText(r.maps_loaded, r.maps.length, 'map')} used · {plural(r.rounds, 'round')} · patch {r.patches.length ? r.patches.join(', ') : 'unknown'}
+        {r.has_supplement ? ' · with utility file' : ' · no utility file'}
       </p>
 
       <div className="filter-label">TEAMS</div>
@@ -348,7 +347,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
         ))}
       </div>
       {r.maps_loaded === 0 && (
-        <div className="upload-msg warn">No map passed validation, so this match doesn't change any numbers (it is stored, flagged, for inspection).</div>
+        <div className="upload-msg warn">No map in this file could be used, so no numbers changed.</div>
       )}
       <div className="upload-actions">
         <button className="primary" onClick={onClose}>

@@ -1,14 +1,15 @@
 // Small shared UI pieces.
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CalloutLabels } from './CalloutLabels'
-import { AGENTS, MAPS, agentName } from '../lib/data'
+import { AGENTS, MAPS, agentName, isImageLoaded, markImageLoaded } from '../lib/data'
+import { num } from '../lib/text'
 
 export function Stat({ k, v, sub, tone }: { k: string; v: string | number; sub?: ReactNode; tone?: 'accent' | 'warm' }) {
   return (
     <div className="card stat">
       <div className="k">{k}</div>
-      <div className={tone ? `v ${tone}` : 'v'}>{v}</div>
+      <div className={tone ? `v ${tone}` : 'v'}>{typeof v === 'number' ? num(v) : v}</div>
       {sub && <div className="s">{sub}</div>}
     </div>
   )
@@ -21,16 +22,30 @@ const ROLE_CLASS: Record<string, string> = {
   Sentinel: 'sentinel',
 }
 
-/** Agent portrait on a tile coloured by role (legend: see <RoleLegend/>). */
+/** Agent portrait on a tile colored by role (legend: see <RoleLegend/>). Until the portrait has loaded the tile
+ *  stays neutral, so a slow first load never shows a bare colored square (bootstrap() warms these images). */
 export function AgentIcon({ agent, size = 30 }: { agent: string; size?: number }) {
   const ref = AGENTS[agent]
+  const [loadedSrc, setLoadedSrc] = useState('')
+  const loaded = !ref || loadedSrc === ref.icon || isImageLoaded(ref.icon)
   return (
     <span
-      className={`agent-icon ${ROLE_CLASS[ref?.role ?? ''] ?? ''}`}
+      className={`agent-icon ${loaded ? (ROLE_CLASS[ref?.role ?? ''] ?? '') : 'loading'}`}
       style={{ width: size, height: size }}
       title={`${agentName(agent)}${ref ? ` (${ref.role})` : ''}`}
     >
-      {ref ? <img src={ref.icon} alt={agentName(agent)} loading="lazy" /> : agentName(agent).slice(0, 2).toUpperCase()}
+      {ref ? (
+        <img
+          src={ref.icon}
+          alt={agentName(agent)}
+          onLoad={() => {
+            markImageLoaded(ref.icon)
+            setLoadedSrc(ref.icon)
+          }}
+        />
+      ) : (
+        agentName(agent).slice(0, 2).toUpperCase()
+      )}
     </span>
   )
 }
@@ -61,9 +76,15 @@ export function RoleLegend() {
   )
 }
 
-/** Orange "small sample" pill; every number in Recon should say how much data it rests on. */
-export function SampleWarn({ children }: { children: ReactNode }) {
-  return <span className="sample-warn">{children}</span>
+/** The one small-sample tag: a quiet "small sample" pill right after the number or name it qualifies.
+ *  It reads the same on every page; a reason passed as text ("3 maps", "few kills") becomes its hover text. */
+export function SampleWarn({ children }: { children?: ReactNode }) {
+  const why = typeof children === 'string' && children !== 'small sample' ? children : ''
+  return (
+    <span className="sample-warn" title={why ? `Small sample: ${why}` : 'Small sample'}>
+      small sample
+    </span>
+  )
 }
 
 /** "Cloud9 GC › Matches › vs HIMMERS › Haven"; every crumb but the last is a link. */

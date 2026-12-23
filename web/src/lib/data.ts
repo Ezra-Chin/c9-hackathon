@@ -471,7 +471,27 @@ export async function bootstrap(): Promise<DataStatus> {
     for (const k of Object.keys(target)) delete target[k]
     Object.assign(target, source)
   }
+  warmImages()
   return TEAMS.length ? 'ok' : 'empty'
+}
+
+// Agent portraits (and then ability icons) are fetched once at start-up, so rosters and the board palette don't pop in
+// image by image; AgentIcon shows a neutral tile until its portrait is in.
+const loadedImages = new Set<string>()
+export const isImageLoaded = (src: string) => loadedImages.has(src)
+export const markImageLoaded = (src: string) => void loadedImages.add(src)
+function warmImages() {
+  const load = (src: string) => {
+    if (loadedImages.has(src)) return
+    const img = new Image()
+    img.onload = () => loadedImages.add(src)
+    img.src = src
+  }
+  const agents = Object.values(AGENTS)
+  agents.forEach((a) => load(a.icon))
+  const later = () => agents.forEach((a) => a.kit?.forEach((k) => load(k.icon)))
+  if ('requestIdleCallback' in window) window.requestIdleCallback(later)
+  else setTimeout(later, 500)
 }
 
 // The data version: bumps when refreshData() ran (after an upload). main.tsx re-mounts the app on a change.
