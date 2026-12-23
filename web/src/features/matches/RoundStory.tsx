@@ -268,7 +268,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     )
     sub = p ? `${p.name} · ${game.teams.find((t) => t.id === p.team)?.name ?? ''}` : null
     rows.push(['Agent', name(c.p)])
-    rows.push(['When', `Round ${r.n}, ${c.t < 0 ? 'buy phase' : clock(c.t)}`])
+    rows.push(['When', `Round ${r.n}, ${c.t < 0 ? 'setup' : clock(c.t)}`])
     rows.push(['Standing at', c.at || '-'])
     if (c.aim)
       rows.push(['Aim', `looking toward ${c.aim.to}${Math.abs(c.aim.pitch) >= 15 ? `, ${Math.abs(c.aim.pitch)}° ${c.aim.pitch > 0 ? 'up' : 'down'}` : ''}`])

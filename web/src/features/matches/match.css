@@ -102,7 +102,11 @@
 .mv-agent-list input { accent-color: var(--accent); margin: 0 2px 0 0; }
 
 /* right column */
-.mv-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 12px; }
+/* the story column is exactly as tall as the map card: contain:size keeps a long story from growing the row, the
+   grid stretches the column to the map card, and the story list scrolls inside it */
+.mv-body { align-items: stretch; }
+.mv-side { display: flex; flex-direction: column; gap: 14px; contain: size; min-height: 0; }
+.mv-side .mv-details { flex: none; }
 .mv-details { background: linear-gradient(180deg, #0b1a28, var(--panel)); border: 1px solid #1b4a66; border-radius: 12px; padding: 14px 16px; font-size: 13.5px; min-height: 64px; }
 .mv-details-title { font: 600 16px var(--display); margin-bottom: 6px; }
 .mv-details dl { margin: 0; display: grid; gap: 3px; }
@@ -110,9 +114,9 @@
 .mv-details dt { color: var(--muted); font-size: 12px; }
 .mv-details dd { margin: 0; }
 
-.mv-story-card { padding: 14px 8px 8px 14px; }
+.mv-story-card { padding: 14px 8px 8px 14px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mv-story-card h3 { font: 600 16px var(--display); margin: 0 0 8px; }
-.mv-story { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: 640px; overflow-y: auto; }
+.mv-story { list-style: none; margin: 0; padding: 0 6px 0 0; flex: 1; min-height: 0; overflow-y: auto; }
 .mv-story li { display: grid; grid-template-columns: 40px 12px 1fr auto; gap: 8px; align-items: start; padding: 6px 6px; border-radius: 7px; font-size: 13px; border-top: 1px solid #121b26; }
 .mv-story li.click { cursor: pointer; }
 .mv-story li.click:hover { background: var(--panel-2); }
