@@ -279,6 +279,7 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .agent-row { display: inline-flex; gap: 3px; align-items: center; flex-wrap: wrap; }
 /* the one small-sample tag (components/ui.tsx SampleWarn): neutral, dashed = "tentative", always inline after its number */
 .sample-warn { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 0 6px; border: 1px dashed #3a4b5f; border-radius: 4px; color: var(--muted); font: 500 11px/17px var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: help; }
+.agent-row.nowrap { flex-wrap: nowrap; white-space: nowrap; }
 
 /* agent tiles: color = role; neutral (.loading) until the portrait is in, so nothing flashes as a colored square */
 .agent-icon { display: inline-grid; place-items: center; border-radius: 6px; overflow: hidden; background: var(--panel-2); font: 700 10px var(--mono); flex: none; }
@@ -355,6 +356,10 @@ a.primary:hover { text-decoration: none; filter: brightness(1.1); }
 .txt-win { color: var(--accent); }
 .txt-loss { color: var(--warm); }
 .agent-who { display: inline-flex; align-items: center; gap: 8px; color: var(--text); white-space: nowrap; }
+.who-flex { position: relative; display: inline-block; flex: none; }
+.who-flex .agent-icon { position: absolute; top: 0; left: 0; }
+.who-flex .agent-icon + .agent-icon { top: auto; left: auto; right: 0; bottom: 0; box-shadow: 0 0 0 2px var(--panel); }
+.player-h1 .who-flex .agent-icon + .agent-icon { box-shadow: 0 0 0 2px var(--bg); }
 
 /* overview: top habits */
 .habit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }

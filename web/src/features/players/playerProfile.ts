@@ -41,8 +41,9 @@ export interface ProfileGun {
   /** rounds it was their main gun (priciest gun held at buy end) */
   main_rounds: number
   main_kills: number
-  /** kills with it per main-gun round; null when too few rounds or most kills came in other rounds */
   kpr_main: number | null
+  /** kills with it per round they held it (main gun or sidearm); null under the API's minimum rounds. Every gun, same rule. */
+  kpr: number | null
   /** first kills of the round with it */
   fk: number
 }

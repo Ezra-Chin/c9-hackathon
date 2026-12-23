@@ -13,6 +13,7 @@ import './team.css'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
+import { playerLabel } from '../players/playerLabel'
 import { WeaponsTab } from '../weapons/WeaponsTab'
 import { TABS, href, type Route } from '../../lib/state'
 import { UtilityTab } from '../utility/UtilityTab'
@@ -100,7 +101,7 @@ function TeamBody({
   if (tab === 'maps' && path[0]) crumbs.push({ label: mapName(path[0]) })
   if (tab === 'players' && path[0]) {
     const p = stats?.players.find((x) => x.id === path[0])
-    crumbs.push({ label: p ? (p.agents[0] ? `${agentName(p.agents[0].agent)} (${p.name})` : p.name) : 'Player' })
+    crumbs.push({ label: p ? playerLabel(p) : 'Player' })
   }
   if (tab === 'playbook' && path[0] === 'print') crumbs.push({ label: 'Print' })
   if (tab === 'utility' && (query.map || query.agent)) crumbs.push({ label: [query.map && mapName(query.map), query.agent && agentName(query.agent)].filter(Boolean).join(' · ') })

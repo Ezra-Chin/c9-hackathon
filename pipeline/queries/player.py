@@ -4,8 +4,8 @@
         player    id, name, team, maps, rounds, main agent
         agents    per agent: maps, maps won, rounds, rounds won, K / D, ADR, win rates
         guns      one row per weapon id they got a kill with or held when the buy phase ended (every gun, not only
-                  the Weapons tab's): kills, share of their kills, rounds held at buy end, rounds it was their
-                  main gun (priciest gun held) + kills per such round, first kills with it; type = GUN_TYPES (abilities, melee
+                  the Weapons tab's): kills, share of their kills, rounds held at buy end + kills per such round
+                  (kpr, same rule for every gun), rounds it was their main gun (priciest gun held), first kills with it; type = GUN_TYPES (abilities, melee
                   and unknown weapons are grouped as "other")
         types     the same per gun type (Rifles, Snipers, ...), in TYPE_ORDER
         opening   first kills / deaths (= the round's first kill), net, FK % of rounds, per side, guns of the first
@@ -36,9 +36,9 @@ TYPE_ORDER = ["rifle", "sniper", "smg", "shotgun", "heavy", "pistol", "other"]
 TYPE_LABELS = {"rifle": "Rifles", "sniper": "Snipers", "smg": "SMGs", "shotgun": "Shotguns", "heavy": "Heavy",
                "pistol": "Pistols", "other": "Abilities & other"}
 SIDES = ("attacker", "defender")
-# Kills per main-gun round is left out (None) below this many rounds, or when most kills with the gun came in other
-# rounds (carried as a sidearm next to a primary, or picked up mid-round).
-MIN_MAIN_ROUNDS = 5
+# Kills per round (kills with the gun in rounds they had it at buy end / those rounds) is left out (None) below this
+# many rounds, for every gun alike.
+MIN_ROUNDS = 5
 
 
 def gun_type(w: str | None) -> str:
@@ -167,8 +167,8 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
         "held_rounds": e["held"], "held_pct": pct(e["held"], n_rounds),
         "held_kills": e["held_kills"], "kpr_held": per(e["held_kills"], e["held"]),
         "main_rounds": e["main"], "main_kills": e["main_kills"],
-        "kpr_main": per(e["main_kills"], e["main"])
-        if e["main"] >= MIN_MAIN_ROUNDS and 2 * e["main_kills"] >= e["kills"] else None,
+        "kpr_main": per(e["main_kills"], e["main"]),
+        "kpr": per(e["held_kills"], e["held"]) if e["held"] >= MIN_ROUNDS else None,
         "fk": e["fk"],
     } for g, e in G.items() if e["kills"] or e["held"]), key=lambda r: (-r["kills"], -r["held_rounds"], r["gun"]))
 
@@ -204,9 +204,8 @@ def build_player(team_id: str, team_name: str, player_id: str, maps: list[dict],
         "notes": {
             "guns": "Held = the gun was in their inventory when the buy phase ended (no \"bought\" events exist). "
                     "Main gun = the priciest gun held then (a sidearm only counts when they had no primary). "
-                    "Kills per main-gun round = kills with it in rounds it was their main gun; left out under "
-                    f"{MIN_MAIN_ROUNDS} such rounds or when most of its kills came in other rounds (as a sidearm, or "
-                    "picked up mid-round).",
+                    "Kills per round = kills with it in rounds they held it / those rounds (as main gun or sidearm); "
+                    f"left out under {MIN_ROUNDS} such rounds.",
             "opening": "First kill / death = the round's first kill (team kills left out).",
         },
     }
