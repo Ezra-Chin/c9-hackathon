@@ -253,8 +253,8 @@ function OperatorPanel({
           <div className="scout-op-rates">
             {operator ? (
               <>
-                <div><span>Op held on attack</span><b>{pctText(operator.held_pct.attacker)}</b><small>{ofText(operator.held_rounds.attacker, sideRounds.attack, 'round')}</small></div>
-                <div><span>Op held on defense</span><b>{pctText(operator.held_pct.defender)}</b><small>{ofText(operator.held_rounds.defender, sideRounds.defense, 'round')}</small></div>
+                <div><span>Op on attack</span><b>{pctText(operator.held_pct.attacker)}</b><small>{ofText(operator.held_rounds.attacker, sideRounds.attack, 'round')}</small></div>
+                <div><span>Op on defense</span><b>{pctText(operator.held_pct.defender)}</b><small>{ofText(operator.held_rounds.defender, sideRounds.defense, 'round')}</small></div>
               </>
             ) : (
               <div><span>Op held</span><b>{pctText(overallPct)}</b><small>{plural(stats.players.reduce((n, player) => n + player.op_rounds, 0), 'player round')}</small></div>
