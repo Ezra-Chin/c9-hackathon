@@ -15,6 +15,7 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { usePatch } from '../../lib/patchContext'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { SpikePanel } from './SpikePanel'
+import { SpotPins } from './SpotPins'
 import './spike.css'
 import { eventParts, num, ofText, plural } from '../../lib/text'
 
@@ -259,11 +260,7 @@ function FcMap({ title, sub, map, bins, zones, add }: { title: string; sub: stri
       </div>
       <Minimap map={map} callouts={false}>
         <Heatmap bins={bins.bins} cells={bins.cells} />
-        {top.map((z, i) => (
-          <div key={z.zone} className="spot-num" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%` }}>
-            {i + 1}
-          </div>
-        ))}
+        <SpotPins spots={top.map((z) => ({ key: z.zone, x: z.x, y: z.y }))} />
       </Minimap>
       <div className="fc-legend">
         {top.map((z, i) => (

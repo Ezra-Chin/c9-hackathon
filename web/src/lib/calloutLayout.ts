@@ -72,3 +72,32 @@ export function layoutCallouts(callouts: CalloutPos[], size: number, font: numbe
 }
 
 const clamp = (v: number, lo: number, hi: number) => (lo > hi ? 0.5 : Math.min(hi, Math.max(lo, v)))
+
+/**
+ * Numbered pins (top spots) that would sit on top of each other, pushed apart just enough to read both
+ * (Lotus: "A Site" and "A Hut" plants are a pin width apart). `gap` = the smallest centre distance, in 0-1
+ * minimap units (pin size / minimap width). Pins that are already clear don't move; all stay on the map.
+ */
+export function spreadPins(points: [number, number][], gap: number): [number, number][] {
+  const out = points.map(([x, y]) => [x, y] as [number, number])
+  if (!(gap > 0)) return out
+  for (let iter = 0; iter < 40; iter++) {
+    let moved = false
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) {
+        let dx = out[j][0] - out[i][0]
+        let dy = out[j][1] - out[i][1]
+        let d = Math.hypot(dx, dy)
+        if (d >= gap - 1e-6) continue
+        if (d < 1e-6) [dx, dy, d] = [0, 1, 1] // same spot: stack the later pin below
+        const push = (gap - d) / 2 + 1e-4
+        const ux = (dx / d) * push
+        const uy = (dy / d) * push
+        out[i] = [clamp(out[i][0] - ux, gap / 2, 1 - gap / 2), clamp(out[i][1] - uy, gap / 2, 1 - gap / 2)]
+        out[j] = [clamp(out[j][0] + ux, gap / 2, 1 - gap / 2), clamp(out[j][1] + uy, gap / 2, 1 - gap / 2)]
+        moved = true
+      }
+    if (!moved) break
+  }
+  return out
+}

@@ -12,6 +12,7 @@ import { loadSpike, type Rate, type SpikeFile, type SpikeSite } from '../../lib/
 import { usePatch } from '../../lib/patchContext'
 import { href, navigate } from '../../lib/state'
 import { num, ofText, plural } from '../../lib/text'
+import { SpotPins } from './SpotPins'
 import './spike.css'
 
 const SMALL = 15
@@ -79,11 +80,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               </div>
               <Minimap map={map} callouts={false}>
                 <Heatmap bins={m.attack.heatmap.bins} cells={m.attack.heatmap.cells} />
-                {m.attack.zones.slice(0, 4).map((z, i) => (
-                  <div key={z.zone} className="spot-num" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%` }}>
-                    {i + 1}
-                  </div>
-                ))}
+                <SpotPins spots={m.attack.zones.slice(0, 4).map((z) => ({ key: z.zone, x: z.x, y: z.y }))} />
               </Minimap>
               <div className="fc-legend">
                 {m.attack.zones.slice(0, 4).map((z, i) => (
