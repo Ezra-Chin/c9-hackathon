@@ -1,7 +1,7 @@
 // Left sidebar: the coach's "My teams" list and the "+ Add team" picker.
 // Collapsible to a narrow icon rail (team badges + icons, names as tooltips); the choice is kept in localStorage.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 import { useUpload } from '../lib/upload'
@@ -116,6 +116,7 @@ function AddTeamModal({
   onClose: () => void
 }) {
   const [q, setQ] = useState('')
+  const titleId = useId()
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     input.current?.focus()
@@ -136,9 +137,9 @@ function AddTeamModal({
   // rendered inside it would sit underneath the main page content.
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal card" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>Add a team</h2>
+          <h2 id={titleId}>Add a team</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -162,7 +163,8 @@ function AddTeamModal({
           {results.map((t) => {
             const added = myTeams.includes(t.id)
             return (
-              <button key={t.id} className="pick-row" onClick={() => onPick(t.id)}>
+              // one button per row: the "Add" pill is only its look, the row's name says what it does
+              <button key={t.id} type="button" className="pick-row" aria-label={added ? `Open ${t.name} (added)` : `Add ${t.name}`} onClick={() => onPick(t.id)}>
                 <TeamBadge name={t.name} />
                 <span className="team-text">
                   <span className="team-name">
@@ -177,7 +179,7 @@ function AddTeamModal({
                   {plural(t.maps, 'map')}
                   <span className="dim">{plural(t.series, 'match')}</span>
                 </span>
-                <span className={added ? 'pick-state added' : 'pick-state'}>{added ? 'Added' : 'Add'}</span>
+                <span className={added ? 'pick-state added' : 'pick-state'} aria-hidden>{added ? 'Added' : 'Add'}</span>
               </button>
             )
           })}

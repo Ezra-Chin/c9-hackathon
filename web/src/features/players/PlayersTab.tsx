@@ -4,13 +4,13 @@
 // opening duels. Both follow the patch filter.
 
 import { useState } from 'react'
-import { agentName, mapName, pctText, weaponName, type PlayerStats, type Side, type StatsFile, type TeamFile } from '../../lib/data'
+import { agentName, mapName, pctText, weaponName, type PlayerMapStats, type PlayerStats, type Side, type StatsFile, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { num as fmt, ofText, plural } from '../../lib/text'
-import { AgentIcon, AgentWho, Empty, SampleWarn, Stat } from '../../components/ui'
-import { FlexIcons, PlayerWho } from './who'
-import { signatureAgent } from './playerLabel'
+import { AgentIcon, Empty, SampleWarn, Stat } from '../../components/ui'
+import { PlayerWho } from './who'
+import { mainAgent } from '../../lib/playerLabel'
 import { GUN_TYPE_LABEL, GUN_TYPE_ORDER, usePlayerProfile, type PlayerProfile, type ProfileGun } from './playerProfile'
 
 const SMALL_MAPS = 3
@@ -56,7 +56,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
               <tr key={p.id} className={p.current ? '' : 'past'} onClick={() => (location.hash = href(id, 'players', [p.id]))}>
                 <td className="l">
                   <a href={href(id, 'players', [p.id])}>
-                    <PlayerWho name={p.name} agents={p.agents} maps={p.maps} />
+                    <PlayerWho name={p.name} agents={p.agents} />
                   </a>
                   {(!p.current || p.maps < SMALL_MAPS) && (
                     <div className="dim small">
@@ -109,8 +109,9 @@ const SIDE_LABEL: Record<Side, string> = { attacker: 'Attack', defender: 'Defens
 
 function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: PlayerStats }) {
   const profile = usePlayerProfile(team.team.id, p.id)
-  const main = signatureAgent(p.agents, p.maps)
+  const main = mainAgent(p.agents)
   const o = profile?.opening
+  const best = bestMap(p.by_map)
   return (
     <>
       <div className="page-head">
@@ -120,9 +121,8 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           </div>
           <h1 className="player-h1">
             {main && <AgentIcon agent={main} size={44} />}
-            {!main && <FlexIcons agents={p.agents} size={44} />}
             <span>
-              {p.name} {main ? <span className="who-player">({agentName(main)})</span> : p.agents.length > 1 && <span className="who-player">(flex)</span>}
+              {main ? agentName(main) : p.name} {main && <span className="who-player">({p.name})</span>}
             </span>
           </h1>
           <p className="lede">
@@ -143,7 +143,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           tone={p.fk_fd >= 0 ? 'accent' : 'warm'}
         />
         <Stat k="Operator kills" v={p.op_kills} sub={p.op_rounds ? `held the Op in ${ofText(p.op_rounds, p.rounds, 'round')}` : 'never held an Op at round start'} />
-        <Stat k="Agents" v={p.agents.length} sub={p.agents.map((a) => `${agentName(a.agent)} ${a.maps}`).join(' · ')} />
+        {best && <Stat k="Best map" v={mapName(best.map)} sub={`${best.kpr?.toFixed(2)} kills per round · ${plural(best.maps, 'map')}`} />}
       </section>
 
       {profile === undefined ? (
@@ -173,10 +173,10 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
                 <th>Rounds</th>
                 <th className="l">Agents</th>
                 <th>K / D / A</th>
-                <th>KPR</th>
-                <th>DPR</th>
-                <th>APR</th>
-                <th>ADR</th>
+                <th className="wrap">Kills / round</th>
+                <th className="wrap">Deaths / round</th>
+                <th className="wrap">Assists / round</th>
+                <th title="average damage per round">ADR</th>
                 <th title="first kills / first deaths of the round">FK / FD</th>
                 <th title="first kills minus first deaths">FK−FD</th>
               </tr>
@@ -221,6 +221,13 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
   )
 }
 
+/** Their highest kills-per-round map, among maps with enough games when there are any. */
+function bestMap(rows: PlayerMapStats[]): PlayerMapStats | null {
+  const enough = rows.filter((b) => b.maps >= SMALL_MAPS && b.kpr != null)
+  const pool = enough.length ? enough : rows.filter((b) => b.kpr != null)
+  return pool.reduce<PlayerMapStats | null>((top, b) => (!top || (b.kpr ?? 0) > (top.kpr ?? 0) ? b : top), null)
+}
+
 function AgentsSection({ profile }: { profile: PlayerProfile }) {
   return (
     <section className="section">
@@ -246,7 +253,10 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
             {profile.agents.map((a) => (
               <tr key={a.agent} className="static">
                 <td className="l">
-                  <AgentWho agent={a.agent} player={profile.player?.name ?? ''} />
+                  <span className="agent-who">
+                    <AgentIcon agent={a.agent} size={26} />
+                    <b>{agentName(a.agent)}</b>
+                  </span>
                   {a.maps < SMALL_MAPS && <SampleWarn>small sample</SampleWarn>}
                 </td>
                 <td>{a.maps}</td>

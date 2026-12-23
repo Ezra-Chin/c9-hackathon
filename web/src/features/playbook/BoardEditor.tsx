@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { Dropdown } from '../../components/Dropdown'
 import { AGENTS, MAPS, agentName, mapName, type TeamFile } from '../../lib/data'
 import { boardMaps } from './boardMaps'
+import { AgentMenu } from './AgentMenu'
 import { MapPicker } from './MapPicker'
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { AgentIcon } from '../../components/ui'
@@ -390,11 +391,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
                     ))}
                   </div>
                 )}
-                <div className="pb-palette all">
-                  {agents.map((a) => (
-                    <AgentPick key={a} agent={a} on={agent === a} onPick={setAgent} />
-                  ))}
-                </div>
+                <AgentMenu agents={agents} value={agent} onPick={setAgent} />
               </>
             )}
             {tool === 'utility' && (
@@ -408,14 +405,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
                     ))}
                   </div>
                 )}
-                <div className="pb-palette all">
-                  <button className={uAgent ? 'pb-generic' : 'pb-generic on'} onClick={() => setUAgent('')} title="Generic markers (smoke, flash, molly…) without an agent">
-                    Generic
-                  </button>
-                  {agents.map((a) => (
-                    <AgentPick key={a} agent={a} on={uAgent === a} onPick={setUAgent} />
-                  ))}
-                </div>
+                <AgentMenu agents={agents} value={uAgent} onPick={setUAgent} generic />
                 {uAgent && kitOf(uAgent).length > 0 ? (
                   <AbilityPick agent={uAgent} value={abilityRef(uAgent, ability)?.id ?? kitOf(uAgent)[0].id} onPick={setAbility} />
                 ) : (

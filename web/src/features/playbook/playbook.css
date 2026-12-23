@@ -130,11 +130,26 @@
 .pb-swatches button.on { box-shadow: 0 0 0 2px var(--text); }
 .pb-palette { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
 .pb-palette .filter-label { margin: 0 6px 0 0; }
-.pb-palette.all { width: 100%; }
+/* every agent: one button, the grid opens over the board (never pushes it down) */
+.pb-agent-menu { position: relative; }
+.pb-agent-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 6px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 13px; font-weight: 500;
+}
+.pb-agent-btn:hover, .pb-agent-btn.open { border-color: var(--accent); }
+.pb-agent-caret { color: var(--accent); font-size: 12px; }
+.pb-agent-pop {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(560px, 80vw);
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px;
+  background: rgba(6, 11, 17, .98); box-shadow: 0 16px 40px rgba(0, 0, 0, .6);
+}
+.pb-agent-pop.flip { left: auto; right: 0; }
+.pb-agent-pop .pb-generic { align-self: flex-start; }
+.pb-agent-role .filter-label { margin: 0 0 4px; }
 .pb-agent { background: none; border: 2px solid transparent; border-radius: 50%; padding: 1px; line-height: 0; }
 .pb-agent:hover { border-color: var(--border); }
 .pb-agent.on { border-color: var(--accent); }
-.pb-generic { background: none; border: 1px solid var(--border); border-radius: 15px; height: 30px; padding: 0 10px; margin-right: 4px; font-size: 12px; color: var(--muted); }
+.pb-generic { background: none; border: 1px solid var(--border); border-radius: 999px; height: 30px; padding: 0 10px; margin-right: 4px; font-size: 12px; color: var(--muted); }
 .pb-generic:hover { color: var(--text); }
 .pb-generic.on { border-color: var(--accent); color: var(--text); }
 .pb-abilities button { gap: 7px; }
@@ -254,13 +269,16 @@
   background: var(--panel) center / cover no-repeat; color: var(--text); cursor: pointer; overflow: hidden; text-align: left;
 }
 .pb-map-current::before {           /* dark gradient so the text stays readable on the map art */
-  content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 8, 13, .92) 35%, rgba(5, 8, 13, .45));
+  content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 8, 13, .94) 45%, rgba(5, 8, 13, .5));
 }
 .pb-map-current:hover, .pb-map-current[aria-expanded='true'] { border-color: var(--accent); }
 .pb-map-current > * { position: relative; }
 .pb-map-text { display: flex; flex-direction: column; line-height: 1.25; }
 .pb-map-text b { font: 600 15px var(--display); }
 .pb-map-text small { color: var(--dim); font-size: 12px; }
+/* on the map art: brighter text with a soft shadow, so "They played it 13×" stays readable on light art */
+.pb-map-current .pb-map-text { text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .6); }
+.pb-map-current .pb-map-text small { color: var(--text); opacity: .85; font-weight: 500; }
 .pb-map-caret { color: var(--accent); font-size: 14px; }
 .pb-map-menu {
   position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 520px; max-height: 420px; overflow-y: auto;

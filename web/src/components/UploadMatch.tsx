@@ -2,7 +2,7 @@
 // (POST /api/upload) checks it with the same validation as `make db`, loads it into the DuckDB database and answers
 // with a report; then refreshData() reloads the team list so the new match, team or patch shows up straight away.
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { mapName, refreshData } from '../lib/data'
 import { addStoredTeam, href } from '../lib/state'
@@ -83,6 +83,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<State>({ kind: 'pick' })
   const first = useRef<HTMLInputElement>(null)
   const busy = state.kind === 'sending'
+  const titleId = useId()
 
   useEffect(() => {
     first.current?.focus()
@@ -110,9 +111,9 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
   // Portal to <body>: the sidebar is sticky (its own stacking layer), so a modal inside it would sit under the page.
   return createPortal(
     <div className="modal-backdrop" onClick={() => !busy && onClose()}>
-      <div className="modal card upload-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal card upload-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>{state.kind === 'done' ? 'Match loaded' : 'Upload a match'}</h2>
+          <h2 id={titleId}>{state.kind === 'done' ? 'Match loaded' : 'Upload a match'}</h2>
           <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Close">
             ×
           </button>
