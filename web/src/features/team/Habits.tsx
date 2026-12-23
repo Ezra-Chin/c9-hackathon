@@ -43,6 +43,8 @@ interface Card {
   small?: boolean
   /** the small-sample tag's text (default "small sample") */
   warn?: string
+  /** hover text for the sample line */
+  tip?: string
   link: string
   linkLabel: string
   /** for "+ Playbook": the claim as plain text, the map it is about, and the data layer it can draw on a board */
@@ -97,7 +99,7 @@ export function Habits({ team, stats, insights }: { team: TeamFile; stats: Stats
                 <div className="habit-head">{c.head}</div>
                 {c.evidence && <div className="habit-ev">{c.evidence}</div>}
                 <div className="habit-foot">
-                  <span className="dim small">
+                  <span className="dim small" title={c.tip}>
                     {c.sample}
                     {c.small && <SampleWarn>{c.warn ?? 'small sample'}</SampleWarn>}
                   </span>
@@ -132,9 +134,11 @@ function findingCard(id: string, f: Finding, patches: string): Card {
       f.head
     ),
     evidence: f.evidence,
-    // a low-confidence finding says so once, in the tag
-    sample: f.stat.conf && f.stat.conf !== 'low' ? SURE[f.stat.conf] : '',
-    small: f.stat.conf === 'low' || !f.stat.conf,
+    // how sure, in the same plain words on every finding card (and on the report): Clear / Likely pattern, Small sample.
+    // The tier is the gap's p-value at this many rounds, not the rounds alone: 51 rounds can be a small sample for a
+    // 17-point gap while 35 rounds is enough for a 20-point one, so the hover says which.
+    sample: SURE[f.stat.conf ?? 'low'],
+    tip: f.stat.conf === 'high' || f.stat.conf === 'medium' ? undefined : `${num(f.stat.n)} is too few to be sure of a ${Math.round(Math.abs(f.stat.diff))}-point gap from the league`,
     link: href(id, f.link.tab, f.link.path ?? [], f.link.query ?? {}),
     linkLabel,
     stat: `${f.head}; ${f.evidence}`,

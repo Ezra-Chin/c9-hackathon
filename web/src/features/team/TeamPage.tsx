@@ -8,7 +8,7 @@ import { Habits } from './Habits'
 import { useInsights } from './useInsights'
 import { MIN_MAPS, rankMaps, sweepText } from './mapRank'
 import { leagueText } from './leagueText'
-import { ofText, plural } from '../../lib/text'
+import { eventParts, ofText, plural } from '../../lib/text'
 import './team.css'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
@@ -199,7 +199,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
             {note && <b className="patch-note">{note}: </b>}
             {plural(team.sample.maps, 'map')} · {plural(team.sample.series, 'match')} ·{' '}
             {events.length === 1 ? (
-              events[0]
+              eventParts(events[0]).join(' · ')
             ) : (
               <span className="lede-tip" title={events.join('\n')}>
                 {plural(events.length, 'event')}

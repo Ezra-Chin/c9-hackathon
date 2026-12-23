@@ -100,8 +100,8 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
 function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: StatsFile; gun: string; o: WeaponBlock; query: Query }) {
   const cube = o.cube
   const G = weaponName(gun)
-  const g = SHORT[gun] ?? G // "Op held on attack", as on Overview and the report
-  const heldOnWord = SHORT[gun] ? `${SHORT[gun]} on` : 'Held on' // stat labels: "Op on defense", "Held on defense"
+  const g = SHORT[gun] ?? G // short name in running text: "Op held in 12 of 40 rounds"
+  const heldOnWord = SHORT[gun] ? `${SHORT[gun]} on` : 'Held on' // stat labels, as on the report: "Op on defense", "Held on defense"
   const id = team.team.id
   const rounds = (o.rounds.attacker ?? 0) + (o.rounds.defender ?? 0)
   const player = o.players.some((p) => p.id === query.player) ? query.player : ''
