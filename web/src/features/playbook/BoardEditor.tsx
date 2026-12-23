@@ -24,7 +24,7 @@ import { BoardPanel } from './BoardPanel'
 import { exportBoardPng } from './exportPng'
 import { useHistory } from './history'
 import { PALETTE, TEAM_COLOUR, UTIL, UTIL_KINDS, itemLabel, moved, utilOf } from './shapes'
-import { abilityRadius, abilityRef, footprintOf, hasAngle, kitOf } from './abilities'
+import { abilityRef, footprintOf, hasAngle, isBar, isPoint, isWhole, kitOf, mapScale, metres, POINT_R, sizeFor, type SizeFields } from './abilities'
 import { getBoard, updateBoard } from './api'
 import { SIDE_LABEL, type Board, type BoardSide, type BoardSummary, type Evidence, type Item, type Team, type UtilKind, type UtilityItem, type XY } from './types'
 
@@ -217,10 +217,11 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
       case 'utility': {
         const ab = uAgent ? (abilityRef(uAgent, ability) ?? kitOf(uAgent)[0]) : undefined
         const kind = ab ? footprintOf(ab.id) : util
+        const size = sizeFor(ab?.id, kind, meta.map)
         add({
           id: newId(), kind: 'utility', x: p[0], y: p[1], util: kind, team: side,
-          radius: ab ? abilityRadius(ab.id, UTIL[kind].radius) : UTIL[kind].radius,
-          ...(hasAngle(kind) ? { angle: 0 } : {}),
+          ...withoutEmpty(size),
+          ...(hasAngle({ util: kind, ability: ab?.id, ...size }) ? { angle: 0 } : {}),
           ...(ab ? { agent: uAgent, ability: ab.id } : {}),
         })
         break
@@ -316,7 +317,11 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
               value={meta.map}
               maps={maps}
               played={Object.fromEntries(team.map_pool.map((p) => [p.map, p.played]))}
-              onChange={(map) => setMeta({ ...meta, map })}
+              onChange={(map) => {
+                // keep every ability at its real size: the new minimap may have another scale
+                if (map !== meta.map) history.set((cur) => rescaled(cur, meta.map, map))
+                setMeta({ ...meta, map })
+              }}
             />
           </div>
           <div>
@@ -473,7 +478,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
 
         {/* ---------------- the selected shape */}
         {sel && (
-          <Inspector key={sel.id} item={sel} focus={focusText} patch={patchItem} checkpoint={history.checkpoint} dropEmpty={history.dropEmptyCheckpoint} onDelete={() => remove(sel.id)} />
+          <Inspector key={sel.id} item={sel} map={meta.map} focus={focusText} patch={patchItem} checkpoint={history.checkpoint} dropEmpty={history.dropEmptyCheckpoint} onDelete={() => remove(sel.id)} />
         )}
       </div>
 
@@ -603,21 +608,77 @@ function Swatches({ value, onChange }: { value: string; onChange: (c: string) =>
   )
 }
 
-/** A utility marker switched to another agent: their first ability (or back to a generic marker with the same footprint). */
-function withAgent(it: UtilityItem, agent: string): Partial<UtilityItem> {
-  if (!agent || !kitOf(agent).length) return { agent: undefined, ability: undefined }
-  return withAbility(it, agent, kitOf(agent)[0].id)
+/** Size fields without the undefined ones (so a placed marker doesn't save `width: null` etc.). */
+function withoutEmpty(s: SizeFields): SizeFields {
+  return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as SizeFields
 }
 
-/** A utility marker switched to another ability: its footprint and default size (angle kept). */
-function withAbility(it: UtilityItem, agent: string, ability: string): Partial<UtilityItem> {
+/** A utility marker switched to another agent: their first ability (or back to a generic marker with the same footprint). */
+function withAgent(it: UtilityItem, agent: string, map: string): Partial<UtilityItem> {
+  if (!agent || !kitOf(agent).length) return { agent: undefined, ability: undefined, ...sizeFor(undefined, it.util, map) }
+  return withAbility(it, agent, kitOf(agent)[0].id, map)
+}
+
+/** A utility marker switched to another ability: its footprint and real size on this map (angle kept). */
+function withAbility(it: UtilityItem, agent: string, ability: string, map: string): Partial<UtilityItem> {
   const util = footprintOf(ability)
-  return { agent, ability, util, radius: abilityRadius(ability, UTIL[util].radius), ...(hasAngle(util) ? { angle: it.angle ?? 0 } : {}) }
+  const size = sizeFor(ability, util, map)
+  return { agent, ability, util, ...size, angle: hasAngle({ util, ability, ...size }) ? (it.angle ?? 0) : undefined }
+}
+
+/** Every utility marker resized for another map (sizes are metres in game, and each minimap has its own scale). */
+function rescaled(items: Item[], from: string, to: string): Item[] {
+  const k = mapScale(to) / mapScale(from)
+  if (k === 1) return items
+  return items.map((it) =>
+    it.kind !== 'utility' || isWhole(it.ability) || (isPoint(it.ability) && it.radius === POINT_R)
+      ? it
+      : { ...it, radius: it.radius * k, ...(it.width != null ? { width: it.width * k } : {}) },
+  )
+}
+
+/** The size of a utility marker in metres at this map's scale, with a way back to the ability's real size.
+ *  No-area abilities (dashes, flashes, guns) and whole-map walls have no size to change. */
+function SizeSlider({
+  item,
+  map,
+  live,
+  onChange,
+}: {
+  item: UtilityItem
+  map: string
+  live: Record<string, () => void>
+  onChange: (radius: number, record: boolean) => void
+}) {
+  if (isPoint(item.ability) || isWhole(item.ability)) {
+    return <span className="pb-range">{isWhole(item.ability) ? 'size: whole map' : 'size: no area'}</span>
+  }
+  const k = mapScale(map)
+  const bar = isBar(item) // walls / strips show their full length
+  const toRadius = (m: number) => (bar ? m / 2 : m) * k
+  const real = sizeFor(item.ability, item.util, map).radius
+  const now = metres(item, map)
+  const realM = metres({ ...item, radius: real }, map)
+  const max = Math.ceil(Math.max(realM, now, 10))
+  const fmt = (m: number) => (m >= 10 ? m.toFixed(0) : m.toFixed(1).replace(/\.0$/, ''))
+  return (
+    <label className="pb-range" title={`${bar ? 'Length' : 'Radius'} in metres, at this map's scale${item.ability ? ` (real size ${fmt(realM)} m)` : ''}`}>
+      {bar ? 'length' : 'radius'}
+      <input type="range" min={0.5} max={max} step={0.05} value={now} {...live} onChange={(e) => onChange(toRadius(Number(e.target.value)), false)} />
+      <span className="pb-size-m">{fmt(now)} m</span>
+      {item.ability && Math.abs(item.radius - real) > 1e-6 && (
+        <button type="button" className="pb-size-reset" onClick={() => onChange(real, true)} title="Back to the ability's real size">
+          reset
+        </button>
+      )}
+    </label>
+  )
 }
 
 /** Change the selected shape: team, kind, size, colour, text. Text / sliders are one undo step per edit. */
 function Inspector({
   item,
+  map,
   focus,
   patch,
   checkpoint,
@@ -625,6 +686,7 @@ function Inspector({
   onDelete,
 }: {
   item: Item
+  map: string
   focus: number
   patch: (id: string, p: Partial<Item>, record?: boolean) => void
   checkpoint: () => void
@@ -658,7 +720,7 @@ function Inspector({
             aria-label="Agent"
             title="Whose ability (Generic = a plain marker)"
             value={item.agent ?? ''}
-            onChange={(v) => p(withAgent(item, v))}
+            onChange={(v) => p(withAgent(item, v, map))}
             options={[
               { value: '', label: 'Generic' },
               ...Object.keys(AGENTS)
@@ -667,18 +729,24 @@ function Inspector({
             ]}
           />
           {item.agent && kitOf(item.agent).length > 0 ? (
-            <AbilityPick agent={item.agent} value={item.ability ?? ''} onPick={(id) => p(withAbility(item, item.agent!, id))} />
+            <AbilityPick agent={item.agent} value={item.ability ?? ''} onPick={(id) => p(withAbility(item, item.agent!, id, map))} />
           ) : (
-            <Dropdown<UtilKind> size="sm" aria-label="Utility type" value={item.util} onChange={(v) => p({ util: v })} options={UTIL_KINDS.map((k) => ({ value: k, label: UTIL[k].label }))} />
+            <Dropdown<UtilKind>
+              size="sm"
+              aria-label="Utility type"
+              value={item.util}
+              onChange={(v) => {
+                const size = sizeFor(undefined, v, map)
+                p({ util: v, ...size, angle: hasAngle({ util: v, ...size }) ? (item.angle ?? 0) : undefined })
+              }}
+              options={UTIL_KINDS.map((k) => ({ value: k, label: UTIL[k].label }))}
+            />
           )}
-          <label className="pb-range">
-            size
-            <input type="range" min={0.008} max={item.util === 'wall' ? 0.32 : 0.14} step={0.002} value={item.radius} {...live} onChange={(e) => p({ radius: Number(e.target.value) }, false)} />
-          </label>
-          {hasAngle(item.util) && (
+          <SizeSlider item={item} map={map} live={live} onChange={(radius, record) => p({ radius }, record)} />
+          {hasAngle(item) && (
             <label className="pb-range">
               angle
-              <input type="range" min={-90} max={90} step={5} value={item.angle ?? 0} {...live} onChange={(e) => p({ angle: Number(e.target.value) }, false)} />
+              <input type="range" min={item.arc != null ? -180 : -90} max={item.arc != null ? 180 : 90} step={5} value={item.angle ?? 0} {...live} onChange={(e) => p({ angle: Number(e.target.value) }, false)} />
             </label>
           )}
         </>

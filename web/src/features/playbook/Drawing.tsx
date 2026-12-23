@@ -4,7 +4,7 @@
 import { useId } from 'react'
 import { AGENTS, agentName } from '../../lib/data'
 import { AGENT_R, ROLE_BG, S, TEAM_COLOUR, bbox, centroid, utilOf } from './shapes'
-import { abilityLabel, abilityRef } from './abilities'
+import { abilityLabel, abilityRef, isBar } from './abilities'
 import type { Item, XY } from './types'
 
 const pt = ([x, y]: XY) => `${x * S},${y * S}`
@@ -80,13 +80,31 @@ function Shape({ item: it, clip }: { item: Item; clip: string }) {
         </>
       )
       const title = <title>{`${label || u.label} (${it.team === 'us' ? 'us' : 'them'})`}</title>
-      if (it.util === 'wall') {
-        // a wall is a bar of length 2 x radius, turned by `angle`
+      const angle = it.angle ?? 0
+      if (isBar(it)) {
+        // a wall or strip: a bar of length 2 x radius (and the strip's width), turned by `angle`; a cross = two bars
+        const h = it.width != null ? Math.max(it.width * S, 5) : 14
+        const bar = (rot: number) => (
+          <rect transform={rot ? `rotate(${rot})` : undefined} x={-r} y={-h / 2} width={r * 2} height={h} rx={Math.min(h / 2, 7)} fill={u.fill} stroke={u.stroke} strokeWidth={h < 8 ? 2 : 3} />
+        )
         return (
-          <g transform={`translate(${it.x * S} ${it.y * S}) rotate(${it.angle ?? 0})`}>
+          <g transform={`translate(${it.x * S} ${it.y * S}) rotate(${angle})`}>
             {title}
-            <rect x={-r} y={-7} width={r * 2} height={14} rx={7} fill={u.fill} stroke={u.stroke} strokeWidth={3} />
-            <g transform={`rotate(${-(it.angle ?? 0)})`}>{badge}</g>
+            {bar(0)}
+            {it.cross && bar(90)}
+            <g transform={`rotate(${-angle})`}>{badge}</g>
+          </g>
+        )
+      }
+      if (it.arc != null) {
+        // a cone of `arc` degrees with radius r, pointing along `angle` (0 = right)
+        const half = ((it.arc / 2) * Math.PI) / 180
+        const d = `M0 0 L${r * Math.cos(half)} ${-r * Math.sin(half)} A${r} ${r} 0 0 1 ${r * Math.cos(half)} ${r * Math.sin(half)} Z`
+        return (
+          <g transform={`translate(${it.x * S} ${it.y * S})`}>
+            {title}
+            <path d={d} transform={`rotate(${angle})`} fill={u.fill} stroke={u.stroke} strokeWidth={3} strokeDasharray={it.util === 'stun' ? '4 6' : undefined} strokeLinejoin="round" />
+            {badge}
           </g>
         )
       }
@@ -94,7 +112,8 @@ function Shape({ item: it, clip }: { item: Item; clip: string }) {
         <g transform={`translate(${it.x * S} ${it.y * S})`}>
           {title}
           <circle r={r} fill={u.fill} stroke={u.stroke} strokeWidth={3} strokeDasharray={it.util === 'recon' ? '10 8' : it.util === 'stun' ? '4 6' : undefined} />
-          {it.util === 'trap' && <path d={`M${-r * 2.2} 0 L${r * 2.2} 0`} transform={`rotate(${it.angle ?? 0})`} stroke={u.stroke} strokeWidth={3} />}
+          {/* a generic trap marker: a tripwire line through it */}
+          {it.util === 'trap' && !it.ability && <path d={`M${-r * 2.2} 0 L${r * 2.2} 0`} transform={`rotate(${angle})`} stroke={u.stroke} strokeWidth={3} />}
           {badge}
         </g>
       )

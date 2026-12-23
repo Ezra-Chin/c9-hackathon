@@ -39,11 +39,17 @@ export interface UtilityItem {
   y: number
   /** the footprint drawn; for a specific ability, the one abilities.ts maps it to */
   util: UtilKind
-  /** in minimap units (0.03 = 3% of the map width) */
+  /** in minimap units (0.03 = 3% of the map width); walls and strips: half the length */
   radius: number
   team: Team
-  /** walls and traps: degrees */
+  /** walls, strips, cones and traps: degrees */
   angle?: number
+  /** strips (Fault Line, Nightfall, a Sage wall): full width in minimap units; missing = a thin wall / a circle */
+  width?: number
+  /** a cone of this many degrees (Bassquake) instead of a full circle */
+  arc?: number
+  /** two strips at right angles (Deadlock's Barrier Mesh) */
+  cross?: boolean
   /** a specific ability ('viper' + 'toxic-screen', GRID ids as in the Utility tab); both missing = a generic marker */
   agent?: string
   ability?: string
