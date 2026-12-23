@@ -48,7 +48,23 @@ every number out live from one DuckDB database file ([docs/architecture.md](docs
 
 ## Quick start for judges
 The GRID data is licensed for the hackathon only, so this repo contains **no GRID data and nothing derived from it**
-(see [Data licence](#data-licence)). You build Recon's data on your own machine from the official starter repo.
+(see [Data licence](#data-licence)). Recon downloads it from GRID's official starter repo onto your machine.
+
+```bash
+git clone https://github.com/Ezra-Chin/c9-hackathon.git recon
+cd recon
+docker compose up        # or: podman compose up
+```
+Then open http://localhost:8787. The first run downloads the GRID data and builds the database: about **20 minutes**
+(~14 min download at ~2.5 MB/s, ~6 min database) and **~2.8 GB** of disk (2 GB data, 0.4 GB database,
+0.35 GB image). Later starts take a few seconds.
+
+- Already have the GRID data? `RECON_GRID_DATA=/path/to/grid-data docker compose up` skips the download.
+- Another port: `RECON_PORT=8790 docker compose up`. Recon only listens on this computer (127.0.0.1).
+- Data, database, uploads and Playbook boards live in Docker volumes and survive restarts.
+  `docker compose down -v` deletes them.
+
+### Without Docker
 You need git, `make`, Python 3.10+ and Node 20.19+ (or 22.12+).
 
 ```bash
@@ -85,8 +101,9 @@ recon/
 ├── web/             the website: React + TypeScript + Vite (scripts/dev.mjs starts API + website)
 │   └── src/         lib/ (data, routing), components/ (shared UI), features/<tab>/, styles/
 ├── docs/            features, methodology, data notes, architecture, screenshots, original design mockup
+├── docker/          entrypoint.sh: first-run download + database, then serve (Dockerfile, docker-compose.yml at the top)
 ├── .idea/           PyCharm project + shared run configurations
-└── Makefile         setup / db / dev / api / build / serve / check
+└── Makefile         setup / db / dev / api / build / serve / check / docker
 ```
 More: [pipeline/README.md](pipeline/README.md), [web/README.md](web/README.md), [docs/architecture.md](docs/architecture.md),
 [docs/database.md](docs/database.md) (the DuckDB schema + example SQL),
@@ -100,6 +117,9 @@ More: [pipeline/README.md](pipeline/README.md), [web/README.md](web/README.md), 
   uploads land there too. Nothing derived is written anywhere else: the local API works out each page from the database
   when it is asked, and sends it only to the browser on the same computer (it listens on 127.0.0.1 only). A
   production build (`web/dist/`) holds no data at all.
+- The Docker image holds code only (`.dockerignore` keeps data out). The data is downloaded and the database built at
+  first run, into Docker volumes on your machine, and the port is published on 127.0.0.1 only. The image is never
+  published.
 - Screenshots in `docs/screenshots/` are outputs of the project, shown for judging.
 - Map and agent art and callouts: [valorant-api.com](https://valorant-api.com) (the copy in `pipeline/ref/` is public
   data, not GRID). Code: MIT, see [LICENSE](LICENSE) (the GRID data is not covered by it).
