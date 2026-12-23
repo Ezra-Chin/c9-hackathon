@@ -89,7 +89,7 @@ def build_team(team_id: str, maps: list[dict]) -> dict:
     current = {p["id"] for p in mine(latest)["players"]}
     roster = sorted(players.values(), key=lambda e: (e["id"] not in current, -e["maps"]))
     roster = [{**e, "current": e["id"] in current,
-               "agents": [{"agent": a, "maps": n} for a, n in e["agents"].most_common(4)]} for e in roster]
+               "agents": [{"agent": a, "maps": n} for a, n in e["agents"].most_common()]} for e in roster]
 
     # ---- recent results, grouped by match
     series: dict[str, dict] = {}
