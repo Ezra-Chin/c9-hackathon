@@ -238,7 +238,7 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
                   {ofText(z.won, z.count, 'first contact')} won
                 </div>
                 <div className="bar">
-                  <span style={{ width: `${z.won_pct ?? 0}%` }} />
+                  <span style={{ width: `${((z.pct ?? 0) / Math.max(1, ...fc.zones.map((y) => y.pct ?? 0))) * 100}%` }} />
                 </div>
               </div>
               <div className="pct">{pctText(z.pct)}</div>

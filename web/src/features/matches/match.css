@@ -69,10 +69,10 @@
   filter: sepia(1) hue-rotate(170deg) saturate(1.6) brightness(.85);
 }
 .mv-minimap svg { position: absolute; inset: 3%; width: 94%; height: 94%; overflow: visible; }
-.mv-callout { font: 500 15px var(--mono); fill: #b4b4ba; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #0a0a0b; stroke-width: 3px; }
-.mv-label { font: 600 14px 'Inter', system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0a0a0b; stroke-width: 4px; pointer-events: none; }
-.mv-label-sm { font-size: 12px; font-weight: 500; fill: #e2e2e5; }
-.mv-label-strong { font-size: 15px; font-weight: 700; }
+.mv-callout { font: 500 calc(var(--cf, 15) * 1px) var(--mono); fill: #b4b4ba; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #0a0a0b; stroke-width: 3px; }
+.mv-label { font: 600 calc(14px * var(--tf, 1)) 'Inter', system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0a0a0b; stroke-width: 4px; pointer-events: none; }
+.mv-label-sm { font-size: calc(12px * var(--tf, 1)); font-weight: 500; fill: #e2e2e5; }
+.mv-label-strong { font-size: calc(15px * var(--tf, 1)); font-weight: 700; }
 .mv-spike-letter { font: 800 12px 'Inter', system-ui, sans-serif; fill: #0a0a0b; pointer-events: none; }
 .mv-hit { cursor: pointer; }
 .mv-hit:hover { filter: brightness(1.35); }
@@ -151,6 +151,8 @@
 .mu .mu-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .mu .mu-chip.on .who-player, .mu .mu-chip.on .mu-n { color: var(--accent-ink); opacity: .75; }
 .mu .mu-chip.on i { box-shadow: 0 0 0 1.5px var(--accent-ink); }
+.mu .mu-more { color: var(--muted); border-style: dashed; }
+.mu .mu-more:hover { color: var(--text); }
 .mu .mu-range { flex-wrap: wrap; gap: 6px 8px; }
 .mv-details-title .agent-icon { vertical-align: -4px; margin-right: 2px; }
 .mu-nowrap { white-space: nowrap; }
