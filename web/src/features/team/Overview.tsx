@@ -122,7 +122,9 @@ export function Overview({ team }: { team: TeamFile }) {
                       {s.maps_won}–{s.maps_lost}
                     </span>
                   </div>
-                  <Facts className="dim small" items={[shortDate(s.date), `patch ${patchesText(s.maps.map((m) => m.patch))}`, ...eventParts(s.event)]} />
+                  {/* two fixed lines (date · patch, then the event) so every row wraps the same */}
+                  <Facts className="dim small" items={[shortDate(s.date), `patch ${patchesText(s.maps.map((m) => m.patch))}`]} />
+                  <Facts className="dim small" items={eventParts(s.event)} />
                 </div>
                 <div className="result-maps">
                   {s.maps.map((m, i) => (

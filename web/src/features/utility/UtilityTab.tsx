@@ -236,6 +236,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
     keys ? scopedRounds(games, keys, side, rt) : rt === 'all' ? (data.sample.rounds[side] ?? 0) : (data.sample.rounds_by_type?.[rt]?.[side] ?? 0)
   // casts per ability in the picked matches / side / round type, for the ability chips
   const abilityCasts = (a: string) => (keys ? scopedSummary(data, keys, a, side, roundType, mapRef) : source(roundType)[a]?.[side])?.casts ?? 0
+  const chips = abilities.map((a) => ({ a, n: abilityCasts(a) })).sort((x, y) => y.n - x.n) // most casts first
   const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
   const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)} (patch ${patchLabel(g.patch)})`
   const scopeLabel =
@@ -354,10 +355,10 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       <div className="span-all">
         <div className="filter-label">ABILITY</div>
         <div className="seg">
-          {abilities.map((a) => (
+          {chips.map(({ a, n }) => (
             <button key={a} className={current === a ? 'on' : ''} onClick={() => setAbility(a)}>
               {abilityName(data.agent, a)}
-              <span className="seg-n">{num(abilityCasts(a))}</span>
+              <span className="seg-n">{num(n)}</span>
             </button>
           ))}
         </div>
