@@ -51,6 +51,10 @@
 .tbar-wrap { position: relative; display: block; }
 .tbar-tick { position: absolute; top: -6px; width: 2px; height: 32px; background: linear-gradient(#fff 0 5px, transparent 5px 27px, #fff 27px); opacity: .85; transform: translateX(-1px); } /* notches above and below the bar, clear of the % labels */
 .op-time .side-n { white-space: nowrap; }
+/* map card header: the title never wraps; the counts sit beside it, or drop below it when there's no room */
+.op-map-head { flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.op-map-head h2 { white-space: nowrap; }
+.op-map-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 /* a gun with only a few kills: one row per kill, opens that round */
 a.few-kill { color: inherit; }
 a.few-kill:hover { text-decoration: none; background: var(--panel-2); }

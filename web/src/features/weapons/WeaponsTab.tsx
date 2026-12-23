@@ -324,11 +324,11 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           </div>
           <section className="body">
             <div className="card map-card">
-              <div className="map-head">
+              <div className="map-head op-map-head">
                 <h2>
                   {mapName(map)}: {G} {fbOnly ? 'first kills' : 'kills'}
                 </h2>
-                <span>
+                <span className="op-map-meta">
                   {fbOnly ? `${plural(mk, 'first kill')} of ${plural(mapAll(map), `${G} kill`)}` : plural(mk, `${G} kill`)} · {G} in {ofText(mh.op, mh.rounds, 'round')}
                   {mk < 10 && <SampleWarn>few kills</SampleWarn>}
                   <AddToPlaybook
