@@ -3,7 +3,7 @@
 // (or a new board), as evidence: the stat + sample size as shown right now, and the view's route so "Open" on the
 // board comes back to exactly this view with its filters. If the view has a map layer it is switched on straight away.
 
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useId, useState, type MouseEvent } from 'react'
 import { Dropdown } from '../../components/Dropdown'
 import { createPortal } from 'react-dom'
 import { loadTeam, mapName, teamById, type TeamFile } from '../../lib/data'
@@ -46,6 +46,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
   const newMap = pickedMap ?? ownMap ?? maps[0] ?? 'haven'
   const [title, setTitle] = useState(() => boardTitleFor(evidence, map))
   const team = teamById(teamId)
+  const titleId = useId()
 
   useEffect(() => {
     loadTeam(teamId).then(setTeamFile, () => setTeamFile(null))
@@ -89,9 +90,9 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
 
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal card pb-picker" onClick={(e) => e.stopPropagation()}>
+      <div className="modal card pb-picker" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>{done ? 'Added to board' : 'Add to Playbook'}</h2>
+          <h2 id={titleId}>{done ? 'Added to board' : 'Add to Playbook'}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ×
           </button>
