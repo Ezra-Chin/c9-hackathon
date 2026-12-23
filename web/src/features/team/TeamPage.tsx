@@ -117,7 +117,7 @@ function TeamBody({
             {team.team.league} · {filter.note && <b className="patch-note">{filter.note}: </b>}
             {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
           </span>
-          <a className="primary ghost team-report-link" href={href(teamId, 'scouting')}>
+          <a className={tab === 'scouting' ? 'primary ghost team-report-link on' : 'primary ghost team-report-link'} href={href(teamId, 'scouting')} aria-current={tab === 'scouting' ? 'page' : undefined}>
             Scouting report
           </a>
         </div>

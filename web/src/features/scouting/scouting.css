@@ -1,4 +1,5 @@
 .team-report-link { margin-left: auto; white-space: nowrap; }
+.team-report-link.on { border-color: var(--accent); color: var(--accent); background: rgba(0, 174, 239, .1); }
 .scout-toolbar { display: flex; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 16px; }
 .scout-toolbar > a { font-weight: 600; }
 .scout-toolbar .primary { margin-left: auto; }
@@ -50,7 +51,7 @@
 .scout-holder-list li .scout-holder { color: var(--text); text-align: left; }
 .scout-holder-list li .scout-holder .scout-who { color: var(--muted); }
 
-@page scout-report { size: A4 portrait; margin: 8mm; }
+@page scout-report { size: A4 portrait; margin: 10mm; }
 
 @media print {
   /* white paper: the app's dark background sits on html (:root), so the page margins and the space under the sheet print black otherwise */
@@ -64,7 +65,7 @@
   .scout-toolbar { display: none !important; }
   body:has(.scouting-report) .main { max-width: none; padding: 0; }
   .scouting-report { color: #17212b; font-size: 9pt; }
-  .scout-sheet { padding: 0; border: 0; border-radius: 0; background: #fff; }
+  .scout-sheet { padding: 4mm 5mm; border: 0; border-radius: 0; background: #fff; }
   .scout-header { gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-color: #c4ccd4; }
   .scout-header h1 { margin: 1mm 0; color: #17212b; font-size: 22pt; }
   .scout-header .eyebrow { color: #087da8; font-size: 8pt; }
