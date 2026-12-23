@@ -151,6 +151,8 @@
 .mu .mu-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .mu .mu-chip.on .who-player, .mu .mu-chip.on .mu-n { color: var(--accent-ink); opacity: .75; }
 .mu .mu-chip.on i { box-shadow: 0 0 0 1.5px var(--accent-ink); }
+.mu .mu-more { color: var(--muted); border-style: dashed; }
+.mu .mu-more:hover { color: var(--text); }
 .mu .mu-range { flex-wrap: wrap; gap: 6px 8px; }
 .mv-details-title .agent-icon { vertical-align: -4px; margin-right: 2px; }
 .mu-nowrap { white-space: nowrap; }

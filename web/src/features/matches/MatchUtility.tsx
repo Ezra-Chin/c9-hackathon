@@ -25,6 +25,8 @@ interface Row extends Cast {
   bonus: boolean
 }
 
+const ABILITY_CHIPS = 24 // ability chips before '+N more' (a game has ~20: every ability shows, so the chips add up to All abilities)
+
 export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string }) {
   const [team, setTeam] = useState(game.teams.some((t) => t.id === teamId) ? teamId : game.teams[0].id)
   const [side, setSide] = useState<SideF>('all')
@@ -32,6 +34,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
   const [roundType, setRoundType] = useState<RoundTypeFilter>('all')
   const [players, setPlayers] = useState<Set<string>>(new Set()) // empty = everyone
   const [ability, setAbility] = useState('')
+  const [allChips, setAllChips] = useState(false) // every ability chip, not only the top ABILITY_CHIPS
   const last = game.rounds[game.rounds.length - 1]?.n ?? 1
   const [from, setFrom] = useState(1)
   const [to, setTo] = useState(last)
@@ -76,6 +79,8 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
   const byPlayer = useMemo(() => base.filter((c) => players.size === 0 || players.has(c.p)), [base, players])
   const abilities = countBy(byPlayer, (c) => `${c.p}|${c.ab}`)
   const shown = useMemo(() => byPlayer.filter((c) => !ability || `${c.p}|${c.ab}` === ability), [byPlayer, ability])
+  // the top chips, the picked one and a '+N more' chip for the rest (never a '+1 more': that one just shows)
+  const chips = allChips || abilities.length <= ABILITY_CHIPS + 1 ? abilities : abilities.filter(([key], i) => i < ABILITY_CHIPS || key === ability)
   const roundsOfType = (rt: RoundTypeFilter) => game.rounds.filter((r) => inRange(r) && isType(r, rt)).length
   const rounds = roundsOfType(roundType)
 
@@ -204,7 +209,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
             <button className={`mu-chip ${ability === '' ? 'on' : ''}`} aria-pressed={ability === ''} onClick={() => setAbility('')}>
               All abilities <span className="mu-n">{byPlayer.length}</span>
             </button>
-            {abilities.slice(0, 16).map(([key, n]) => {
+            {chips.map(([key, n]) => {
               const [pid, ab] = key.split('|')
               const p = game.players[pid]
               return (
@@ -215,6 +220,11 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
                 </button>
               )
             })}
+            {abilities.length > ABILITY_CHIPS + 1 && (
+              <button className="mu-chip mu-more" aria-expanded={allChips} onClick={() => setAllChips(!allChips)}>
+                {allChips ? 'Fewer' : `+${abilities.length - chips.length} more`}
+              </button>
+            )}
           </div>
         </div>
       </section>
