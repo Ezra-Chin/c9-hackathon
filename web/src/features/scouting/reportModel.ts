@@ -1,5 +1,6 @@
 import type { PlayerStats, WeaponBlock } from '../../lib/data'
 import type { Rate, SpikeFile } from '../../lib/insights'
+import { topAgent } from '../team/topAgent'
 
 export interface ReportRate {
   k: number
@@ -41,7 +42,7 @@ export type OperatorHolder = { id: string; name: string; agent?: string; heldRou
 /** The agent a player got their Op kills on (most kills); their most-played agent when they have no Op kills. */
 function opAgent(player: PlayerStats, operator: WeaponBlock | undefined): string | undefined {
   const kills = Object.entries(operator?.players.find((p) => p.id === player.id)?.agents ?? {}).filter(([, n]) => n > 0)
-  return kills.sort((a, b) => b[1] - a[1])[0]?.[0] ?? player.agents[0]?.agent
+  return kills.sort((a, b) => b[1] - a[1])[0]?.[0] ?? topAgent(player.agents)
 }
 
 export function operatorHolders(stats: PlayerStats[], operator?: WeaponBlock, max = 2): OperatorHolder[] {

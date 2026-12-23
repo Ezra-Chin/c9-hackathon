@@ -178,8 +178,10 @@ function mapCard(team: TeamFile): Card | null {
   }
 }
 
-function sideCard(team: TeamFile, baseline: Baseline): Card {
+function sideCard(team: TeamFile, baseline: Baseline): Card | null {
   const { attack, defense } = team.rounds
+  // too few rounds on a side to call a lean: that's not a habit, so no card
+  if (attack.played < MIN_SIDE_ROUNDS || defense.played < MIN_SIDE_ROUNDS) return null
   const lgA = baseline?.sides.attacker
   const lgD = baseline?.sides.defender
   // evidence: the side that is further from the league's own rate for that side
@@ -188,12 +190,11 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
     lgD != null ? evidence(defense.won, defense.played, lgD / 100, MIN_SIDE_ROUNDS) : WEAK_EVIDENCE,
   ].sort((a, b) => b.score - a.score)
   const diff = (defense.pct ?? 0) - (attack.pct ?? 0)
-  const enough = attack.played >= MIN_SIDE_ROUNDS && defense.played >= MIN_SIDE_ROUNDS
-  const lean = enough && Math.abs(diff) >= SIDE_LEAN_PTS
+  const lean = Math.abs(diff) >= SIDE_LEAN_PTS
   const better = diff > 0 ? 'Defense' : 'Attack'
   const both = `${pctText(attack.pct)} attack, ${pctText(defense.pct)} defense`
-  // three honest reads: a named lean, too few rounds to call one, or genuinely even
-  const read = lean ? `${better}-sided` : enough ? 'Even on both sides' : 'Too few rounds to call a side'
+  // two honest reads: a named lean, or genuinely even
+  const read = lean ? `${better}-sided` : 'Even on both sides'
   return {
     kicker: 'Attack vs defense',
     head: lean ? (
@@ -217,7 +218,6 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
       </>
     ),
     sample: `${num(attack.played)} attack + ${plural(defense.played, 'defense round')}`,
-    small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
     stat: `${read}: attack ${pctText(attack.pct)}, defense ${pctText(defense.pct)} of rounds won`,
@@ -226,41 +226,32 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
 }
 
 function firstContactCard(id: string, stats: StatsFile, patches: string): Card | null {
-  let fk = 0, contacts = 0, wfk = 0, wfd = 0
+  let fk = 0, contacts = 0
   for (const m of Object.values(stats.maps)) {
     const a = m.all
     if (!a) continue
     fk += a.fk
     contacts += a.contacts
-    wfk += a.won_after_fk
-    wfd += a.won_after_fd
   }
   if (!contacts) return null
-  const fd = contacts - fk
-  const pct = (100 * fk) / contacts
+  const pct = Math.round((100 * fk) / contacts)
   const best = Object.entries(stats.maps)
     .filter(([, m]) => (m.all?.contacts ?? 0) >= 40)
     .sort((a, b) => (b[1].all!.fk_pct ?? 0) - (a[1].all!.fk_pct ?? 0))[0]
+  // one percentage (the head); everything else is a count
   return {
     kicker: 'First contact',
-    head: (
-      <>
-        Win the first duel in {Math.round(pct)}% of rounds; round win {fk ? Math.round((100 * wfk) / fk) : 0}% when they do vs{' '}
-        {fd ? Math.round((100 * wfd) / fd) : 0}% when they don't
-      </>
-    ),
+    head: <>Won {pct}% of first duels</>,
     evidence: best ? (
       <>
-        Best opening map: <b>{mapName(best[0])}</b>, first kill in {pctText(best[1].all!.fk_pct)} of {plural(best[1].all!.contacts, 'round')}.
+        Best on <b>{mapName(best[0])}</b>: won {ofText(best[1].all!.fk, best[1].all!.contacts)}.
       </>
     ) : null,
-    sample: `${plural(fk, 'first kill')}, ${plural(fd, 'first death')} · ${plural(contacts, 'round')}`,
+    sample: ofText(fk, contacts, 'first duel'),
     small: contacts < 100,
     link: href(id, 'maps', best ? [best[0]] : []),
     linkLabel: best ? `${mapName(best[0])} first contact` : 'Maps',
-    stat:
-      `Win the first duel in ${Math.round(pct)}% of rounds; round win ${fk ? Math.round((100 * wfk) / fk) : 0}% after it vs ${fd ? Math.round((100 * wfd) / fd) : 0}% without` +
-      (best ? `; best opening map ${mapName(best[0])} (${pctText(best[1].all!.fk_pct)} of ${best[1].all!.contacts})` : ''),
+    stat: `Won ${pct}% of first duels (${ofText(fk, contacts)})` + (best ? `; best on ${mapName(best[0])} (${ofText(best[1].all!.fk, best[1].all!.contacts)})` : ''),
     map: best?.[0],
     layer: best ? { kind: 'first_contact', team: id, map: best[0], side: 'all', which: 'fk', patches } : null,
     ev: evidence(fk, contacts, 0.5, 100),
@@ -272,24 +263,34 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
   const p = op && [...op.players].sort((a, b) => b.held_rounds - a.held_rounds)[0]
   if (!op || !p || p.held_rounds < 5) return null
   const topMap = Object.entries(op.maps).sort((a, b) => b[1].kills - a[1].kills)[0]?.[0]
+  // named by the agent they took the Op on most (as on Weapons): "Vyse (jid)"
+  const agent = Object.entries(p.agents).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const who = agent ? `${agentName(agent)} (${p.name})` : p.name
   return {
     kicker: 'Operator',
-    head: (
+    head: agent ? (
+      <span className="habit-agent">
+        <AgentIcon agent={agent} size={24} />
+        <span>
+          {agentName(agent)}
+          <span className="who-player"> ({p.name})</span> holds the Op in {pctText(p.held_pct)} of their rounds
+        </span>
+      </span>
+    ) : (
       <>
         {p.name} holds the Op in {pctText(p.held_pct)} of their rounds
       </>
     ),
     evidence: (
       <>
-        {plural(p.kills, 'Op kill')}, {num(p.first_bloods)} of them first kills. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
-        {pctText(op.held_pct.attacker)} on attack.
+        Team: Op held in {pctText(op.held_pct.defender)} of defense rounds, {pctText(op.held_pct.attacker)} of attack rounds.
       </>
     ),
-    sample: `Op in ${ofText(p.held_rounds, p.rounds, 'round')}`,
+    sample: `Op in ${ofText(p.held_rounds, p.rounds, 'round')} · ${plural(p.kills, 'kill')}`,
     small: p.held_rounds < 20,
     link: href(id, 'weapons'),
     linkLabel: 'Operator',
-    stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first kills`,
+    stat: `${who} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first kills`,
     map: topMap,
     layer: topMap ? { kind: 'weapon', team: id, map: topMap, gun: 'operator', player: p.id, side: '', fb: false, pos: 'shooter', patches } : null,
     // no league baseline on this card ): middling score, weak on a small sample

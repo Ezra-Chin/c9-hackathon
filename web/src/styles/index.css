@@ -279,6 +279,11 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .comp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 5px; }
 .agent-row { display: inline-flex; gap: 3px; align-items: center; flex-wrap: wrap; }
 /* the one small-sample tag (components/ui.tsx SampleWarn): neutral, dashed = "tentative", always inline after its number */
+/* <Facts>: "a · b · c" that wraps without a stray dot: each dot sits in the gap before its fact, and the one before a
+   fact that starts a line falls outside the box (clipped) */
+.facts { display: flex; flex-wrap: wrap; column-gap: .9em; min-width: 0; overflow: hidden; }
+.facts > span { position: relative; white-space: nowrap; }
+.facts > span::before { content: '·'; position: absolute; left: -.62em; color: var(--dim); }
 .sample-warn { display: inline-block; vertical-align: 1px; margin-left: 6px; padding: 0 6px; border: 1px dashed #3a4b5f; border-radius: 4px; color: var(--muted); font: 500 11px/17px var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: help; }
 .agent-row.nowrap { flex-wrap: nowrap; white-space: nowrap; }
 

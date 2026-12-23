@@ -64,18 +64,6 @@ def _sum(rows: dict, pred) -> list[int]:
 
 # ---------------------------------------------------------------- team-only lookups (names)
 
-def gun_players(con, tid: str, gun: str, patches) -> list[tuple[str, int, int]]:
-    """[(player name, kills, first kills)] with this gun for the team, most kills first."""
-    return con.execute(f"""
-        WITH {VG}
-        SELECT any_value(p.name), count(*), count(*) FILTER (WHERE k.first_blood)
-        FROM kills k JOIN rounds r USING (game_id, round_number) JOIN vg USING (game_id)
-        LEFT JOIN players p ON p.player_id = k.killer_id
-        WHERE r.counted AND NOT k.team_kill AND k.victim_team_id IS NOT NULL AND k.killer_team_id = $tid
-          AND k.weapon = $gun
-        GROUP BY k.killer_id ORDER BY 2 DESC""", {**patch_params(patches), "tid": tid, "gun": gun}).fetchall()
-
-
 def agent_players(con, tid: str, patches) -> dict[tuple[str, str], str]:
     """{(map, agent): the player who played it most for this team}."""
     c: dict = defaultdict(Counter)
@@ -157,18 +145,14 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
         n_kills = tk["attacker"][0] + tk["defender"][0]
         if n_kills >= MIN_N["gun_side"]:
             c = compare(tk["defender"][0], n_kills, lk["defender"][0], lk["defender"][0] + lk["attacker"][0])
-            top = gun_players(con, tid, gun, patches)
-            who = (f" {top[0][0]}: {top[0][1]:,} of the {n_kills:,} kills, {top[0][2]:,} first kills." if top else "")
-            atk_hold = compare(tk["attacker"][2], tk["attacker"][1], lk["attacker"][2], lk["attacker"][1])
             if c["pct"] >= 97:
                 head = f"{T}'s {G} is a defense-only weapon: {c['k']:,} of {c['n']:,} {g_short} kills on defense"
             elif c["diff"] > 0:
                 head = f"{T} use the {G} on defense: {c['k']:,} of {c['n']:,} {g_short} kills"
             else:
                 head = f"{T} take the {G} on attack more than most: {c['n'] - c['k']:,} of {c['n']:,} {g_short} kills on attack"
-            ev = (f"{pct_s(c['pct'])} on defense vs league {pct_s(c['league_pct'])}. {g_short} held in "
-                  f"{atk_hold['k']:,} of {atk_hold['n']:,} attack rounds ({pct_s(atk_hold['pct'])}) vs league "
-                  f"{pct_s(atk_hold['league_pct'])}.{who}")
+            # one line: the rate the finding is tested on (who holds it lives on the Weapons tab)
+            ev = f"{pct_s(c['pct'])} of {g_short} kills on defense vs league {pct_s(c['league_pct'])}."
             add(finding("gun_side", c, head, ev, {"tab": "weapons", "query": {"gun": gun}}, f"gun_side:{gun}", gun=gun))
         for side in ("defender", "attacker"):
             t = tk[side]
@@ -177,7 +161,7 @@ def team_insights(con, tid: str, team_name: str, patches, league: dict, util: di
                 continue                       # "rarely buys an Odin" isn't a habit worth leading with
             more = "more" if c["diff"] > 0 else "less"
             head = f"{T} hold the {G} {more} than most on {SIDE_WORD[side]}: {c['k']:,} of {c['n']:,} rounds"
-            ev = f"{pct_s(c['pct'])} of {SIDE_WORD[side]} rounds with an {G} at the end of the buy phase vs league {pct_s(c['league_pct'])}."
+            ev = f"{g_short} held in {pct_s(c['pct'])} of {SIDE_WORD[side]} rounds vs league {pct_s(c['league_pct'])}."
             add(finding("gun_hold", c, head, ev, {"tab": "weapons", "query": {"gun": gun, "side": side}},
                         f"gun_hold:{gun}:{side}", gun=gun))
 

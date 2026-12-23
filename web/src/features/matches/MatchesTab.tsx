@@ -8,10 +8,10 @@ import { GameView, NoLocalData } from './MatchViewer'
 import { MatchUtility } from './MatchUtility'
 import { loadGame, loadMatchIndex, type GameFile, type MatchIndex } from './types'
 import { href, navigate } from '../../lib/state'
-import { Empty } from '../../components/ui'
+import { Empty, Facts } from '../../components/ui'
 import { inSel, majorOf, patchKey, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
-import { plural } from '../../lib/text'
+import { eventParts, plural } from '../../lib/text'
 
 // the match index is ~1 MB; data.ts caches it until the data changes (an upload)
 function useMatchIndex() {
@@ -114,10 +114,7 @@ function History({ team, query }: { team: TeamFile; query: Record<string, string
             <a key={s.series_id} className="mt-row" href={href(id, 'matches', [s.series_id, s.maps[0]?.game ?? 1])}>
               <span className="mono small">{shortDate(s.date)}</span>
               <span className="mono small patch-cell">{patches.map(patchLabel).join(' / ')}</span>
-              <span className="small">
-                {s.event}
-                {s.stage && <span className="dim"> · {s.stage}</span>}
-              </span>
+              <Facts className="small" items={[...eventParts(s.event), s.stage && <span className="dim">{s.stage}</span>]} />
               <span className="name">vs {s.opponent.name}</span>
               <span>
                 <span className={`wl ${res}`}>{res === 'win' ? 'W' : res === 'loss' ? 'L' : 'D'}</span>

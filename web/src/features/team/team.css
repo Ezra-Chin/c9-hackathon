@@ -22,10 +22,8 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .pool-win b.bad { color: var(--warm); }
 .pool-win b.few { color: var(--muted); font-weight: 500; }
 
-/* Recent results: the event name moves to its own line whole (never broken mid-name), cut with … if still too long */
-.result-event { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
-/* Roster: one line of agent icons (3 + a "+N" chip) and one line of "45 maps · last seen Aug 30, 2025" */
+/* Roster: one line of agent icons (3 + a "+N" chip); subs / ex-players add "23 maps · last seen May 17, 2025" */
 .roster-agents { flex: none; flex-wrap: nowrap; }
 .roster-more { color: var(--muted); font-size: 12px; }
 .roster-seen { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

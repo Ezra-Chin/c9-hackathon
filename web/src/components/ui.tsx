@@ -87,6 +87,18 @@ export function SampleWarn({ children }: { children?: ReactNode }) {
   )
 }
 
+/** Short facts on one line, "Aug 30, 2025 · patch 11.00 · VCT Americas": the dots sit in the gaps (CSS), so a fact
+ *  that wraps starts its line clean and no line ends on a stray "·". Empty facts are left out. */
+export function Facts({ items, className }: { items: ReactNode[]; className?: string }) {
+  return (
+    <span className={className ? `facts ${className}` : 'facts'}>
+      {items.filter((x) => x != null && x !== false && x !== '').map((x, i) => (
+        <span key={i}>{x}</span>
+      ))}
+    </span>
+  )
+}
+
 /** "Cloud9 GC › Matches › vs HIMMERS › Haven"; every crumb but the last is a link. */
 export function Breadcrumbs({ items }: { items: { label: ReactNode; href?: string }[] }) {
   return (
