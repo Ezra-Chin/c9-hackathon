@@ -173,10 +173,16 @@ export function GameView({
               </span>
             ))}
             <span>
-              <b className="mv-x">✕</b> death · <i className="mv-ring" /> involved in first contact
+              <b className="mv-x">✕</b> death
             </span>
             <span>
-              <i className="mv-shape diamond" style={{ background: '#ff9a3c' }} /> plant <i className="mv-shape diamond" style={{ background: '#52e6b6' }} /> defuse
+              <i className="mv-ring" /> involved in first contact
+            </span>
+            <span>
+              <i className="mv-shape diamond" style={{ background: '#ff9a3c' }} /> plant
+            </span>
+            <span>
+              <i className="mv-shape diamond" style={{ background: '#52e6b6' }} /> defuse
             </span>
           </div>
 

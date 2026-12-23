@@ -188,8 +188,7 @@ function MatchPage({
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            {s.event}
-            {s.stage && ` · ${s.stage}`} · {shortDate(s.date)} · Patch {patchLabel(m?.patch ?? s.patch)}
+            {[...eventParts(s.event), s.stage].filter(Boolean).join(' · ')} · {shortDate(s.date)} · Patch {patchLabel(m?.patch ?? s.patch)}
             {!inSel(sel, m?.patch) && <span className="tag">outside the patch filter</span>}
           </div>
           <h1>
