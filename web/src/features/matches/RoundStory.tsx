@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { teamColor, THEM, US } from './agents'
 import { AgentIcon } from '../../components/ui'
 import { Who } from './Who'
+import { weaponName } from './weapons'
 import { plural } from '../../lib/text'
 import { sameSel, type Selection } from './selection'
 import { clock, titleCase, type Cast, type GameFile, type Round } from './types'
@@ -25,8 +26,6 @@ const WIN_TYPE: Record<string, string> = {
   timeExpired: 'time ran out',
   teamEliminated: 'eliminated the other team',
 }
-
-const weaponName = (w: string | null) => (w ? titleCase(w) : 'unknown weapon')
 
 /** The round, as a list of things that happened, in order. */
 function roundItems(game: GameFile, r: Round, us: string, hidden: Set<string>): Item[] {

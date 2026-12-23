@@ -69,10 +69,10 @@
   filter: sepia(1) hue-rotate(170deg) saturate(1.6) brightness(.85);
 }
 .mv-minimap svg { position: absolute; inset: 3%; width: 94%; height: 94%; overflow: visible; }
-.mv-callout { font: 500 15px var(--mono); fill: #b8af9f; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #0d0c0b; stroke-width: 3px; }
-.mv-label { font: 600 14px 'Inter', system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0d0c0b; stroke-width: 4px; pointer-events: none; }
-.mv-label-sm { font-size: 12px; font-weight: 500; fill: #e4ddd1; }
-.mv-label-strong { font-size: 15px; font-weight: 700; }
+.mv-callout { font: 500 calc(var(--cf, 15) * 1px) var(--mono); fill: #b8af9f; opacity: .8; pointer-events: none; paint-order: stroke; stroke: #0d0c0b; stroke-width: 3px; }
+.mv-label { font: 600 calc(14px * var(--tf, 1)) 'Inter', system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0d0c0b; stroke-width: 4px; pointer-events: none; }
+.mv-label-sm { font-size: calc(12px * var(--tf, 1)); font-weight: 500; fill: #e4ddd1; }
+.mv-label-strong { font-size: calc(15px * var(--tf, 1)); font-weight: 700; }
 .mv-spike-letter { font: 800 12px 'Inter', system-ui, sans-serif; fill: #0d0c0b; pointer-events: none; }
 .mv-hit { cursor: pointer; }
 .mv-hit:hover { filter: brightness(1.35); }
