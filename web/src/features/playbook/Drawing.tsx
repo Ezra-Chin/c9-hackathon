@@ -13,7 +13,7 @@ export type Handle = 'size' | 'rotate'
 const pt = ([x, y]: XY) => `${x * S},${y * S}`
 
 // Text styles as SVG attributes (not CSS classes), so the PNG export, which renders this SVG on its own, looks the same.
-const TEXT = { fontSize: 26, fontWeight: 600, fontFamily: 'Inter, system-ui, sans-serif', stroke: '#121110', strokeWidth: 6, paintOrder: 'stroke', strokeLinejoin: 'round' } as const
+const TEXT = { fontSize: 26, fontWeight: 600, fontFamily: 'Inter, system-ui, sans-serif', stroke: '#0c0c0d', strokeWidth: 6, paintOrder: 'stroke', strokeLinejoin: 'round' } as const
 const BADGE_R = 15 // the ability icon badge in the middle of a utility marker (SVG units)
 const MARK = { fontSize: 14, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' } as const
 
@@ -68,12 +68,12 @@ function Shape({ item: it, clip }: { item: Item; clip: string }) {
       return (
         <g transform={`translate(${it.x * S} ${it.y * S})`}>
           <title>{`${agentName(it.agent)} (${it.team === 'us' ? 'us' : 'them'})`}</title>
-          <circle r={AGENT_R + 4} fill="#121110" stroke={TEAM_COLOUR[it.team]} strokeWidth={5} />
-          <circle r={AGENT_R} fill={ROLE_BG[ref?.role ?? ''] ?? '#23211e'} />
+          <circle r={AGENT_R + 4} fill="#0c0c0d" stroke={TEAM_COLOUR[it.team]} strokeWidth={5} />
+          <circle r={AGENT_R} fill={ROLE_BG[ref?.role ?? ''] ?? '#1c1c1f'} />
           {ref ? (
             <image href={ref.icon} x={-AGENT_R} y={-AGENT_R} width={AGENT_R * 2} height={AGENT_R * 2} clipPath={`url(#${clip})`} />
           ) : (
-            <text {...MARK} fill="#121110" textAnchor="middle" dy="0.35em">
+            <text {...MARK} fill="#0c0c0d" textAnchor="middle" dy="0.35em">
               {agentName(it.agent).slice(0, 2).toUpperCase()}
             </text>
           )}
@@ -89,12 +89,12 @@ function Shape({ item: it, clip }: { item: Item; clip: string }) {
       // the badge in the middle: the ability's icon (specific abilities) or the footprint's letter (generic markers)
       const badge = ab?.icon ? (
         <>
-          <circle r={BADGE_R} fill="#121110" stroke={ring} strokeWidth={4} />
+          <circle r={BADGE_R} fill="#0c0c0d" stroke={ring} strokeWidth={4} />
           <image href={ab.icon} x={-BADGE_R * 0.68} y={-BADGE_R * 0.68} width={BADGE_R * 1.36} height={BADGE_R * 1.36} />
         </>
       ) : (
         <>
-          <circle r={label ? BADGE_R : 11} fill="#121110" stroke={ring} strokeWidth={3} />
+          <circle r={label ? BADGE_R : 11} fill="#0c0c0d" stroke={ring} strokeWidth={3} />
           <text {...MARK} textAnchor="middle" dy="0.35em" fill={u.stroke}>
             {label ? (it.ability ?? '?').slice(0, 2).toUpperCase() : u.letter}
           </text>
@@ -174,9 +174,9 @@ function Arrow({ points, colour, dashed }: { points: XY[]; colour: string; dashe
   return (
     <g>
       <path d={d} fill="none" stroke="transparent" strokeWidth={26} pointerEvents="stroke" />
-      <path d={d} fill="none" stroke="#121110" strokeOpacity={0.55} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#0c0c0d" strokeOpacity={0.55} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
       <path d={d} fill="none" stroke={colour} strokeWidth={5} strokeDasharray={dashed ? '16 12' : undefined} strokeLinejoin="round" strokeLinecap="round" />
-      <polygon points={`${tip.join(',')} ${head.join(' ')}`} fill={colour} stroke="#121110" strokeWidth={2} strokeLinejoin="round" />
+      <polygon points={`${tip.join(',')} ${head.join(' ')}`} fill={colour} stroke="#0c0c0d" strokeWidth={2} strokeLinejoin="round" />
     </g>
   )
 }
@@ -227,19 +227,19 @@ function Handles({ item: it }: { item: UtilityItem }) {
   const [rx, ry] = at(rotAt)
   return (
     <g className="pb-handles">
-      {turns && <line x1={whole ? cx : sx} y1={whole ? cy : sy} x2={rx} y2={ry} stroke="#f0b44a" strokeWidth={2.5} />}
+      {turns && <line x1={whole ? cx : sx} y1={whole ? cy : sy} x2={rx} y2={ry} stroke="#f2f2f3" strokeWidth={2.5} />}
       {!whole && (
         <g data-handle="size" className="pb-handle size">
           <title>Drag to resize</title>
           <circle cx={sx} cy={sy} r={22} fill="transparent" />
-          <rect x={sx - 9} y={sy - 9} width={18} height={18} rx={3} fill="#fff" stroke="#f0b44a" strokeWidth={3} />
+          <rect x={sx - 9} y={sy - 9} width={18} height={18} rx={3} fill="#fff" stroke="#0c0c0d" strokeWidth={3} />
         </g>
       )}
       {turns && (
         <g data-handle="rotate" className="pb-handle rotate">
           <title>Drag to rotate (Shift: no snapping)</title>
           <circle cx={rx} cy={ry} r={22} fill="transparent" />
-          <circle cx={rx} cy={ry} r={11} fill="#f0b44a" stroke="#fff" strokeWidth={3} />
+          <circle cx={rx} cy={ry} r={11} fill="#0c0c0d" stroke="#fff" strokeWidth={3} />
           <path d={`M${rx - 4.5} ${ry - 1.5} a5 5 0 1 1 1.5 5`} fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" />
         </g>
       )}
@@ -250,6 +250,6 @@ function Handles({ item: it }: { item: UtilityItem }) {
 function Outline({ item }: { item: Item }) {
   const [x0, y0, x1, y1] = bbox(item)
   const pad = 10
-  return <rect className="pb-outline" fill="none" stroke="#f0b44a" strokeWidth={3} strokeDasharray="8 6" x={x0 * S - pad} y={y0 * S - pad} width={(x1 - x0) * S + pad * 2} height={(y1 - y0) * S + pad * 2} rx={8} />
+  return <rect className="pb-outline" fill="none" stroke="#f2f2f3" strokeWidth={3} strokeDasharray="8 6" x={x0 * S - pad} y={y0 * S - pad} width={(x1 - x0) * S + pad * 2} height={(y1 - y0) * S + pad * 2} rx={8} />
 }
 

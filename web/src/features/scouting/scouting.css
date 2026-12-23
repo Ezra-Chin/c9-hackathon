@@ -1,5 +1,5 @@
 .team-report-link { margin-left: auto; white-space: nowrap; }
-.team-report-link.on { border-color: var(--accent); color: var(--accent); background: rgba(240, 180, 74, .1); }
+.team-report-link.on { border-color: var(--accent); color: var(--accent); background: rgba(255, 255, 255, .07); }
 .scout-toolbar { display: flex; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 16px; }
 .scout-toolbar > a { font-weight: 600; }
 .scout-toolbar .primary { margin-left: auto; }
@@ -58,7 +58,7 @@
 @media print {
   /* white paper: the app's dark background sits on html (:root), so the page margins and the space under the sheet print black otherwise */
   :root:has(.scouting-report), body:has(.scouting-report), body:has(.scouting-report) #root { min-height: 0; background: #fff; color-scheme: light; }
-  body:has(.scouting-report) { min-width: 0; color: #211d18; }
+  body:has(.scouting-report) { min-width: 0; color: #1c1c1f; }
   body:has(.scouting-report) .app { display: block; min-height: 0; background: #fff; }
   body:has(.scouting-report) .sidebar,
   body:has(.scouting-report) .team-top,
@@ -66,41 +66,41 @@
   body:has(.scouting-report) .crumbs-gap,
   .scout-toolbar { display: none !important; }
   body:has(.scouting-report) .main { max-width: none; padding: 0; }
-  .scouting-report { color: #211d18; font-size: 9pt; }
+  .scouting-report { color: #1c1c1f; font-size: 9pt; }
   .scout-sheet { padding: 4mm 5mm; border: 0; border-radius: 0; background: #fff; }
-  .scout-header { gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-color: #d6cfc4; }
-  .scout-header h1 { margin: 1mm 0; color: #211d18; font-size: 22pt; }
-  .scout-header .eyebrow { color: #13808a; font-size: 8pt; }
+  .scout-header { gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-color: #d4d4d8; }
+  .scout-header h1 { margin: 1mm 0; color: #1c1c1f; font-size: 22pt; }
+  .scout-header .eyebrow { color: #3a3a3f; font-size: 8pt; }
   .scout-summary, .scout-section-title small, .scout-metric small, .scout-op-rates small,
   .scout-holder-list li span, .scout-finding-list li > span, .scout-finding-list small,
-  .scout-player-table th, .scout-past, .scout-who, .scout-map-rate small, .scout-empty { color: #5e574d; }
+  .scout-player-table th, .scout-past, .scout-who, .scout-map-rate small, .scout-empty { color: #55555c; }
   .scout-section-title h2, .scout-finding-list li, .scout-holder-list li,
-  .scout-player-table, .scout-map-rate b { color: #211d18; }
+  .scout-player-table, .scout-map-rate b { color: #1c1c1f; }
   .scout-grid, .scout-col { gap: 3mm; }
-  .scout-panel { padding: 3mm; border-color: #d6cfc4; border-radius: 2mm; background: #fff; }
+  .scout-panel { padding: 3mm; border-color: #d4d4d8; border-radius: 2mm; background: #fff; }
   .scout-section-title { margin-bottom: 2mm; }
   .scout-section-title h2 { font-size: 11pt; }
   .scout-section-title small { font-size: 7pt; }
   .scout-map-pair, .scout-metrics { gap: 2mm; }
-  .scout-map-rate, .scout-metric, .scout-op-rates > div { padding: 2mm; border: 1px solid #e8e2d8; border-radius: 1.5mm; background: #faf8f4; }
-  .scout-map-rate > span, .scout-metric span, .scout-op-rates span { color: #5e574d; font-size: 7pt; }
+  .scout-map-rate, .scout-metric, .scout-op-rates > div { padding: 2mm; border: 1px solid #e4e4e7; border-radius: 1.5mm; background: #f7f7f8; }
+  .scout-map-rate > span, .scout-metric span, .scout-op-rates span { color: #55555c; font-size: 7pt; }
   .scout-map-rate strong { font-size: 12pt; }
   .scout-map-rate strong.good { color: #13808a; }
   .scout-map-rate strong.bad { color: #c25400; }
   .scout-map-list { margin-top: 2mm; column-gap: 4mm; }
-  .scout-map-list li { padding: 1mm 0; border-color: #e8e2d8; font-size: 8pt; color: #211d18; }
-  .scout-map-list li span { color: #5e574d; }
+  .scout-map-list li { padding: 1mm 0; border-color: #e4e4e7; font-size: 8pt; color: #1c1c1f; }
+  .scout-map-list li span { color: #55555c; }
   .scout-map-list .sample-warn { display: none; }
   .scout-map-rate small, .scout-metric small, .scout-op-rates small { font-size: 7.5pt; }
-  .scout-finding-list li { gap: 1mm; padding: 1.5mm 0; border-color: #e8e2d8; font-size: 8.5pt; }
+  .scout-finding-list li { gap: 1mm; padding: 1.5mm 0; border-color: #e4e4e7; font-size: 8.5pt; }
   .scout-finding-list small { font-size: 7.5pt; }
   .scout-metric b, .scout-op-rates b { font-size: 12pt; }
   .scout-holder-list { margin-top: 2mm; }
-  .scout-holder-list li { padding: 1.5mm 0; border-color: #e8e2d8; font-size: 8pt; }
-  .scout-holder-list li .scout-holder { color: #211d18; }
-  .scout-holder-list li .scout-holder .scout-who { color: #5e574d; }
+  .scout-holder-list li { padding: 1.5mm 0; border-color: #e4e4e7; font-size: 8pt; }
+  .scout-holder-list li .scout-holder { color: #1c1c1f; }
+  .scout-holder-list li .scout-holder .scout-who { color: #55555c; }
   .scout-player-table { font-size: 8pt; }
-  .scout-player-table th, .scout-player-table td { padding: 1.5mm 2mm; border-color: #e8e2d8; }
+  .scout-player-table th, .scout-player-table td { padding: 1.5mm 2mm; border-color: #e4e4e7; }
   .scout-player-table th { font-size: 7pt; }
   .scout-panel, .scout-player-table tr { break-inside: avoid; }
   .scout-sheet, .scout-panel { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

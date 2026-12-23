@@ -552,7 +552,7 @@ function SpotBadge({ n, x, y, pct, hl, badge }: { n: number; x: number; y: numbe
             position: 'absolute',
             width: len,
             height: 1.5,
-            background: hl ? 'var(--accent)' : 'rgba(255, 255, 255, .75)',
+            background: hl ? 'var(--accent)' : 'rgba(255, 255, 255, .6)',
             transformOrigin: '0 50%',
             transform: `rotate(${angle}rad) translateX(${size / 2}px)`,
             pointerEvents: 'none',
@@ -561,7 +561,7 @@ function SpotBadge({ n, x, y, pct, hl, badge }: { n: number; x: number; y: numbe
       )}
       <div
         className="spot-num"
-        style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)`, ...(hl && { background: 'var(--accent)' }) }}
+        style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)`, ...(hl && { background: 'var(--bg)', color: 'var(--text)', boxShadow: '0 0 0 2px var(--accent)' }) }}
       >
         {n}
       </div>

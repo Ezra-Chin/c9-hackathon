@@ -9,7 +9,7 @@
 .conf-none { color: var(--dim); border-color: var(--border); text-transform: none; letter-spacing: 0; }
 
 .vs-league { display: grid; gap: 4px; min-width: 0; }
-.vs-track { position: relative; height: 8px; border-radius: 4px; background: #2a2723; }
+.vs-track { position: relative; height: 8px; border-radius: 4px; background: #26262a; }
 .vs-ci { position: absolute; top: 0; bottom: 0; background: rgba(63, 193, 201, .22); border-radius: 4px; }
 .vs-bar { position: absolute; left: 0; top: 2px; height: 4px; border-radius: 2px; }
 .vs-bar.up { background: var(--good); }
@@ -37,7 +37,7 @@
 /* ---------- weapons: timing and aggression */
 .aggr-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
 .eyebrow + .aggr-read { border-top: none; padding-top: 6px; }
-.aggr-say { color: #dcd5ca; cursor: help; }
+.aggr-say { color: #dadade; cursor: help; }
 .aggr-count { margin-left: auto; white-space: nowrap; }
 .aggr-legend { display: flex; gap: 14px; align-items: center; }
 .aggr-legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -72,11 +72,11 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .aggr-who { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
 .aggr-n { white-space: nowrap; }
 .aggr-row .style-tag { text-align: right; cursor: help; }
-.tbar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: #2a2723; }
+.tbar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: #26262a; }
 .tseg { display: grid; place-items: center; font: 600 11px var(--mono); color: var(--accent-ink); overflow: hidden; white-space: nowrap; }
-.tseg.t0 { background: var(--accent); }
-.tseg.t1 { background: #f7d79a; }
-.tseg.t2 { background: #4d4232; color: var(--text); }
+.tseg.t0 { background: #e6e6e8; }
+.tseg.t1 { background: #9a9aa2; }
+.tseg.t2 { background: #3a3a3f; color: var(--text); }
 .style-tag { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .style-tag.aggressive { color: var(--hot); }
 .style-tag.passive { color: #4fe3a0; }
@@ -85,7 +85,7 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 /* ---------- legal footer + pages */
 .legal { margin-top: auto; padding: 18px 6px 0; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
 .legal a { color: var(--muted); text-decoration: underline; }
-.legal-page { max-width: 860px; padding: 28px 36px 36px; line-height: 1.6; color: #dcd5ca; }
+.legal-page { max-width: 860px; padding: 28px 36px 36px; line-height: 1.6; color: #dadade; }
 .legal-page h1 { font: 700 28px var(--display); margin: 10px 0 6px; color: var(--text); }
 .legal-back { font-size: 13px; color: var(--muted); }
 
@@ -97,6 +97,6 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .stat .k, .ptable th, .mt-head { font-size: 11.5px; }
 .tag, .tab .soon, .topnav .soon, .map-tab-n, .map-tab-patch { font-size: 11px; }
 .team-meta, .spot-row .cnt, .spots .sub, .list-card .sub, .stat .s { font-size: 12.5px; }
-.callout { font-size: 10.5px; color: #c2baab; }
+.callout { font-size: 10.5px; color: #bdbdc3; }
 .spot-num { width: 22px; height: 22px; font: 700 12px/22px var(--mono); box-shadow: 0 0 0 2px var(--bg); }
 

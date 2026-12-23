@@ -1,10 +1,10 @@
 /* Guided tour (Tour.tsx): dimmed page, one lit element, a small card beside it. */
 .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
 .tour-block { position: fixed; pointer-events: auto; }
-.tour-block.dim { background: rgba(8, 7, 6, .72); }
+.tour-block.dim { background: rgba(5, 5, 6, .72); }
 .tour-spot {
   position: fixed; border-radius: 10px; pointer-events: none;
-  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(8, 7, 6, .72);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(5, 5, 6, .72);
 }
 .tour-pop {
   position: fixed; width: 330px; max-width: calc(100vw - 24px); pointer-events: auto;
