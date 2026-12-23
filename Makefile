@@ -2,9 +2,10 @@
 # GRID_DATA_DIR) for `make db`. Everything derived from GRID stays in pipeline/out/ (git-ignored, never committed).
 PY := .venv/bin/python
 
-.PHONY: help setup db dev api serve build check check-patches test assets
+.PHONY: help setup db dev api serve build check check-patches test assets docker
 
 help:
+	@echo "make docker         everything in Docker / Podman instead: docker compose up, open http://localhost:8787"
 	@echo "make setup          create .venv, install Python + npm packages"
 	@echo "make db             load the GRID data into pipeline/out/recon.duckdb (~6 min the first time, then only new matches)"
 	@echo "make dev            start Recon: local API (127.0.0.1:8787) + website on http://localhost:5173 (Ctrl+C stops both)"
@@ -48,3 +49,6 @@ check-patches:
 
 assets:
 	cd web && node scripts/fetch-assets.mjs
+
+docker:
+	@if command -v docker >/dev/null 2>&1; then docker compose up; else podman compose up; fi

@@ -1,0 +1,25 @@
+# The image holds code only. GRID data and anything derived from it must never be baked in (data licence):
+# it is downloaded / built at runtime into the container's volumes on the user's own machine.
+grid-data
+**/grid-data
+pipeline/out
+**/*.duckdb
+**/*.duckdb.wal
+**/*.jsonl
+**/*.jsonl.zst
+**/*.zst
+public-data
+web/local-data
+web/dist
+web/node_modules
+**/node_modules
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.cache
+.git
+.idea
+docs
+Dockerfile
+docker-compose*.yml
+.dockerignore
