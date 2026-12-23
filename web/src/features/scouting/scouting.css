@@ -48,6 +48,7 @@
 .scout-player-table th { color: var(--dim); font: 500 9.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .scout-past { color: var(--dim); font-weight: 400; }
 .scout-who { color: var(--muted); font-weight: 400; }
+.scout-agent { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 .scout-holder-list li .scout-holder { color: var(--text); text-align: left; }
 .scout-holder-list li .scout-holder .scout-who { color: var(--muted); }
 

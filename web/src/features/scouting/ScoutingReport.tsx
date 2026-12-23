@@ -6,8 +6,9 @@ import { usePatch } from '../../lib/patchContext'
 import { fewMaps, rankMaps } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
 import { leagueText } from '../team/leagueText'
+import { topAgent } from '../team/topAgent'
 import { num, ofText, plural } from '../../lib/text'
-import { SampleWarn } from '../../components/ui'
+import { AgentIcon, SampleWarn } from '../../components/ui'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
 
@@ -149,7 +150,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                   {players.map((player) => (
                     <tr key={player.id}>
                       <td>
-                        <Who agent={player.agents[0]?.agent} name={player.name} />
+                        <Who agent={topAgent(player.agents)} name={player.name} />
                         {!player.current && <small className="scout-past"> · past roster</small>}
                       </td>
                       <td>{player.maps}</td>
@@ -181,12 +182,15 @@ function SectionTitle({ title, detail }: { title: string; detail?: string }) {
   )
 }
 
-/** Agent first, player muted: "Jett (OXY)" (most-played agent); just the name when unknown. */
+/** Agent first with its icon, player muted: "Jett (OXY)"; just the name when unknown. */
 function Who({ agent, name }: { agent?: string; name: string }) {
   return agent ? (
-    <>
-      <b>{agentName(agent)}</b> <span className="scout-who">({name})</span>
-    </>
+    <span className="scout-agent">
+      <AgentIcon agent={agent} size={18} />
+      <span>
+        <b>{agentName(agent)}</b> <span className="scout-who">({name})</span>
+      </span>
+    </span>
   ) : (
     <b>{name}</b>
   )

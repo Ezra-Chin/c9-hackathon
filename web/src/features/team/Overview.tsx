@@ -7,12 +7,14 @@ import { eventParts, plural } from '../../lib/text'
 import { patchesText } from '../../lib/patch'
 import { AgentIcon, Facts, SampleWarn } from '../../components/ui'
 import { fewMaps } from './mapRank'
+import { topAgent } from './topAgent'
 
 const ROSTER_AGENTS = 3 // icons per roster row; the rest go in a +N chip
 const RECENT = 5 // recent results next to the roster (about the roster's height); the Matches tab has the rest
 
 export function Overview({ team }: { team: TeamFile }) {
   const recent = team.recent.slice(0, RECENT)
+  const main = (p: TeamFile['roster'][number]) => topAgent(p.agents) // "Breach (mitch)": most-played agent first
   // maps / last seen only where a player differs from the core (subs, ex-players): the full-time five say nothing
   const coreMaps = Math.max(0, ...team.roster.map((p) => p.maps))
   const seen = (p: TeamFile['roster'][number]) =>
@@ -68,11 +70,11 @@ export function Overview({ team }: { team: TeamFile }) {
           {team.roster.map((p) => (
             <div key={p.id} className={p.current ? 'roster-row' : 'roster-row past'}>
               <div className="roster-who">
-                {p.agents[0] && <AgentIcon agent={p.agents[0].agent} size={30} />}
+                {main(p) && <AgentIcon agent={main(p)!} size={30} />}
                 <div>
                   <div className="name">
-                    {p.agents[0] ? agentName(p.agents[0].agent) : p.name}
-                    {p.agents[0] && <span className="who-player"> ({p.name})</span>}
+                    {main(p) ? agentName(main(p)!) : p.name}
+                    {main(p) && <span className="who-player"> ({p.name})</span>}
                     {!p.current && <span className="tag">not in last map</span>}
                   </div>
                   {seen(p) && <div className="dim small roster-seen">{seen(p)}</div>}
