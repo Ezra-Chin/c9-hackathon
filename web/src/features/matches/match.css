@@ -140,3 +140,11 @@
 .mv-from button { padding: 5px 10px; font-size: 12px; }
 .mv-nodata { margin-top: 20px; }
 .mv-nodata h3 { font: 600 18px var(--display); margin: 0 0 8px; }
+.mv-times { font: 600 11.5px var(--mono); color: var(--muted); margin-left: 6px; }
+/* Match Utility chips: selected = the same accent fill as .seg buttons */
+.mu .mu-chip { color: var(--text); }
+.mu .mu-chip:hover { border-color: #1b4a66; }
+.mu .mu-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.mu .mu-chip.on .who-player, .mu .mu-chip.on .mu-n { color: var(--accent-ink); opacity: .75; }
+.mu .mu-chip.on i { box-shadow: 0 0 0 1.5px var(--accent-ink); }
+.mu .mu-range { flex-wrap: wrap; gap: 6px 8px; }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { layoutCallouts, type Box } from '../../lib/calloutLayout'
+import { layoutCallouts, overlaps, type Box } from '../../lib/calloutLayout'
 import { agentColor, THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
 import { clock, type Cast, type GameFile, type Round, type XY } from './types'
@@ -21,16 +21,28 @@ interface Props {
 const P = (xy: XY) => [xy[0] * S, xy[1] * S] as const
 
 /** A player label next to a marker: to the right, or to the left near the right edge so it stays on the map. */
-function labelAt(x: number, y: number, dy: number) {
-  const flip = x > S * 0.78
+function labelAt(x: number, y: number, dy: number, flip = x > S * 0.78) {
   return { x: flip ? x - 14 : x + 14, y: Math.min(S - 6, Math.max(16, y + dy)), textAnchor: flip ? ('end' as const) : ('start' as const) }
 }
+type LabelPos = ReturnType<typeof labelAt>
 
 /** The space a player label (agent 14 + player 12 units) takes, as a 0-1 box, so callouts keep clear of it. */
-function labelBox(at: ReturnType<typeof labelAt>, agent: string, name: string): Box {
+function labelBox(at: LabelPos, agent: string, name: string): Box {
   const w = agent.length * 14 * 0.6 + (name.length + 1) * 12 * 0.55
   const x0 = at.textAnchor === 'end' ? at.x - w : at.x
   return { x0: (x0 - 4) / S, x1: (x0 + w + 4) / S, y0: (at.y - 15) / S, y1: (at.y + 5) / S }
+}
+
+/** Put a player label beside its marker where it doesn't cover another player label: own side first, then the
+ * other side, then a line up or down. Adds the chosen box to `taken`. */
+function placeLabel(taken: Box[], x: number, y: number, dy: number, agent: string, name: string): LabelPos {
+  const flip = x > S * 0.78
+  const tries = [labelAt(x, y, dy, flip), labelAt(x, y, dy, !flip), labelAt(x, y, dy - 18, flip), labelAt(x, y, dy + 18, flip)].filter(
+    (at) => at.textAnchor === 'start' ? labelBox(at, agent, name).x1 <= 1.03 : labelBox(at, agent, name).x0 >= -0.03,
+  )
+  const at = tries.find((t) => !taken.some((b) => overlaps(b, labelBox(t, agent, name)))) ?? tries[0] ?? labelAt(x, y, dy)
+  taken.push(labelBox(at, agent, name))
+  return at
 }
 
 function Cross({ xy, color, size = 9, width = 3.2 }: { xy: XY; color: string; size?: number; width?: number }) {
@@ -52,6 +64,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
   const nodes: ReactNode[] = []
   const top: ReactNode[] = [] // drawn last (first-contact markers above utility)
   const labels: Box[] = [] // player labels on the map; callouts make room for them
+  const markers: [number, number][] = [] // where dots / kills / spike sit; callouts move off them when they can
 
   for (const r of rounds) {
     const fc = r.firstContact
@@ -91,8 +104,10 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     }
     for (const c of r.casts) {
       if (!visibleAt(c.t) || !shown(c.p)) continue
-      if (layers.utility) nodes.push(castNode(c, fcUtility.has(c.id)))
-      else if (fcUtility.has(c.id)) nodes.push(castNode(c, true))
+      if (layers.utility || fcUtility.has(c.id)) {
+        nodes.push(castNode(c, fcUtility.has(c.id)))
+        markers.push(c.xy)
+      }
     }
 
     // ---------------- all kills
@@ -104,6 +119,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         const [x1, y1] = P(k.kxy)
         const [x2, y2] = P(k.vxy)
         const col = teamColor(kp?.team)
+        markers.push(k.kxy, k.vxy)
         nodes.push(
           <g key={`k${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: i })}>
             <title>{`${whoText(game, k.k)} killed ${whoText(game, k.v)} · R${r.n} ${clock(k.t)}`}</title>
@@ -121,17 +137,23 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
       const [x2, y2] = P(fcKill.vxy)
       const col = allRounds ? teamColor(fc.winner) : teamColor(player(fcKill.k)?.team)
       const killer = player(fcKill.k)
-      if (!allRounds && killer) labels.push(labelBox(labelAt(x1, y1, -8), killer.agentName, killer.name))
+      markers.push(fcKill.kxy, fcKill.vxy)
+      const killerAt = !allRounds && killer ? placeLabel(labels, x1, y1, -8, killer.agentName, killer.name) : labelAt(x1, y1, -8)
+      // the weapon sits by the middle of the line: above it, or below when the killer's label is there
+      const wName = fcKill.w ?? ''
+      const wBox = (dy: number): Box => ({ x0: ((x1 + x2) / 2 - wName.length * 3.6) / S, x1: ((x1 + x2) / 2 + wName.length * 3.6) / S, y0: ((y1 + y2) / 2 + dy - 11) / S, y1: ((y1 + y2) / 2 + dy + 3) / S })
+      const wDy = [-8, 18].find((dy) => !labels.some((b) => overlaps(b, wBox(dy)))) ?? null
+      if (!allRounds && wName && wDy !== null) labels.push(wBox(wDy))
       if (!allRounds) {
         for (const inv of fc.involved) {
           const pl = player(inv.p)
           if (!pl || !shown(inv.p)) continue
           const [x, y] = P(inv.xy)
-          labels.push(labelBox(labelAt(x, y, 4), pl.agentName, pl.name))
+          const at = placeLabel(labels, x, y, 4, pl.agentName, pl.name)
           top.push(
             <g key={`inv${r.n}-${inv.p}`} className="mv-nohit">
               <circle cx={x} cy={y} r={11} fill="none" stroke={teamColor(pl.team)} strokeWidth={2.5} strokeDasharray="3 3" />
-              <text {...labelAt(x, y, 4)} className="mv-label">
+              <text {...at} className="mv-label">
                 {pl.agentName}
                 <tspan className="mv-label-sm"> {pl.name}</tspan>
               </text>
@@ -151,11 +173,15 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
             <text x={x1} y={y1 - 10} className="mv-label mv-label-sm" textAnchor="middle">{r.n}</text>
           ) : (
             <>
-              <text {...labelAt(x1, y1, -8)} className="mv-label mv-label-strong">
+              <text {...killerAt} className="mv-label mv-label-strong">
                 {player(fcKill.k)?.agentName}
                 <tspan className="mv-label-sm"> {player(fcKill.k)?.name}</tspan>
               </text>
-              <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 8} className="mv-label mv-label-sm" textAnchor="middle">{fcKill.w ?? ''}</text>
+              {wDy !== null && (
+                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + wDy} className="mv-label mv-label-sm" textAnchor="middle">
+                  {wName}
+                </text>
+              )}
             </>
           )}
         </g>,
@@ -167,6 +193,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
       r.spike.forEach((s, i) => {
         if (!s.xy || !visibleAt(s.t)) return
         const [x, y] = P(s.xy)
+        markers.push(s.xy)
         const fill = s.type === 'plant' ? '#ff9a3c' : s.type === 'defuse' ? '#52e6b6' : '#ff3c2a'
         const letter = s.type === 'plant' ? 'P' : s.type === 'defuse' ? 'D' : '✸'
         top.push(
@@ -185,7 +212,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
     <div className="mv-minimap">
       <img className="mv-base" src={game.map.image} alt={`${game.map.name} minimap`} />
       <svg viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">
-        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 15, labels).map((c) => (
+        {layoutCallouts(game.map.callouts.map((c) => ({ name: c.name, x: c.xy[0], y: c.xy[1] })), S, 15, labels, markers).map((c) => (
           <text key={c.name} x={c.x * S} y={c.y * S} className="mv-callout" textAnchor="middle" dominantBaseline="central">
             {c.name}
           </text>

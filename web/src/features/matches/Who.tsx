@@ -2,7 +2,7 @@
 import { THEM, US } from './agents'
 import type { GameFile } from './types'
 
-/** "Cypher (sarie)": agent in the team colour, player name small and muted. */
+/** "Cypher (sarie)": agent in the team color, player name small and muted. */
 export function Who({ game, id, us }: { game: GameFile; id: string; us: string }) {
   const p = game.players[id]
   if (!p) return <b>?</b>

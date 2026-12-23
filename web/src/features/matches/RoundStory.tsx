@@ -3,13 +3,14 @@ import { agentColor, THEM, US } from './agents'
 import { Who } from './Who'
 import { plural } from '../../lib/text'
 import { sameSel, type Selection } from './selection'
-import { clock, titleCase, type GameFile, type Round } from './types'
+import { clock, titleCase, type Cast, type GameFile, type Round } from './types'
 
 interface Item {
   key: string
   t: number
   sel: Selection | null
-  dot: string // colour of the bullet
+  also?: Selection[] // a collapsed line stands for several casts
+  dot: string // color of the bullet
   shape: 'circle' | 'diamond' | 'square'
   text: ReactNode
   sub?: string
@@ -33,23 +34,39 @@ function roundItems(game: GameFile, r: Round, us: string, hidden: Set<string>): 
   const items: Item[] = []
   const fcUtil = new Set(r.firstContact?.utility ?? [])
 
+  // Buy phase: one line per agent + ability ("Neon used High Gear ×7"); re-placed and toggled abilities
+  // otherwise fill the top of the story with near-identical lines. Each cast keeps its own dot on the map.
+  const buyGroups = new Map<string, Cast[]>()
   for (const c of r.casts) {
-    if (hidden.has(c.p)) continue
+    if (hidden.has(c.p) || c.t >= 0) continue
+    const k = `${c.p}|${c.ab}`
+    buyGroups.set(k, [...(buyGroups.get(k) ?? []), c])
+  }
+  const castItem = (cs: Cast[]): Item => {
+    const c = cs[cs.length - 1] // the last one is the one that stays
     const p = pl(c.p)
-    items.push({
+    const spots = [...new Set(cs.map((x) => x.at).filter(Boolean))]
+    return {
       key: `c${c.id}`,
       t: c.t,
       sel: { kind: 'cast', round: r.n, id: c.id },
+      also: cs.map((x) => ({ kind: 'cast', round: r.n, id: x.id })),
       dot: agentColor(p?.agent ?? ''),
       shape: p?.team === us ? 'circle' : 'diamond',
       text: (
         <>
           {who(c.p)} used {game.abilityNames[c.ab] ?? titleCase(c.ab)}
+          {cs.length > 1 && <span className="mv-times">×{cs.length}</span>}
         </>
       ),
-      sub: c.at ? `from ${c.at}` : undefined,
-      badge: fcUtil.has(c.id) ? 'before 1st kill' : undefined,
-    })
+      sub: spots.length ? `from ${spots.slice(0, 2).join(', ')}${spots.length > 2 ? ` +${spots.length - 2}` : ''}` : undefined,
+      badge: cs.some((x) => fcUtil.has(x.id)) ? 'before 1st kill' : undefined,
+    }
+  }
+  for (const cs of buyGroups.values()) items.push(castItem(cs))
+  for (const c of r.casts) {
+    if (hidden.has(c.p) || c.t < 0) continue
+    items.push(castItem([c]))
   }
   if (r.firstDamage) {
     const d = r.firstDamage
@@ -142,7 +159,7 @@ export function RoundStory({
   return (
     <ol className="mv-story" ref={list}>
       {items.map((it) => {
-        const on = it.sel && sameSel(selected, it.sel)
+        const on = (it.also ?? (it.sel ? [it.sel] : [])).some((x) => sameSel(selected, x))
         return (
           <li
             key={it.key}
@@ -229,7 +246,7 @@ export function FirstContactList({
 
 /** The little card that explains whatever is selected on the map. */
 export function Details({ game, sel, us }: { game: GameFile; sel: Selection | null; us: string }) {
-  if (!sel) return <div className="mv-details mv-dim">Click a dot on the map or a line in the story to see the details.</div>
+  if (!sel) return null
   const r = game.rounds.find((x) => x.n === sel.round)
   if (!r) return null
   const pl = (id: string) => game.players[id]
@@ -252,8 +269,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     rows.push(['Standing at', c.at || '-'])
     if (c.aim)
       rows.push(['Aim', `looking toward ${c.aim.to}${Math.abs(c.aim.pitch) >= 15 ? `, ${Math.abs(c.aim.pitch)}° ${c.aim.pitch > 0 ? 'up' : 'down'}` : ''}`])
-    rows.push(['Position from', c.src === 'sup' ? 'ability supplement (precise)' : 'GRID event (rough, 2D)'])
-    if (c.notInGrid) rows.push(['Note', 'not in the main GRID feed, placed by its timestamp'])
+    rows.push(['Position', c.src === 'sup' ? 'exact' : 'rough'])
   } else if (sel.kind === 'kill') {
     const k = r.kills[sel.idx]
     if (!k) return null
@@ -267,7 +283,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     if (sel.idx === 0 && r.firstContact) {
       const fc = r.firstContact
       rows.push([
-        `Also involved (${game.settings.involvedWindowS}s before)`,
+        'Also involved',
         fc.involved.length
           ? fc.involved.map((i, j) => (
               <span key={i.p}>
@@ -277,7 +293,7 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
             ))
           : 'nobody else',
       ])
-      rows.push([`Utility in the ${game.settings.utilityWindowS}s before`, `${plural(fc.utility.length, 'cast')} (dashed rings on the map)`])
+      rows.push(['Utility before it', plural(fc.utility.length, 'cast')])
     }
   } else if (sel.kind === 'spike') {
     const s = r.spike[sel.idx]

@@ -1,6 +1,6 @@
 import type { GameFile } from './types'
 
-// One fixed colour per agent, so "the purple dots are Omen" holds across every
+// One fixed color per agent, so "the purple dots are Omen" holds across every
 // game and every page. Picked to stay readable on the dark minimap.
 const AGENT_COLORS: Record<string, string> = {
   astra: '#b77cff',
@@ -42,7 +42,7 @@ export function agentColor(agent: string): string {
   return `hsl(${h} 75% 65%)`
 }
 
-// Team colours on the map: the team you're scouting from = Cloud9 sky blue, the other team = red.
+// Team colors on the map: the team you're scouting from = Cloud9 sky blue, the other team = red.
 export const US = '#00aeef'
 export const THEM = '#ff5a3c'
 
