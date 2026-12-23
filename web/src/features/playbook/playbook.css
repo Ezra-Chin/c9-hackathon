@@ -96,7 +96,7 @@
 
 .pb-toolbar { padding: 8px 10px; margin-bottom: 10px; }
 .pb-tools { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-.pb-tools button:not(.pb-keys-btn) { background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.pb-tools button:not(.pb-keys-btn) { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
 .pb-tools button:not(.pb-keys-btn):hover:not(:disabled) { border-color: #1b4a66; }
 .pb-tools button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .pb-tools button:not(.pb-keys-btn):disabled { color: var(--dim); cursor: default; }
@@ -116,7 +116,7 @@
 .pb-keys-row kbd { justify-self: start; white-space: nowrap; min-width: 22px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--panel-2); font: 500 11px var(--mono); color: var(--text); text-align: center; }
 .pb-ev-empty { margin: 10px 0 0; }
 .pb-ico { font-size: 13px; width: 14px; text-align: center; }
-.pb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.pb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 3px; }
 .pb-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
 .pb-check.on { color: var(--text); }
 .pb-check input { accent-color: var(--accent); margin: 0; }
