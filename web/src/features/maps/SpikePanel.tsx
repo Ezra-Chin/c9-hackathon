@@ -137,8 +137,8 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
           <div className="card list-card spike-defense">
             <h2>On defense once the spike is down</h2>
             <div className="sub">
-              Opponents planted in {ofText(m.defense.opp_plants, m.defense.rounds)}
-              {rtWord} defense rounds · league {pctText(m.defense.opp_plant_rate.league_pct)}
+              Opponents planted in {pctText(m.defense.opp_plant_rate.pct)} of{rtWord} defense rounds ({ofText(m.defense.opp_plants, m.defense.rounds)}) · league{' '}
+              {pctText(m.defense.opp_plant_rate.league_pct)}
             </div>
             <RateRows rows={[{ label: 'All', count: m.defense.retake.n, r: m.defense.retake }, ...siteWon(m.defense.sites)]} />
           </div>

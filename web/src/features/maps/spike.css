@@ -24,3 +24,6 @@
 .spike-defense { margin-top: 16px; }
 .spike-defense .spike-rates { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); column-gap: 36px; }
 .spike-defense .spike-rate:nth-child(-n + 2) { border-top: none; }
+
+/* First contact: the two heatmaps and the zone list (top 5) end on one line */
+.section > .fc-grid { align-items: stretch; }

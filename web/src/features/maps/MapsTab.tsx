@@ -20,6 +20,7 @@ import { num, ofText, plural } from '../../lib/text'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
+const TOP_ZONES = 5 // the zone list stays as tall as the two heatmaps next to it
 
 export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: StatsFile | null | undefined; map?: string; query: Record<string, string> }) {
   const { note } = usePatch()
@@ -43,8 +44,8 @@ export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: St
       </section>
     )
   }
-  // first contact defaults to one side (both sides blur attack and defense spots into one blob)
-  const side: Side = query.side === 'all' || query.side === 'attacker' ? query.side : 'defender'
+  // first contact defaults to both sides, so its % matches the "First contact" card in the header
+  const side: Side = query.side === 'attacker' || query.side === 'defender' ? query.side : 'all'
   return <MapPage team={team} stats={stats} map={map} side={side} query={query} />
 }
 
@@ -62,7 +63,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
   const fc: FirstContactSide | undefined = (stats ? firstContactByType(stats, sel, fcRt, map) : undefined)?.[side]
   const fcCount = stats ? firstContactCounts(stats, sel, map, side) : undefined
   const small = m.played < SMALL_MAPS
-  const setSide = (s: Side) => navigate(href(id, 'maps', [map], { ...query, view: undefined, side: s === 'defender' ? undefined : s }), true)
+  const setSide = (s: Side) => navigate(href(id, 'maps', [map], { ...query, view: undefined, side: s === 'all' ? undefined : s }), true)
   const setFcRt = (v: RoundTypeFilter) => navigate(href(id, 'maps', [map], { ...query, view: undefined, fcrt: v === 'all' ? undefined : v }), true)
 
   return (
@@ -121,7 +122,7 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
             <div className="fc-filter">
               <span className="filter-label">SIDE</span>
               <div className="seg">
-                {(['defender', 'attacker', 'all'] as Side[]).map((s) => (
+                {(['all', 'attacker', 'defender'] as Side[]).map((s) => (
                   <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => setSide(s)}>
                     {s === 'all' ? 'Both sides' : s === 'attacker' ? 'Attack' : 'Defense'}
                   </button>
@@ -208,8 +209,8 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
               {small && <SampleWarn>few rounds</SampleWarn>}
             </>
           } tone="accent" />
-        <Stat k="Round win after first kill" v={pctText(fc.won_after_fk_pct)} sub={`${ofText(fc.won_after_fk, fc.fk, 'round')}`} />
-        <Stat k="Round win after first death" v={pctText(fc.won_after_fd_pct)} sub={`${ofText(fc.won_after_fd, fc.fd, 'round')}`} />
+        <Stat k="Win after first kill" v={pctText(fc.won_after_fk_pct)} sub={`${ofText(fc.won_after_fk, fc.fk, 'round')}`} />
+        <Stat k="Win after first death" v={pctText(fc.won_after_fd_pct)} sub={`${ofText(fc.won_after_fd, fc.fd, 'round')}`} />
         <Stat k="Typical time" v={fc.median_time == null ? '–' : `${Math.round(fc.median_time)} s`} sub="median after barriers drop" />
       </section>
       <div className="fc-grid">
@@ -221,7 +222,7 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
             <span>Zone</span>
             <span>Share</span>
           </div>
-          {fc.zones.map((z, i) => (
+          {fc.zones.slice(0, TOP_ZONES).map((z, i) => (
             <div key={z.zone} className="spot-row">
               <div className="rank">{String(i + 1).padStart(2, '0')}</div>
               <div>
@@ -233,10 +234,7 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
                   <span style={{ width: `${z.won_pct ?? 0}%` }} />
                 </div>
               </div>
-              <div className="pct">
-                {pctText(z.pct)}
-                <span className="cnt">won {pctText(z.won_pct)}</span>
-              </div>
+              <div className="pct">{pctText(z.pct)}</div>
             </div>
           ))}
         </div>

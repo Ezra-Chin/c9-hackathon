@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { agentColor, THEM, US } from './agents'
+import { teamColor, THEM, US } from './agents'
+import { AgentIcon } from '../../components/ui'
 import { Who } from './Who'
 import { plural } from '../../lib/text'
 import { sameSel, type Selection } from './selection'
@@ -51,7 +52,7 @@ function roundItems(game: GameFile, r: Round, us: string, hidden: Set<string>): 
       t: c.t,
       sel: { kind: 'cast', round: r.n, id: c.id },
       also: cs.map((x) => ({ kind: 'cast', round: r.n, id: x.id })),
-      dot: agentColor(p?.agent ?? ''),
+      dot: teamColor(p?.team, us),
       shape: p?.team === us ? 'circle' : 'diamond',
       text: (
         <>
@@ -184,12 +185,14 @@ export function RoundStory({
 export function FirstContactList({
   game,
   us,
+  scouted,
   selected,
   onSelect,
   onOpen,
 }: {
   game: GameFile
-  us: string
+  us: string // point of view: whose first kills / rounds won
+  scouted: string // colors: scouted team blue, opponent red
   selected: Selection | null
   onSelect: (s: Selection) => void
   onOpen: (n: number) => void
@@ -201,7 +204,7 @@ export function FirstContactList({
   return (
     <>
       <p className="mv-fc-sum">
-        <b style={{ color: US }}>{usName}</b> got the first kill in <b>{won}</b> of {withFc} rounds. The team with the first kill won
+        <b style={{ color: teamColor(us, scouted) }}>{usName}</b> got the first kill in <b>{won}</b> of {withFc} rounds. The team with the first kill won
         the round {fkWins === 1 ? 'once' : `${fkWins} times`} ({withFc ? Math.round((100 * fkWins) / withFc) : 0}%).
       </p>
       <ol className="mv-story">
@@ -213,11 +216,11 @@ export function FirstContactList({
           return (
             <li key={r.n} className={`click ${sameSel(selected, sel) ? 'on' : ''}`} onClick={() => k && onSelect(sel)}>
               <span className="mv-t">R{r.n}</span>
-              <span className="mv-bullet square" style={{ background: fc ? (fc.winner === us ? US : THEM) : '#3a4656' }} />
+              <span className="mv-bullet square" style={{ background: fc ? teamColor(fc.winner, scouted) : '#3a4656' }} />
               <span className="mv-txt">
                 {k ? (
                   <>
-                    <Who game={game} id={k.k} us={us} /> killed <Who game={game} id={k.v} us={us} />{' '}
+                    <Who game={game} id={k.k} us={scouted} /> killed <Who game={game} id={k.v} us={scouted} />{' '}
                     <span className="mv-dim">({weaponName(k.w)})</span>
                   </>
                 ) : (
@@ -260,12 +263,12 @@ export function Details({ game, sel, us }: { game: GameFile; sel: Selection | nu
     const p = pl(c.p)
     title = (
       <>
-        <span style={{ color: agentColor(p?.agent ?? '') }}>{p?.agentName ?? '?'}</span> · {game.abilityNames[c.ab] ?? titleCase(c.ab)}
+        {p && <AgentIcon agent={p.agent} size={20} />} <span style={{ color: teamColor(p?.team, us) }}>{p?.agentName ?? '?'}</span> · {game.abilityNames[c.ab] ?? titleCase(c.ab)}
       </>
     )
     sub = p ? `${p.name} · ${game.teams.find((t) => t.id === p.team)?.name ?? ''}` : null
     rows.push(['Agent', name(c.p)])
-    rows.push(['When', `Round ${r.n}, ${c.t < 0 ? 'buy phase' : clock(c.t)}`])
+    rows.push(['When', `Round ${r.n}, ${c.t < 0 ? 'setup' : clock(c.t)}`])
     rows.push(['Standing at', c.at || '-'])
     if (c.aim)
       rows.push(['Aim', `looking toward ${c.aim.to}${Math.abs(c.aim.pitch) >= 15 ? `, ${Math.abs(c.aim.pitch)}° ${c.aim.pitch > 0 ? 'up' : 'down'}` : ''}`])
