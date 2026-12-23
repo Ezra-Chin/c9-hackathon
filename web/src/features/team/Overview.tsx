@@ -3,9 +3,9 @@
 
 import { MAPS, agentName, mapName, pctText, shortDate, type MapPoolEntry, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
-import { plural } from '../../lib/text'
+import { eventParts, plural } from '../../lib/text'
 import { patchesText } from '../../lib/patch'
-import { AgentIcon, SampleWarn } from '../../components/ui'
+import { AgentIcon, Facts, SampleWarn } from '../../components/ui'
 import { fewMaps } from './mapRank'
 
 const ROSTER_AGENTS = 3 // icons per roster row; the rest go in a +N chip
@@ -120,12 +120,7 @@ export function Overview({ team }: { team: TeamFile }) {
                       {s.maps_won}–{s.maps_lost}
                     </span>
                   </div>
-                  <div className="dim small">
-                    {shortDate(s.date)} · patch {patchesText(s.maps.map((m) => m.patch))} ·{' '}
-                    <span className="result-event" title={s.event}>
-                      {s.event}
-                    </span>
-                  </div>
+                  <Facts className="dim small" items={[shortDate(s.date), `patch ${patchesText(s.maps.map((m) => m.patch))}`, ...eventParts(s.event)]} />
                 </div>
                 <div className="result-maps">
                   {s.maps.map((m, i) => (

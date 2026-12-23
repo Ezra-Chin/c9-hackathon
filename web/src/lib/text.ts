@@ -22,3 +22,8 @@ export function num(n: number): string {
 export function ofText(k: number, n: number, one?: string, many?: string): string {
   return one ? `${num(k)} of ${plural(n, one, many)}` : `${num(k)} of ${num(n)}`
 }
+
+/** An event name split into its parts: "VCT Americas - Stage 2 2025" -> ["VCT Americas", "Stage 2 2025"] (for <Facts>). */
+export function eventParts(event: string): string[] {
+  return event.split(/\s+[-–]\s+/).filter(Boolean)
+}
