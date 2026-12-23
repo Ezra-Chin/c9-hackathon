@@ -31,7 +31,7 @@ import { LoadError } from '../../components/LoadError'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges, type Badge } from '../../lib/ringLayout'
-import { num, ofText, plural, pluralWord } from '../../lib/text'
+import { num, ofText, plural } from '../../lib/text'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -139,7 +139,7 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
             options={agentsOnMap.map((e) => ({
               value: e.agent,
               label: agentName(e.agent),
-              sub: `${plural(e.maps, 'map')} (${e.players.join(', ')})`,
+              sub: `(${e.players.join(', ')}) · ${plural(e.maps, 'map')}`,
               icon: <AgentIcon agent={e.agent} size={22} />,
               group: roleGroup(e.agent),
             }))}
@@ -234,7 +234,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const points = allPoints.filter((p) => (roundType === 'all' || (roundType === 'bonus' ? p[5] === 1 : p[3] === roundType)) && (!keys || keys.has(p[4] ?? '')))
   const roundsOf = (rt: RoundTypeFilter) =>
     keys ? scopedRounds(games, keys, side, rt) : rt === 'all' ? (data.sample.rounds[side] ?? 0) : (data.sample.rounds_by_type?.[rt]?.[side] ?? 0)
-  const castsOf = (rt: RoundTypeFilter) => summaryOf(rt)?.casts ?? 0
+  // casts per ability in the picked matches / side / round type, for the ability chips
+  const abilityCasts = (a: string) => (keys ? scopedSummary(data, keys, a, side, roundType, mapRef) : source(roundType)[a]?.[side])?.casts ?? 0
   const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
   const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)} (patch ${patchLabel(g.patch)})`
   const scopeLabel =
@@ -257,18 +258,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       {playerName && <span className="who-player"> ({playerName})</span>}
     </>
   )
-  // the pipeline writes the read as "On defense, sarie uses…"; lead with the agent instead
-  const read = (text: string) => {
-    if (!playerName) return text
-    const i = text.indexOf(playerName)
-    return i < 0 ? text : (
-      <>
-        {text.slice(0, i)}
-        {who}
-        {text.slice(i + playerName.length)}
-      </>
-    )
-  }
   const aName = abilityName(data.agent, current ?? '')
   const sideWord = side === 'defender' ? 'defense' : 'attack'
   const sideRounds = roundsOf(roundType)
@@ -368,6 +357,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
           {abilities.map((a) => (
             <button key={a} className={current === a ? 'on' : ''} onClick={() => setAbility(a)}>
               {abilityName(data.agent, a)}
+              <span className="seg-n">{num(abilityCasts(a))}</span>
             </button>
           ))}
         </div>
@@ -375,11 +365,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       </section>
 
       <div className="util-body">
-        <div className="rt-sample">
-          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{num(castsOf(roundType))}</b> {aName}{' '}
-          {pluralWord(castsOf(roundType), 'cast')} over <b>{num(sideRounds)}</b> {sideWord} {pluralWord(sideRounds, 'round')}
-          {sampleTag && <SampleWarn>{sampleTag}</SampleWarn>}
-        </div>
+        {sampleTag && (
+          <div className="rt-sample">
+            <SampleWarn>{sampleTag}</SampleWarn>
+          </div>
+        )}
         {keys && keys.size === 0 && <div className="low-sample mild">No games selected. Tick at least one game above.</div>}
 
         {s ? (
@@ -412,8 +402,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                     </span>
                   </h2>
                   <span style={{ whiteSpace: 'nowrap', flex: 'none', marginLeft: 12 }}>
-                    {plural(view === 'dots' ? points.length : s.casts, 'cast')}
-                    {roundType !== 'all' && ` · ${ROUND_TYPE_LABEL[roundType]}`}
                     <AddToPlaybook
                       teamId={teamId}
                       map={data.map.name.toLowerCase()}
@@ -485,7 +473,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="card read">
                   <div className="eyebrow">The read</div>
                   <h3>{headline}</h3>
-                  <p>{read(s.read ?? writeRead(s, playerName ?? agentLabel, sideWord, aName))}</p>
+                  {topSpotLine(s) && <p>{topSpotLine(s)}</p>}
                   <div className="mini">
                     <div>
                       <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
@@ -536,23 +524,12 @@ function urlParam(key: string): string {
   return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(key) ?? ''
 }
 
-/** Same sentence the pipeline writes for "all rounds" (the per-round-type summaries leave it out to stay small). */
-function writeRead(s: SideSummary, player: string, sideWord: string, ability: string) {
+/** The read's one line under the headline: the top spot in their main part of the map (counts are on the cards). */
+function topSpotLine(s: SideSummary): string | null {
   const top = s.regions[0]
-  const topSpot = top && s.spots.find((sp) => sp.region === top.region)
-  return (
-    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${ofText(s.rounds_with_cast, s.rounds, `${sideWord} round`)}), ${timing(s.setup_pct)}. ` +
-    (top ? `${Math.round(top.pct)}% are used from ${inRegion(top.region)}` : '') +
-    // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
-    (topSpot ? `, most often near ${topSpot.label} (${Math.round(topSpot.pct)}%).` : '.')
-  )
-}
-
-/** Same as the pipeline's timing(): "96% set up in the buy phase or the first 15 s"; 0% reads as "all mid-round". */
-const timing = (setupPct: number) => {
-  if (setupPct === 0) return 'all mid-round'
-  const when = 'in the buy phase or the first 15 s'
-  return setupPct === 100 ? `all set up ${when}` : `${Math.round(setupPct)}% set up ${when}`
+  // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
+  const spot = top && s.spots.find((sp) => sp.region === top.region)
+  return spot ? `Most often near ${spot.label} (${Math.round(spot.pct)}% of casts).` : null
 }
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
