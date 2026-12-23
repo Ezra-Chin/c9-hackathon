@@ -31,9 +31,14 @@ export function summarizeSpike(maps: SpikeFile['maps']) {
   }
 }
 
-export function topPlayers<T extends Pick<PlayerStats, 'current' | 'acs' | 'maps' | 'id' | 'name'>>(players: readonly T[], limit = 5): T[] {
+/** Maps a player needs to be ranked by ACS: a third of the team's maps, at least 3 (a 2-map stand-in can't lead). */
+export const rankedMaps = (teamMaps: number) => Math.max(3, Math.ceil(teamMaps / 3))
+
+/** Current roster first; within it, players with enough maps (rankedMaps) by ACS, the others after them. */
+export function topPlayers<T extends Pick<PlayerStats, 'current' | 'acs' | 'maps' | 'id' | 'name'>>(players: readonly T[], teamMaps: number, limit = 5): T[] {
+  const enough = (p: T) => Number(p.maps >= rankedMaps(teamMaps))
   return [...players]
-    .sort((a, b) => Number(b.current) - Number(a.current) || (b.acs ?? -1) - (a.acs ?? -1) || b.maps - a.maps || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(b.current) - Number(a.current) || enough(b) - enough(a) || (b.acs ?? -1) - (a.acs ?? -1) || b.maps - a.maps || a.name.localeCompare(b.name))
     .slice(0, limit)
 }
 

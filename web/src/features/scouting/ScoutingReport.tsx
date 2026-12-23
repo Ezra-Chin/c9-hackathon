@@ -3,7 +3,7 @@ import { agentName, mapName, pctText, shortDate, type MapPoolEntry, type StatsFi
 import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../../lib/insights'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
-import { fewMaps, rankMaps } from '../team/mapRank'
+import { fewMaps, rankMaps, sweepText } from '../team/mapRank'
 import { keyFindings, SURE } from '../team/keyFindings'
 import { leagueText } from '../team/leagueText'
 import { topAgent } from '../team/topAgent'
@@ -37,7 +37,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const loading = !report || stats === undefined
   const { best, worst } = rankMaps(team.map_pool)
   const findings = keyFindings(report?.insights) // the same three, same order, as the Overview's Top habits
-  const players = stats ? topPlayers(stats.players, 5) : []
+  const players = stats ? topPlayers(stats.players, team.sample.maps, 5) : []
   const operator = stats?.weapons?.operator
   const holders = stats ? operatorHolders(stats.players) : []
   const playerRounds = stats?.players.reduce((total, player) => total + player.rounds, 0) ?? 0
@@ -80,7 +80,7 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
               </>
             ) : (
               <>
-                <p className="scout-empty">Too few maps to pick a best and weakest</p>
+                <p className="scout-empty">{sweepText(team.record) ?? 'Too few maps to pick a best and weakest'}</p>
                 <MapList pool={team.map_pool} />
               </>
             )}

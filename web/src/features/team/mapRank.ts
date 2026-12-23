@@ -18,3 +18,9 @@ export function rankMaps(pool: MapPoolEntry[]) {
   const split = ranked.length > 1 && rate(best) !== rate(worst)
   return { best: split ? best : null, worst: split ? worst : null, ranked }
 }
+
+/** "Lost every map" / "Won every map" for a one-sided record (no best / weakest to pick then); null otherwise. */
+export function sweepText(record: { won: number; lost: number }): string | null {
+  if (record.won + record.lost === 0) return null
+  return record.won === 0 ? 'Lost every map' : record.lost === 0 ? 'Won every map' : null
+}
