@@ -148,8 +148,14 @@ export function AggressionPanel({ gun, o, map, player, side, fbOnly, whoOf, name
           {r.spot ? `${r.spot}, ${mapName(r.map)}` : r.map ? mapName(r.map) : 'Every map'} · <span className={`style-tag ${st}`}>{STYLE_WORD[st]}</span> · {SIDE_WORD[r.side]}
         </b>
         <span className="aggr-detail">
-          {spotCounts(r, st, killNoun)} · {standout ? `${word.toLowerCase()}-heavy` : `mostly ${word.toLowerCase()}`}: {r.t[i]} of {r.kills} {timePhrase(labels, i)}
-          {l != null && <span className="dim"> (most players {pctText(l)})</span>}
+          {spotCounts(r, st, killNoun)}
+          {(standout || 2 * r.t[i] > r.kills) && (
+            <>
+              {' · '}
+              {standout ? `${word.toLowerCase()}-heavy` : `mostly ${word.toLowerCase()}`}: {r.t[i]} of {r.kills} {timePhrase(labels, i)}
+              {l != null && <span className="dim"> (most players {pctText(l)})</span>}
+            </>
+          )}
         </span>
       </>
     )
@@ -272,9 +278,22 @@ function TimeLegend({ labels }: { labels: string[] }) {
 
 const FEW_KILLS = 10
 
+/** Whole-number % shares that add up to 100 (largest remainder): 1/1/1 of 3 -> 34/33/33, not 33/33/33. */
+function wholeShares(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0)
+  if (!total) return counts.map(() => 0)
+  const exact = counts.map((n) => (100 * n) / total)
+  const out = exact.map(Math.floor)
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  const missing = 100 - out.reduce((a, b) => a + b, 0)
+  for (let k = 0; k < missing; k++) out[order[k][1]]++
+  return out
+}
+
 function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: string[]; agent?: string; name: string; where: string; noun: string }) {
   const st = styleOf(r)
   const known = r.agg + r.pas
+  const shown = wholeShares(r.t)
   const tagTip =
     st === 'unknown'
       ? `no known spot for ${r.kills === 1 ? 'this' : 'these'} ${plural(r.kills, noun)}`
@@ -296,7 +315,7 @@ function AggrRow({ r, labels, agent, name, where, noun }: { r: Row; labels: stri
         <span className="tbar">
           {r.t.map((n, i) => (
             <span key={i} className={`tseg t${i}`} style={{ width: `${(100 * n) / r.kills}%` }}>
-              {n && (100 * n) / r.kills >= 15 ? pctText((100 * n) / r.kills) : ''}
+              {n && (100 * n) / r.kills >= 15 ? `${shown[i]}%` : ''}
             </span>
           ))}
         </span>
