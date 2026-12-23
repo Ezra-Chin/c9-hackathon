@@ -20,6 +20,7 @@ import { num, ofText, plural } from '../../lib/text'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
+const TOP_ZONES = 5 // the zone list stays as tall as the two heatmaps next to it
 
 export function MapsTab({ team, stats, map, query }: { team: TeamFile; stats: StatsFile | null | undefined; map?: string; query: Record<string, string> }) {
   const { note } = usePatch()
@@ -208,8 +209,8 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
               {small && <SampleWarn>few rounds</SampleWarn>}
             </>
           } tone="accent" />
-        <Stat k="Round win after first kill" v={pctText(fc.won_after_fk_pct)} sub={`${ofText(fc.won_after_fk, fc.fk, 'round')}`} />
-        <Stat k="Round win after first death" v={pctText(fc.won_after_fd_pct)} sub={`${ofText(fc.won_after_fd, fc.fd, 'round')}`} />
+        <Stat k="Win after first kill" v={pctText(fc.won_after_fk_pct)} sub={`${ofText(fc.won_after_fk, fc.fk, 'round')}`} />
+        <Stat k="Win after first death" v={pctText(fc.won_after_fd_pct)} sub={`${ofText(fc.won_after_fd, fc.fd, 'round')}`} />
         <Stat k="Typical time" v={fc.median_time == null ? '–' : `${Math.round(fc.median_time)} s`} sub="median after barriers drop" />
       </section>
       <div className="fc-grid">
@@ -221,7 +222,7 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
             <span>Zone</span>
             <span>Share</span>
           </div>
-          {fc.zones.map((z, i) => (
+          {fc.zones.slice(0, TOP_ZONES).map((z, i) => (
             <div key={z.zone} className="spot-row">
               <div className="rank">{String(i + 1).padStart(2, '0')}</div>
               <div>
@@ -233,10 +234,7 @@ function FirstContact({ fc, map, teamId, teamName, side, rt }: { fc: FirstContac
                   <span style={{ width: `${z.won_pct ?? 0}%` }} />
                 </div>
               </div>
-              <div className="pct">
-                {pctText(z.pct)}
-                <span className="cnt">won {pctText(z.won_pct)}</span>
-              </div>
+              <div className="pct">{pctText(z.pct)}</div>
             </div>
           ))}
         </div>
