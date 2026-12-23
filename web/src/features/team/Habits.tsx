@@ -135,7 +135,6 @@ function findingCard(id: string, f: Finding, patches: string): Card {
     // a low-confidence finding says so once, in the tag
     sample: f.stat.conf && f.stat.conf !== 'low' ? SURE[f.stat.conf] : '',
     small: f.stat.conf === 'low' || !f.stat.conf,
-    warn: 'could be chance',
     link: href(id, f.link.tab, f.link.path ?? [], f.link.query ?? {}),
     linkLabel,
     stat: `${f.head}; ${f.evidence}`,

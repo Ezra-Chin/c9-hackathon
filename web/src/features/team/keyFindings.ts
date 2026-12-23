@@ -11,8 +11,8 @@ export function keyFindings(insights: InsightsFile | null | undefined): Finding[
   return insights?.findings.filter((f) => f.hero).slice(0, KEY_FINDINGS) ?? []
 }
 
-/** Plain words for how sure a finding is (no stats jargon on screen). */
-export const SURE: Record<Confidence, string> = { high: 'Clear pattern', medium: 'Likely pattern', low: 'Could be chance' }
+/** Plain words for how sure a finding is (no stats jargon on screen); "small sample" is the one low-confidence term. */
+export const SURE: Record<Confidence, string> = { high: 'Clear pattern', medium: 'Likely pattern', low: 'Small sample' }
 
 const GUN: Record<string, string> = { operator: 'Operator' }
 
