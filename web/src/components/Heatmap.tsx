@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-/** Classic "football heatmap": soft blobs per grid cell, colored teal -> cream -> coral -> red by density (kept clear of the amber accent). */
+/** Classic "football heatmap": soft blobs per grid cell, colored teal -> cream -> orange -> red by density. */
 export function Heatmap({ bins, cells }: { bins: number; cells: [number, number, number][] }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
@@ -50,9 +50,9 @@ export function Heatmap({ bins, cells }: { bins: number; cells: [number, number,
 const STOPS: [number, [number, number, number]][] = [
   [0, [20, 66, 74]],
   [0.3, [63, 193, 201]],
-  [0.55, [236, 226, 196]],
-  [0.75, [255, 125, 58]],
-  [1, [255, 60, 50]],
+  [0.55, [242, 230, 196]],
+  [0.75, [255, 138, 58]],
+  [1, [255, 74, 58]],
 ]
 
 function ramp(t: number): [number, number, number] {
