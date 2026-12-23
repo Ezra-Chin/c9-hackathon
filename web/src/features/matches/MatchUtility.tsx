@@ -2,13 +2,13 @@
 // Per-event data from the local API (same as the Match Viewer).
 
 import { useMemo, useState } from 'react'
-import { MAPS } from '../../lib/data'
+import { MAPS, minimapSrc } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { ROUND_TYPE_LABEL, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { Heatmap } from '../../components/Heatmap'
 import { href } from '../../lib/state'
-import { SampleWarn } from '../../components/ui'
+import { MapBase, SampleWarn } from '../../components/ui'
 import { plural, pluralWord } from '../../lib/text'
 import { agentColor } from './agents'
 import type { Cast, GameFile } from './types'
@@ -232,7 +232,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
             </span>
           </div>
           <div className="minimap">
-            {mapRef && <img className="base" src={mapRef.minimap} alt={`${game.map.name} minimap`} />}
+            <MapBase src={mapRef?.minimap ?? minimapSrc(game.map.name)} name={game.map.name} />
             {view === 'heatmap' && <Heatmap bins={BINS} cells={heat} />}
             {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
             {view === 'dots' &&

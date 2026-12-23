@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { layoutCallouts, overlaps, type Box } from '../../lib/calloutLayout'
-import { AGENTS } from '../../lib/data'
+import { AGENTS, MAPS, minimapSrc } from '../../lib/data'
+import { MapBase } from '../../components/ui'
 import { THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
 import { clock, type Cast, type GameFile, type Round, type XY } from './types'
@@ -214,7 +215,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
   const sel = selectionXY(game, selected)
   return (
     <div className="mv-minimap">
-      <img className="mv-base" src={game.map.image} alt={`${game.map.name} minimap`} />
+      <MapBase className="mv-base" src={MAPS[game.map.name.toLowerCase()]?.minimap ?? minimapSrc(game.map.name)} name={game.map.name} />
       <svg viewBox={`0 0 ${S} ${S}`} preserveAspectRatio="none">
         <defs>
           <clipPath id="mv-icon-clip" clipPathUnits="objectBoundingBox">

@@ -7,7 +7,7 @@ import { MAPS, mapName, pctText, shortDate, type FirstContactSide, type StatsFil
 import { MapCard } from '../../components/MapCard'
 import { compText } from '../../lib/comps'
 import { href, navigate } from '../../lib/state'
-import { AgentIcon, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
+import { AgentIcon, Empty, Facts, Minimap, SampleWarn, Stat } from '../../components/ui'
 import { patchLabel, patchesParam } from '../../lib/patch'
 import { ROUND_TYPE_LABEL, roundFilterOf, type RoundTypeFilter } from '../../lib/economy'
 import { firstContactByType, firstContactCounts } from '../../lib/patchViews'
@@ -15,8 +15,9 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { usePatch } from '../../lib/patchContext'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { SpikePanel } from './SpikePanel'
+import { SpotPins } from './SpotPins'
 import './spike.css'
-import { num, ofText, plural } from '../../lib/text'
+import { eventParts, num, ofText, plural } from '../../lib/text'
 
 const SMALL_MAPS = 3
 const SMALL_CONTACTS = 30
@@ -168,8 +169,14 @@ function MapPage({ team, stats, map, side, query }: { team: TeamFile; stats: Sta
                   vs {s.opponent.name} <span className="score">{x.score}–{x.opp_score}</span>
                 </div>
                 <div className="dim small">
-                  {shortDate(s.date)} · patch {patchLabel(x.patch)} · {s.event}
-                  {x.first_side && ` · started on ${x.first_side === 'attacker' ? 'attack' : 'defense'}`}
+                  <Facts
+                    items={[
+                      shortDate(s.date),
+                      `patch ${patchLabel(x.patch)}`,
+                      ...eventParts(s.event),
+                      x.first_side && `started on ${x.first_side === 'attacker' ? 'attack' : 'defense'}`,
+                    ]}
+                  />
                 </div>
               </div>
             </a>
@@ -253,11 +260,7 @@ function FcMap({ title, sub, map, bins, zones, add }: { title: string; sub: stri
       </div>
       <Minimap map={map} callouts={false}>
         <Heatmap bins={bins.bins} cells={bins.cells} />
-        {top.map((z, i) => (
-          <div key={z.zone} className="spot-num" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%` }}>
-            {i + 1}
-          </div>
-        ))}
+        <SpotPins spots={top.map((z) => ({ key: z.zone, x: z.x, y: z.y }))} />
       </Minimap>
       <div className="fc-legend">
         {top.map((z, i) => (
