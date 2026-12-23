@@ -4,8 +4,11 @@
 import { useId } from 'react'
 import { AGENTS, agentName } from '../../lib/data'
 import { AGENT_R, ROLE_BG, S, TEAM_COLOUR, bbox, centroid, utilOf } from './shapes'
-import { abilityLabel, abilityRef, isBar } from './abilities'
-import type { Item, XY } from './types'
+import { abilityLabel, abilityRef, hasAngle, isBar, isPoint, isWhole } from './abilities'
+import type { Item, UtilityItem, XY } from './types'
+
+/** Which handle of a selected utility marker is being dragged. */
+export type Handle = 'size' | 'rotate'
 
 const pt = ([x, y]: XY) => `${x * S},${y * S}`
 
@@ -14,9 +17,21 @@ const TEXT = { fontSize: 26, fontWeight: 600, fontFamily: 'Inter, system-ui, san
 const BADGE_R = 15 // the ability icon badge in the middle of a utility marker (SVG units)
 const MARK = { fontSize: 14, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' } as const
 
-/** The whole drawing. `selected` gets a dashed outline; `draft` is an arrow / zone being drawn (+ the cursor). */
-export function Drawing({ items, selected, draft }: { items: Item[]; selected?: string | null; draft?: { kind: 'arrow' | 'zone'; points: XY[]; colour: string; dashed: boolean } | null }) {
+/** The whole drawing. `selected` gets a dashed outline (and, with `handles`, the resize / rotate handles of a utility
+ *  marker: only the editor passes it); `draft` is an arrow / zone being drawn (+ the cursor). */
+export function Drawing({
+  items,
+  selected,
+  draft,
+  handles,
+}: {
+  items: Item[]
+  selected?: string | null
+  draft?: { kind: 'arrow' | 'zone'; points: XY[]; colour: string; dashed: boolean } | null
+  handles?: boolean
+}) {
   const clip = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const sel = selected ? items.find((it) => it.id === selected) : undefined
   return (
     <>
       <defs>
@@ -33,6 +48,12 @@ export function Drawing({ items, selected, draft }: { items: Item[]; selected?: 
             {it.id === selected && <Outline item={it} />}
           </g>
         ))}
+      {/* handles above everything so a marker under an agent can still be turned */}
+      {handles && sel?.kind === 'utility' && (
+        <g data-id={sel.id}>
+          <Handles item={sel} />
+        </g>
+      )}
       {draft && draft.points.length > 0 && <Draft {...draft} />}
     </>
   )
@@ -171,6 +192,57 @@ function Draft({ kind, points, colour, dashed }: { kind: 'arrow' | 'zone'; point
       {points.slice(0, -1).map((p, i) => (
         <circle key={i} cx={p[0] * S} cy={p[1] * S} r={6} fill={colour} />
       ))}
+    </g>
+  )
+}
+
+/** Resize + rotate handles of the selected utility marker (editor only). On the marker's axis: a square at its edge / end
+ *  (drag = bigger / smaller) and, for markers that turn, a round handle past it on a stem (drag = turn). A long wall
+ *  whose end is off the map gets its handles on the other end, or pulled in, so they're always reachable. */
+function Handles({ item: it }: { item: UtilityItem }) {
+  if (isPoint(it.ability) && !it.width) return null
+  const whole = isWhole(it.ability)
+  const turns = hasAngle(it)
+  const cx = it.x * S
+  const cy = it.y * S
+  const base = Math.max(whole ? 60 : it.radius * S, BADGE_R + 16) // past the badge on tiny markers
+  const STEM = 44
+  // the directions the handles can sit on: the axis, and its back end for symmetric shapes (walls, strips, circles)
+  const dirs = [it.angle ?? 0, ...(it.arc == null ? [(it.angle ?? 0) + 180] : [])]
+  const room = (deg: number) => {
+    // how far along `deg` from the centre stays inside the map (with a margin)
+    const t = (deg * Math.PI) / 180
+    const [dx, dy] = [Math.cos(t), Math.sin(t)]
+    const lim = (c: number, d: number) => (d > 1e-9 ? (S - 14 - c) / d : d < -1e-9 ? (14 - c) / d : Infinity)
+    return Math.max(Math.min(lim(cx, dx), lim(cy, dy)), 0)
+  }
+  const need = base + (turns ? STEM : 0)
+  const deg = dirs.find((d) => room(d) >= need) ?? dirs.reduce((a, b) => (room(b) > room(a) ? b : a))
+  const max = room(deg)
+  const rotAt = Math.min(base + STEM, max)
+  const sizeAt = Math.min(base, turns ? Math.max(rotAt - STEM * 0.6, BADGE_R + 8) : max)
+  const t = (deg * Math.PI) / 180
+  const at = (d: number): XY => [cx + d * Math.cos(t), cy + d * Math.sin(t)]
+  const [sx, sy] = at(sizeAt)
+  const [rx, ry] = at(rotAt)
+  return (
+    <g className="pb-handles">
+      {turns && <line x1={whole ? cx : sx} y1={whole ? cy : sy} x2={rx} y2={ry} stroke="#00aeef" strokeWidth={2.5} />}
+      {!whole && (
+        <g data-handle="size" className="pb-handle size">
+          <title>Drag to resize</title>
+          <circle cx={sx} cy={sy} r={22} fill="transparent" />
+          <rect x={sx - 9} y={sy - 9} width={18} height={18} rx={3} fill="#fff" stroke="#00aeef" strokeWidth={3} />
+        </g>
+      )}
+      {turns && (
+        <g data-handle="rotate" className="pb-handle rotate">
+          <title>Drag to rotate (Shift: no snapping)</title>
+          <circle cx={rx} cy={ry} r={22} fill="transparent" />
+          <circle cx={rx} cy={ry} r={11} fill="#00aeef" stroke="#fff" strokeWidth={3} />
+          <path d={`M${rx - 4.5} ${ry - 1.5} a5 5 0 1 1 1.5 5`} fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" />
+        </g>
+      )}
     </g>
   )
 }

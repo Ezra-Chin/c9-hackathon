@@ -20,7 +20,7 @@ import { AgentIcon } from '../../components/ui'
 import { href } from '../../lib/state'
 import { plural } from '../../lib/text'
 import { DataLayer } from './DataLayers'
-import { Drawing } from './Drawing'
+import { Drawing, type Handle } from './Drawing'
 import { BoardPanel } from './BoardPanel'
 import { exportBoardPng } from './exportPng'
 import { useHistory } from './history'
@@ -102,7 +102,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
   const [focusText, setFocusText] = useState(0) // bumps to focus the text field of a just-placed text
   const svgRef = useRef<SVGSVGElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: string; start: XY; orig: Item; moved: boolean } | null>(null)
+  const drag = useRef<{ id: string; start: XY; orig: Item; moved: boolean; handle?: Handle } | null>(null)
   const erasing = useRef(false)
 
   useEffect(() => localStorage.setItem(CALLOUTS_KEY, callouts ? 'on' : 'off'), [callouts])
@@ -207,7 +207,9 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
         const it = id ? items.find((x) => x.id === id) : undefined
         if (it) {
           history.checkpoint()
-          drag.current = { id: it.id, start: p, orig: it, moved: false }
+          // a handle of the selected utility marker: resize or rotate it instead of moving it
+          const handle = (e.target as Element).closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | undefined
+          drag.current = { id: it.id, start: p, orig: it, moved: false, handle }
           svgRef.current!.setPointerCapture(e.pointerId)
         }
         break
@@ -254,7 +256,8 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
       const dy = p[1] - d.start[1]
       if (!d.moved && Math.hypot(dx, dy) < 0.003) return
       d.moved = true
-      history.set((cur) => cur.map((it) => (it.id === d.id ? moved(d.orig, dx, dy) : it)), false)
+      const next = d.handle && d.orig.kind === 'utility' ? handled(d.orig, d.handle, d.start, p, e.shiftKey) : moved(d.orig, dx, dy)
+      history.set((cur) => cur.map((it) => (it.id === d.id ? next : it)), false)
     }
     if (erasing.current && e.buttons & 1) {
       const id = idAt(document.elementFromPoint(e.clientX, e.clientY))
@@ -463,7 +466,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
               onPointerLeave={() => setCursor(null)}
               onDoubleClick={finishDraft}
             >
-              <Drawing items={items} selected={selected} draft={draftShape} />
+              <Drawing items={items} selected={selected} draft={draftShape} handles={tool === 'select'} />
             </svg>
           </div>
         </div>
@@ -598,6 +601,24 @@ function Swatches({ value, onChange }: { value: string; onChange: (c: string) =>
       ))}
     </div>
   )
+}
+
+/** A utility marker with one of its handles dragged to `p` (minimap 0-1):
+ *  'size'   the edge / end follows the pointer (radius = distance from the centre; walls and strips: half the length)
+ *  'rotate' the marker turns to face the pointer, in 5° steps (Shift = free). Walls and strips look the same turned
+ *           by 180°, so their angle stays within -90..90 like the slider; cones go all the way round. */
+function handled(it: UtilityItem, handle: Handle, start: XY, p: XY, free: boolean): UtilityItem {
+  const dx = p[0] - it.x
+  const dy = p[1] - it.y
+  if (handle === 'size') {
+    // grows / shrinks by how much further from the centre the pointer is than where the drag started
+    const grow = Math.hypot(dx, dy) - Math.hypot(start[0] - it.x, start[1] - it.y)
+    return { ...it, radius: Math.min(Math.max(it.radius + grow, 0.004), 1.5) }
+  }
+  let a = (Math.atan2(dy, dx) * 180) / Math.PI
+  if (!free) a = Math.round(a / 5) * 5
+  if (it.arc == null) a = ((((a + 90) % 180) + 180) % 180) - 90
+  return { ...it, angle: Math.round(a * 10) / 10 }
 }
 
 /** Size fields without the undefined ones (so a placed marker doesn't save `width: null` etc.). */

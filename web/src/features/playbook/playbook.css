@@ -172,6 +172,9 @@
 .pb-layer-spot.t2 { background: #52e6b6; box-shadow: 0 0 0 1px #52e6b6; }
 .pb-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .pb-map.tool-select .pb-item { cursor: move; }
+.pb-map.tool-select .pb-handle.size { cursor: nwse-resize; }
+.pb-map.tool-select .pb-handle.rotate { cursor: grab; }
+.pb-map.tool-select .pb-handle:hover rect, .pb-map.tool-select .pb-handle:hover circle + circle { stroke-width: 4.5; }
 .pb-map.tool-agent .pb-svg, .pb-map.tool-utility .pb-svg, .pb-map.tool-arrow .pb-svg, .pb-map.tool-zone .pb-svg { cursor: crosshair; }
 .pb-map.tool-text .pb-svg { cursor: text; }
 .pb-map.tool-eraser .pb-svg { cursor: not-allowed; }
