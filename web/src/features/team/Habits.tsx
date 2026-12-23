@@ -178,8 +178,10 @@ function mapCard(team: TeamFile): Card | null {
   }
 }
 
-function sideCard(team: TeamFile, baseline: Baseline): Card {
+function sideCard(team: TeamFile, baseline: Baseline): Card | null {
   const { attack, defense } = team.rounds
+  // too few rounds on a side to call a lean: that's not a habit, so no card
+  if (attack.played < MIN_SIDE_ROUNDS || defense.played < MIN_SIDE_ROUNDS) return null
   const lgA = baseline?.sides.attacker
   const lgD = baseline?.sides.defender
   // evidence: the side that is further from the league's own rate for that side
@@ -188,12 +190,11 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
     lgD != null ? evidence(defense.won, defense.played, lgD / 100, MIN_SIDE_ROUNDS) : WEAK_EVIDENCE,
   ].sort((a, b) => b.score - a.score)
   const diff = (defense.pct ?? 0) - (attack.pct ?? 0)
-  const enough = attack.played >= MIN_SIDE_ROUNDS && defense.played >= MIN_SIDE_ROUNDS
-  const lean = enough && Math.abs(diff) >= SIDE_LEAN_PTS
+  const lean = Math.abs(diff) >= SIDE_LEAN_PTS
   const better = diff > 0 ? 'Defense' : 'Attack'
   const both = `${pctText(attack.pct)} attack, ${pctText(defense.pct)} defense`
-  // three honest reads: a named lean, too few rounds to call one, or genuinely even
-  const read = lean ? `${better}-sided` : enough ? 'Even on both sides' : 'Too few rounds to call a side'
+  // two honest reads: a named lean, or genuinely even
+  const read = lean ? `${better}-sided` : 'Even on both sides'
   return {
     kicker: 'Attack vs defense',
     head: lean ? (
@@ -217,7 +218,6 @@ function sideCard(team: TeamFile, baseline: Baseline): Card {
       </>
     ),
     sample: `${num(attack.played)} attack + ${plural(defense.played, 'defense round')}`,
-    small: !enough,
     link: href(team.team.id, 'maps'),
     linkLabel: 'Sides by map',
     stat: `${read}: attack ${pctText(attack.pct)}, defense ${pctText(defense.pct)} of rounds won`,
