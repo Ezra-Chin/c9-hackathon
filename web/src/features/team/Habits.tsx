@@ -263,24 +263,34 @@ function opCard(id: string, stats: StatsFile, patches: string): Card | null {
   const p = op && [...op.players].sort((a, b) => b.held_rounds - a.held_rounds)[0]
   if (!op || !p || p.held_rounds < 5) return null
   const topMap = Object.entries(op.maps).sort((a, b) => b[1].kills - a[1].kills)[0]?.[0]
+  // named by the agent they took the Op on most (as on Weapons): "Vyse (jid)"
+  const agent = Object.entries(p.agents).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const who = agent ? `${agentName(agent)} (${p.name})` : p.name
   return {
     kicker: 'Operator',
-    head: (
+    head: agent ? (
+      <span className="habit-agent">
+        <AgentIcon agent={agent} size={24} />
+        <span>
+          {agentName(agent)}
+          <span className="who-player"> ({p.name})</span> holds the Op in {pctText(p.held_pct)} of their rounds
+        </span>
+      </span>
+    ) : (
       <>
         {p.name} holds the Op in {pctText(p.held_pct)} of their rounds
       </>
     ),
     evidence: (
       <>
-        {plural(p.kills, 'Op kill')}, {num(p.first_bloods)} of them first kills. Team Op buy rate: {pctText(op.held_pct.defender)} on defense,{' '}
-        {pctText(op.held_pct.attacker)} on attack.
+        Team: Op held in {pctText(op.held_pct.defender)} of defense rounds, {pctText(op.held_pct.attacker)} of attack rounds.
       </>
     ),
-    sample: `Op in ${ofText(p.held_rounds, p.rounds, 'round')}`,
+    sample: `Op in ${ofText(p.held_rounds, p.rounds, 'round')} · ${plural(p.kills, 'kill')}`,
     small: p.held_rounds < 20,
     link: href(id, 'weapons'),
     linkLabel: 'Operator',
-    stat: `${p.name} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first kills`,
+    stat: `${who} holds the Op in ${pctText(p.held_pct)} of their rounds; ${p.kills} Op kills, ${p.first_bloods} first kills`,
     map: topMap,
     layer: topMap ? { kind: 'weapon', team: id, map: topMap, gun: 'operator', player: p.id, side: '', fb: false, pos: 'shooter', patches } : null,
     // no league baseline on this card ): middling score, weak on a small sample

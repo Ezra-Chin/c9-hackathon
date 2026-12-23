@@ -13,6 +13,15 @@ const RECENT = 5 // recent results next to the roster (about the roster's height
 
 export function Overview({ team }: { team: TeamFile }) {
   const recent = team.recent.slice(0, RECENT)
+  // maps / last seen only where a player differs from the core (subs, ex-players): the full-time five say nothing
+  const coreMaps = Math.max(0, ...team.roster.map((p) => p.maps))
+  const seen = (p: TeamFile['roster'][number]) =>
+    [
+      p.maps !== coreMaps && plural(p.maps, 'map'),
+      shortDate(p.last_seen) !== shortDate(team.sample.last) && `last seen ${shortDate(p.last_seen)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
   return (
     <>
       <section className="section">
@@ -66,9 +75,7 @@ export function Overview({ team }: { team: TeamFile }) {
                     {p.agents[0] && <span className="who-player"> ({p.name})</span>}
                     {!p.current && <span className="tag">not in last map</span>}
                   </div>
-                  <div className="dim small roster-seen">
-                    {plural(p.maps, 'map')} · last seen {shortDate(p.last_seen)}
-                  </div>
+                  {seen(p) && <div className="dim small roster-seen">{seen(p)}</div>}
                 </div>
               </div>
               <div className="agent-row roster-agents">

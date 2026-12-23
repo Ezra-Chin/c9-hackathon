@@ -113,10 +113,13 @@ function TeamBody({
         <div className="team-title">
           <span className="team-title-name">{team.team.name}</span>
           <PatchPicker available={available} sel={filter.sel} label={filter.label} />
-          <span className="dim small">
-            {team.team.league} · {filter.note && <b className="patch-note">{filter.note}: </b>}
-            {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
-          </span>
+          {/* the Overview and the report open with the team's own header: their meta is said there, once */}
+          {tab !== 'overview' && tab !== 'scouting' && (
+            <span className="dim small">
+              {team.team.league} · {filter.note && <b className="patch-note">{filter.note}: </b>}
+              {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
+            </span>
+          )}
           <a className={tab === 'scouting' ? 'primary ghost team-report-link on' : 'primary ghost team-report-link'} href={href(teamId, 'scouting')} aria-current={tab === 'scouting' ? 'page' : undefined}>
             Scouting report
           </a>
@@ -173,6 +176,9 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
   const { note } = usePatch()
   const insights = useInsights(team.team.id)
   const league = insights?.baseline.sides
+  const lgPistol = insights?.baseline.pistol
+  // the league's pistol win % over both sides (each side's rate weighs the same: every map has one pistol per side)
+  const leaguePistol = lgPistol?.attacker != null && lgPistol.defender != null ? (lgPistol.attacker + lgPistol.defender) / 2 : null
   // same wording on both sides: "250 of 475 rounds", then "league 52%" on its own line (never wrapped mid-phrase)
   const sideSub = (s: SideStat, lg: number | null | undefined) => (
     <>
@@ -219,7 +225,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
         />
         <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
         <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />
-        <Stat k="Pistols won" v={pctText(team.rounds.pistols.pct)} sub={ofText(team.rounds.pistols.won, team.rounds.pistols.played, 'round')} />
+        <Stat k="Pistols won" v={pctText(team.rounds.pistols.pct)} sub={sideSub(team.rounds.pistols, leaguePistol)} />
       </section>
 
 
