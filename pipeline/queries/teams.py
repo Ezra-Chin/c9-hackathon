@@ -229,6 +229,8 @@ def refs() -> tuple[dict, dict]:
                           c["location"]["x"] * m["yMultiplier"] + m["yScalarToAdd"])
         out[m["displayName"].lower()] = {
             "name": m["displayName"], "minimap": m["displayIcon"], "thumb": m["listViewIcon"], "splash": m["splash"],
+            # minimap units (0-1 of the image) per metre of game world (game units are cm), for true-scale ability sizes
+            "scale": round(abs(m["xMultiplier"]) * 100, 7),
             "callouts": [{"name": f'{c["superRegionName"]} {c["regionName"]}',
                           "x": round(conv(c)[0], 4), "y": round(conv(c)[1], 4)} for c in m["callouts"]],
         }

@@ -406,6 +406,8 @@ export interface MapRef {
   minimap: string
   thumb: string
   splash: string
+  /** minimap units (0-1 of the image) per metre in game; missing on an older API */
+  scale?: number
   callouts: { name: string; x: number; y: number }[]
 }
 export interface AgentRef {

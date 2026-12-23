@@ -168,6 +168,9 @@
 .pb-sel-label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; }
 .pb-range { display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
 .pb-range input { accent-color: var(--accent); width: 110px; }
+.pb-size-m { font-family: var(--mono, ui-monospace, monospace); color: var(--text, #e6edf3); min-width: 44px; }
+.pb-size-reset { background: none; border: 1px solid var(--border, #2a3442); border-radius: 6px; color: var(--muted); font-size: 11.5px; padding: 2px 7px; cursor: pointer; }
+.pb-size-reset:hover { color: var(--accent); border-color: var(--accent); }
 .pb-text-input { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font: inherit; font-size: 13px; min-width: 200px; outline: none; }
 .pb-text-input:focus { border-color: var(--accent); }
 .pb-del { margin-left: auto; background: #2a0f0c; border: 1px solid #6b2318; color: #ffc9bd; border-radius: 7px; padding: 4px 11px; font-size: 12.5px; }
