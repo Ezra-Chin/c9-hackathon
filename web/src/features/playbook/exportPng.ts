@@ -50,10 +50,10 @@ async function toDataUrl(url: string): Promise<string> {
   })
 }
 
-/** The editor's drawing SVG as an image: without the selection outline / unfinished shape, portraits inlined. */
+/** The editor's drawing SVG as an image: without the selection outline / handles / unfinished shape, portraits inlined. */
 async function drawingImage(svg: SVGSVGElement): Promise<HTMLImageElement> {
   const clone = svg.cloneNode(true) as SVGSVGElement
-  clone.querySelectorAll('.pb-outline, .pb-draft').forEach((n) => n.remove())
+  clone.querySelectorAll('.pb-outline, .pb-draft, .pb-handles').forEach((n) => n.remove())
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
   clone.setAttribute('width', String(M))
   clone.setAttribute('height', String(M))
