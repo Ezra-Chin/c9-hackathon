@@ -73,7 +73,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               <div className="map-head">
                 <h2>Where they plant</h2>
                 <span>
-                  {plural(m.attack.plants, 'plant')} in {m.attack.rounds}
+                  {plural(m.attack.plants, 'plant')} in {num(m.attack.rounds)}
                   {rtWord} attack {m.attack.rounds === 1 ? 'round' : 'rounds'}{m.attack.plants < SMALL && <SampleWarn>few plants</SampleWarn>}
                 </span>
               </div>
@@ -90,7 +90,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
                   <span key={z.zone}>
                     <b>{i + 1}</b> {z.zone}{' '}
                     <span className="dim">
-                      {z.count} ({pctText(z.pct)}) · won {z.won}
+                      {num(z.count)} ({pctText(z.pct)}) · {num(z.won)} won
                     </span>
                   </span>
                 ))}
@@ -137,8 +137,8 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
           <div className="card list-card spike-defense">
             <h2>On defense once the spike is down</h2>
             <div className="sub">
-              Opponents planted in {m.defense.opp_plants} of {m.defense.rounds}
-              {rtWord} defense rounds (league {pctText(m.defense.opp_plant_rate.league_pct)})
+              Opponents planted in {ofText(m.defense.opp_plants, m.defense.rounds)}
+              {rtWord} defense rounds · league {pctText(m.defense.opp_plant_rate.league_pct)}
             </div>
             <RateRows rows={[{ label: 'All', count: m.defense.retake.n, r: m.defense.retake }, ...siteWon(m.defense.sites)]} />
           </div>
@@ -163,7 +163,7 @@ function retakeText(r: Rate, defuses: number) {
 }
 
 function vsText(r: Rate, what: string) {
-  return `${r.k} of ${r.n} ${what} · league ${pctText(r.league_pct)}`
+  return `${num(r.k)} of ${num(r.n)} ${what} · league ${pctText(r.league_pct)}`
 }
 
 interface RateRowData {
