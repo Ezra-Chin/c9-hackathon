@@ -226,41 +226,32 @@ function sideCard(team: TeamFile, baseline: Baseline): Card | null {
 }
 
 function firstContactCard(id: string, stats: StatsFile, patches: string): Card | null {
-  let fk = 0, contacts = 0, wfk = 0, wfd = 0
+  let fk = 0, contacts = 0
   for (const m of Object.values(stats.maps)) {
     const a = m.all
     if (!a) continue
     fk += a.fk
     contacts += a.contacts
-    wfk += a.won_after_fk
-    wfd += a.won_after_fd
   }
   if (!contacts) return null
-  const fd = contacts - fk
-  const pct = (100 * fk) / contacts
+  const pct = Math.round((100 * fk) / contacts)
   const best = Object.entries(stats.maps)
     .filter(([, m]) => (m.all?.contacts ?? 0) >= 40)
     .sort((a, b) => (b[1].all!.fk_pct ?? 0) - (a[1].all!.fk_pct ?? 0))[0]
+  // one percentage (the head); everything else is a count
   return {
     kicker: 'First contact',
-    head: (
-      <>
-        Win the first duel in {Math.round(pct)}% of rounds; round win {fk ? Math.round((100 * wfk) / fk) : 0}% when they do vs{' '}
-        {fd ? Math.round((100 * wfd) / fd) : 0}% when they don't
-      </>
-    ),
+    head: <>Won {pct}% of first duels</>,
     evidence: best ? (
       <>
-        Best opening map: <b>{mapName(best[0])}</b>, first kill in {pctText(best[1].all!.fk_pct)} of {plural(best[1].all!.contacts, 'round')}.
+        Best on <b>{mapName(best[0])}</b>: won {ofText(best[1].all!.fk, best[1].all!.contacts)}.
       </>
     ) : null,
-    sample: `${plural(fk, 'first kill')}, ${plural(fd, 'first death')} · ${plural(contacts, 'round')}`,
+    sample: ofText(fk, contacts, 'first duel'),
     small: contacts < 100,
     link: href(id, 'maps', best ? [best[0]] : []),
     linkLabel: best ? `${mapName(best[0])} first contact` : 'Maps',
-    stat:
-      `Win the first duel in ${Math.round(pct)}% of rounds; round win ${fk ? Math.round((100 * wfk) / fk) : 0}% after it vs ${fd ? Math.round((100 * wfd) / fd) : 0}% without` +
-      (best ? `; best opening map ${mapName(best[0])} (${pctText(best[1].all!.fk_pct)} of ${best[1].all!.contacts})` : ''),
+    stat: `Won ${pct}% of first duels (${ofText(fk, contacts)})` + (best ? `; best on ${mapName(best[0])} (${ofText(best[1].all!.fk, best[1].all!.contacts)})` : ''),
     map: best?.[0],
     layer: best ? { kind: 'first_contact', team: id, map: best[0], side: 'all', which: 'fk', patches } : null,
     ev: evidence(fk, contacts, 0.5, 100),
