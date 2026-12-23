@@ -31,7 +31,7 @@ import { LoadError } from '../../components/LoadError'
 import { href } from '../../lib/state'
 import { AddToPlaybook } from '../playbook/AddToPlaybook'
 import { placeRingBadges, type Badge } from '../../lib/ringLayout'
-import { plural, pluralWord } from '../../lib/text'
+import { num, ofText, plural, pluralWord } from '../../lib/text'
 
 const SIDES: { id: Side; label: string }[] = [
   { id: 'defender', label: 'Defense' },
@@ -39,6 +39,8 @@ const SIDES: { id: Side; label: string }[] = [
 ]
 const MIN_ABILITY_CASTS = 5 // hide abilities with almost no casts (usually ultimates) unless that's all there is
 const LOW_SAMPLE_ROUNDS = 5 // fewer rounds than this on a side = warn the coach
+// "setup" = used in the buy phase or the first 15 s of the round (pipeline: utility.is_setup, SETUP_WINDOW_S)
+const SETUP_WINDOW = 'buy phase or first 15 s'
 
 // agent picker: grouped by role, in this order
 const ROLES = ['Sentinel', 'Controller', 'Initiator', 'Duelist'] as const
@@ -236,7 +238,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const scopeGames = keys ? games.filter((g) => keys.has(g.key)) : games
   const gameLine = (g: (typeof games)[number]) => `vs ${g.opponent}, ${shortDate(g.date)} (patch ${patchLabel(g.patch)})`
   const scopeLabel =
-    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? `${scopeGames.length} of ${plural(games.length, 'match')}` : 'All matches') +
+    (scope === 'last' && games[0] ? `Last match: ${gameLine(games[0])}` : scope === 'custom' ? ofText(scopeGames.length, games.length, 'match') : 'All matches') +
     (patchNote ? ` · ${patchNote}` : '')
   const togglePick = (k: string) => {
     const next = new Set(scope === 'custom' ? picked : scopeGames.map((g) => g.key))
@@ -270,6 +272,13 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
   const aName = abilityName(data.agent, current ?? '')
   const sideWord = side === 'defender' ? 'defense' : 'attack'
   const sideRounds = roundsOf(roundType)
+  // one small-sample tag on the sample line: few rounds, else few casts, else only 1-2 maps
+  const sampleTag =
+    keys && keys.size === 0 ? null
+    : sideRounds < LOW_SAMPLE_ROUNDS ? 'few rounds'
+    : s && s.casts < LOW_SAMPLE_ROUNDS ? 'few casts'
+    : scopeGames.length > 0 && scopeGames.length < 3 ? 'small sample'
+    : null
   const topRegion = s?.regions[0]
   const headline = !s || !topRegion
     ? ''
@@ -367,21 +376,11 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
 
       <div className="util-body">
         <div className="rt-sample">
-          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{castsOf(roundType)}</b> {aName}{' '}
-          {pluralWord(castsOf(roundType), 'cast')} over <b>{sideRounds}</b> {sideWord} {pluralWord(sideRounds, 'round')}
+          {scopeLabel} · {roundType === 'all' ? 'all rounds' : ROUND_TYPE_LABEL[roundType]}: <b>{num(castsOf(roundType))}</b> {aName}{' '}
+          {pluralWord(castsOf(roundType), 'cast')} over <b>{num(sideRounds)}</b> {sideWord} {pluralWord(sideRounds, 'round')}
+          {sampleTag && <SampleWarn>{sampleTag}</SampleWarn>}
         </div>
         {keys && keys.size === 0 && <div className="low-sample mild">No games selected. Tick at least one game above.</div>}
-        {(sideRounds < LOW_SAMPLE_ROUNDS || (s && s.casts < LOW_SAMPLE_ROUNDS)) && (
-          <div className="low-sample">
-            Low sample: only {plural(sideRounds, `${rtWord.trim() ? `${rtWord.trim()} ` : ''}${sideWord} round`)}
-            {s ? ` and ${plural(s.casts, 'cast')}` : ''} on this map.
-          </div>
-        )}
-        {scopeGames.length > 0 && scopeGames.length < 3 && sideRounds >= LOW_SAMPLE_ROUNDS && (
-          <div className="low-sample mild">
-            Based on {plural(scopeGames.length, 'map')} only.
-          </div>
-        )}
 
         {s ? (
           <>
@@ -390,19 +389,16 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <Stat
                   k="Maps"
                   v={scopeGames.length}
-                  sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${games.length} on this map${patchNote ? ` (${patchNote})` : ''}`}
+                  sub={scopeGames.length === 1 ? `${gameLine(scopeGames[0])} · ${scopeGames[0].score.join('–')}` : `of ${num(games.length)} on this map${patchNote ? ` (${patchNote})` : ''}`}
                 />
               ) : (
-                <Stat k="Maps" v={data.sample.maps} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
+                <Stat k="Maps" v={num(data.sample.maps)} sub={`${plural(data.sample.series, 'match')} · ${monthRange(data.sample.first, data.sample.last)}`} />
               )}
-              <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={s.rounds} sub={`used in ${s.rounds_with_cast} of them`} />
-              <Stat k={`${aName} casts`} v={s.casts} />
+              <Stat k={`${roundType === 'all' ? 'Rounds' : ROUND_TYPE_LABEL[roundType] + ' rounds'} on ${sideWord}`} v={num(s.rounds)} sub={`used in ${ofText(s.rounds_with_cast, s.rounds)}`} />
+              <Stat k={`${aName} casts`} v={num(s.casts)} />
               <Stat k="Per round" v={s.per_round.toFixed(1)} sub={`per ${sideWord} round`} />
-              {s.setup_pct === 0 ? (
-                <Stat k="Setup" v="None" sub="all mid-round" />
-              ) : (
-                <Stat k="Setup" v={`${Math.round(s.setup_pct)}%`} sub={s.buy_phase_pct ? `${Math.round(s.buy_phase_pct)}% in buy phase` : 'none in buy phase'} />
-              )}
+              {/* one definition of setup everywhere on this tab: the card, the read and the dot colors */}
+              <Stat k="Setup" v={s.setup_pct === 0 ? 'None' : `${Math.round(s.setup_pct)}%`} sub={s.setup_pct === 0 ? 'all mid-round' : SETUP_WINDOW} />
             </section>
 
             <section className="body">
@@ -446,26 +442,32 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="minimap" ref={setMapEl}>
                   {mapRef && <img className="base" src={mapRef.minimap} alt={`${data.map.name} minimap`} />}
                   {view === 'heatmap' && <Heatmap bins={s.heatmap.bins} cells={s.heatmap.cells} />}
-                  {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
                   {view === 'dots' &&
-                    points.map(([x, y, buy], i) => (
+                    points.map(([x, y, setup], i) => (
                       <div
                         key={i}
-                        className={buy ? 'dot' : 'dot mid'}
+                        className={setup ? 'dot' : 'dot mid'}
                         style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                       />
                     ))}
                   {(() => {
                     const top = s.spots.slice(0, 5)
                     const at = placeRingBadges(top.map((sp) => ({ x: sp.x, y: sp.y, size: ringSize(sp.pct) })), mapRef?.callouts, mapW) // no stacked numbers
-                    return top.map((sp, i) => <SpotMarker key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} badge={at[i]} />)
+                    // rings under the callout names (a spot sits on its own callout, so its name stays readable), numbers on top
+                    return (
+                      <>
+                        {top.map((sp, i) => <div key={i} className={hoverSpot === i ? 'spot-ring hl' : 'spot-ring'} style={{ left: `${sp.x * 100}%`, top: `${sp.y * 100}%`, width: ringSize(sp.pct), height: ringSize(sp.pct) }} />)}
+                        {mapRef && <CalloutLabels callouts={mapRef.callouts} />}
+                        {top.map((sp, i) => <SpotBadge key={i} n={i + 1} x={sp.x} y={sp.y} pct={sp.pct} hl={hoverSpot === i} badge={at[i]} />)}
+                      </>
+                    )
                   })()}
                 </div>
                 <div className="map-legend">
                   {view === 'dots' ? (
                     <>
-                      <span><i style={{ background: 'var(--accent)' }} />Used in buy phase</span>
-                      <span><i style={{ background: 'var(--warm)' }} />After the round started</span>
+                      <span><i style={{ background: 'var(--accent)' }} />Setup</span>
+                      <span><i style={{ background: 'var(--warm)' }} />Mid-round</span>
                     </>
                   ) : (
                     <span>Fewer<span className="ramp" />More casts</span>
@@ -488,10 +490,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                     <div>
                       <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
                       <div className="big">{Math.round(topRegion?.pct ?? 0)}%</div>
-                    </div>
-                    <div>
-                      <div className="filter-label">ROUNDS</div>
-                      <div className="big">{s.rounds}</div>
                     </div>
                   </div>
                 </div>
@@ -525,7 +523,6 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
             <h3>No {aName} casts on {sideWord}{roundType !== 'all' && ` in ${ROUND_TYPE_LABEL[roundType].toLowerCase()} rounds`}</h3>
             <p>
               {who} didn't use {aName} on {sideWord} in{roundType !== 'all' && ` the${rtWord} rounds of`} these {plural(keys ? scopeGames.length : data.sample.maps, 'map')} ({plural(sideRounds, `${rtWord.trim() ? `${rtWord.trim()} ` : ''}round`)}).
-              {sideRounds < LOW_SAMPLE_ROUNDS && <SampleWarn>very few rounds</SampleWarn>}
             </p>
           </div>
         )}
@@ -544,22 +541,24 @@ function writeRead(s: SideSummary, player: string, sideWord: string, ability: st
   const top = s.regions[0]
   const topSpot = top && s.spots.find((sp) => sp.region === top.region)
   return (
-    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${s.rounds_with_cast} of ${plural(s.rounds, `${sideWord} round`)}), ${timing(s.setup_pct)}. ` +
+    `On ${sideWord}, ${player} uses ${s.per_round.toFixed(1)} ${ability} a round (in ${ofText(s.rounds_with_cast, s.rounds, `${sideWord} round`)}), ${timing(s.setup_pct)}. ` +
     (top ? `${Math.round(top.pct)}% are used from ${inRegion(top.region)}` : '') +
     // the spot named here sits in that same part of the map (the overall top spot can be elsewhere)
     (topSpot ? `, most often near ${topSpot.label} (${Math.round(topSpot.pct)}%).` : '.')
   )
 }
 
-/** "96% before the round starts"; 0% / 100% read as "all mid-round" / "all before the round starts". */
+/** Same as the pipeline's timing(): "96% set up in the buy phase or the first 15 s"; 0% reads as "all mid-round". */
 const timing = (setupPct: number) => {
   if (setupPct === 0) return 'all mid-round'
-  return setupPct === 100 ? 'all before the round starts' : `${Math.round(setupPct)}% before the round starts`
+  const when = 'in the buy phase or the first 15 s'
+  return setupPct === 100 ? `all set up ${when}` : `${Math.round(setupPct)}% set up ${when}`
 }
 
 const ringSize = (pct: number) => 22 + pct * 1.2 // bigger ring = bigger share of casts
 
-function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: Badge }) {
+/** A top spot's number (and the thin line back to its ring when it had to move away). */
+function SpotBadge({ n, x, y, pct, hl, badge }: { n: number; x: number; y: number; pct: number; hl: boolean; badge: Badge }) {
   const size = ringSize(pct)
   const pos = { left: `${x * 100}%`, top: `${y * 100}%` }
   // a badge pushed away from a crowded ring gets a thin line back to the ring's edge
@@ -568,7 +567,6 @@ function SpotMarker({ n, x, y, pct, hl, badge }: { n: number; x: number; y: numb
   const len = d - size / 2 - 10
   return (
     <>
-      <div className={hl ? 'spot-ring hl' : 'spot-ring'} style={{ ...pos, width: size, height: size }} />
       {badge.leader && len > 2 && (
         <div
           style={{

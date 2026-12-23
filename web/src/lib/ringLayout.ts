@@ -23,6 +23,7 @@ const NOMINAL_W = 640 // px, when the minimap hasn't been measured yet
 const BADGE = 22 // px: badge diameter + a little air
 const ANGLES = [-45, -135, 45, 135, -90, 90, 0, 180, -22, -158, 22, 158, -68, -112, 68, 112].map((d) => (d * Math.PI) / 180)
 const STEPS = [2, 14, 28, 44, 62, 84] // px beyond the ring's edge
+const AIR = 3 // px kept clear around a callout name
 
 /** Badge offsets from each ring's center, in the same order as `spots` (rank 1 first gets the best place). */
 export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width = 0): Badge[] {
@@ -30,8 +31,8 @@ export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width =
   const font = W < 520 ? 10 : 10.5
   // the callout names actually drawn (same layout as CalloutLabels), not every callout
   const boxes = layoutCallouts(labels, W, font).map((l) => {
-    const w = l.name.length * font * 0.66 + 6
-    const h = font * 1.5
+    const w = l.name.length * font * 0.66 + 6 + 2 * AIR
+    const h = font * 1.5 + 2 * AIR
     return { x0: l.x * W - w / 2, x1: l.x * W + w / 2, y0: l.y * W - h / 2, y1: l.y * W + h / 2 }
   })
   const rings = spots.map((s) => ({ x: s.x * W, y: s.y * W, r: s.size / 2 }))
@@ -54,12 +55,26 @@ export function placeRingBadges(spots: RingSpot[], labels: Label[] = [], width =
         rings.forEach((o, j) => {
           if (j !== k && Math.hypot(bx - o.x, by - o.y) < o.r + br) cost += 150
         })
-        // not on a callout name
-        for (const b of boxes) if (bx + br > b.x0 && bx - br < b.x1 && by + br > b.y0 && by - br < b.y1) cost += 300
+        // not on a callout name, and the leader line back to the ring doesn't cross one either
+        for (const b of boxes) {
+          if (bx + br > b.x0 && bx - br < b.x1 && by + br > b.y0 && by - br < b.y1) cost += 300
+          else if (step > STEPS[0] && crosses(cx + r * Math.cos(a), cy + r * Math.sin(a), bx, by, b)) cost += 120
+        }
         if (cost < best.cost) best = { dx, dy, leader: step > STEPS[0], cost }
       }
     }
     placed.push([cx + best.dx, cy + best.dy])
     return { dx: best.dx, dy: best.dy, leader: best.leader }
   })
+}
+
+/** Does the segment (x0,y0)-(x1,y1) pass through the box? Sampled every ~3 px: leader lines are short. */
+function crosses(x0: number, y0: number, x1: number, y1: number, b: { x0: number; x1: number; y0: number; y1: number }) {
+  const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3))
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n
+    const y = y0 + ((y1 - y0) * i) / n
+    if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true
+  }
+  return false
 }
