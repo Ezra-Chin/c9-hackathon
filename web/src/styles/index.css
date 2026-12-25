@@ -216,6 +216,8 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .stat .v.accent { color: var(--good); }
 .stats.four { grid-template-columns: repeat(4, 1fr); margin-top: 24px; }
 .stat .s { color: var(--dim); font-size: 12px; }
+/* player K/D/A: its <wbr>s break only in narrow tiles; five across (desktop) keeps "573/656/398" on one line and the grid widths as they were */
+@media (min-width: 1200px) { .stat .kda wbr { display: none; } }
 
 /* map + right panel */
 .body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; margin-top: 18px; align-items: start; }

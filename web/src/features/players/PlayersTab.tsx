@@ -133,7 +133,18 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
         </div>
       </div>
       <section className="stats">
-        <Stat k="K / D / A" v={`${fmt(p.k)}/${fmt(p.d)}/${fmt(p.a)}`} sub={`K/D ${p.kd?.toFixed(2) ?? '–'} · ${p.kpr?.toFixed(2) ?? '–'} kills per round`} />
+        {/* <wbr>: in a narrow tile (phones) the three totals break after a slash (.kda, index.css) instead of running under the next tile */}
+        <Stat
+          k="K / D / A"
+          v={
+            <span className="kda">
+              {fmt(p.k)}/<wbr />
+              {fmt(p.d)}/<wbr />
+              {fmt(p.a)}
+            </span>
+          }
+          sub={`K/D ${p.kd?.toFixed(2) ?? '–'} · ${p.kpr?.toFixed(2) ?? '–'} kills per round`}
+        />
         <Stat k="ADR" v={p.adr?.toFixed(0) ?? '–'} sub={`damage per round · ACS ${p.acs ?? '–'}`} />
         {/* first deaths / net / % of rounds: "How they open rounds" below */}
         <Stat k="First kills" v={p.fk} />
