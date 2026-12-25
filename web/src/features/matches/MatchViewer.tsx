@@ -179,10 +179,10 @@ export function GameView({
               <i className="mv-ring" /> involved in first contact
             </span>
             <span>
-              <i className="mv-shape diamond" style={{ background: '#ff9a3c' }} /> plant
+              <i className="mv-shape diamond plant" /> plant
             </span>
             <span>
-              <i className="mv-shape diamond" style={{ background: '#52e6b6' }} /> defuse
+              <i className="mv-shape diamond defuse" /> defuse
             </span>
           </div>
 

@@ -223,6 +223,10 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .map-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
 .map-head h2 { font: 600 17px var(--display); margin: 0; display: flex; align-items: center; gap: 8px; }
 .map-head span { color: var(--muted); font-size: 13px; }
+/* Utility: the map title stays on one line (long names end in "…"), the playbook button never shrinks */
+.map-head h2.util-title { min-width: 0; }
+.map-head .util-title-text { font-size: inherit; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.map-head .util-title-add { white-space: nowrap; flex: none; margin-left: var(--s3); }
 .minimap { position: relative; width: 100%; aspect-ratio: 1; background: #0a0a0b; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
 .minimap img.base { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .42; filter: sepia(1) hue-rotate(170deg) saturate(2.2) brightness(.8); }
 /* <MapBase> when the minimap image is missing: a neutral panel with the map name */
@@ -235,8 +239,14 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .spot-ring { position: absolute; transform: translate(-50%, -50%); border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; pointer-events: none; transition: all .15s; }
 .spot-ring.hl { border: 3px solid var(--accent); box-shadow: 0 0 14px var(--accent); }
 .spot-num { position: absolute; transform: translate(-50%, -50%); width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--bg); font: 700 11px/20px var(--mono); text-align: center; pointer-events: none; }
+/* Utility: the badge of the hovered ring, and the thin line from a pushed-away badge back to its ring */
+.spot-num.hl { background: var(--bg); color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+.spot-leader { position: absolute; height: 1.5px; background: rgba(255, 255, 255, .6); transform-origin: 0 50%; pointer-events: none; }
+.spot-leader.hl { background: var(--accent); }
 .map-legend { display: flex; gap: 18px; align-items: center; margin-top: 12px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
 .map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.map-legend i.util-setup { background: var(--good); }
+.map-legend i.util-mid { background: var(--warm); }
 .ramp { width: 90px; height: 8px; border-radius: var(--r-xs); background: linear-gradient(90deg, #14424a, #3fc1c9, #f2e6c4, #ff8a3a, #ff4a3a); display: inline-block; margin: 0 6px; vertical-align: 0; }
 .notice { margin-top: 10px; color: var(--warm); font-size: 12.5px; }
 
@@ -278,7 +288,8 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .load-error.inline { margin: 6px 0 14px; padding: 10px 12px 10px 16px; font: 500 14px 'Inter', system-ui, sans-serif; border-color: #6b4a14; background: #1a1308; color: #ffdcaa; }
 .load-error .primary { padding: 8px 16px; font-size: 14px; }
 /* "Start Recon with make dev" (components/NoData.tsx ApiDown) */
-.api-down { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.api-down, .no-data { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); }
+.no-data > .card { max-width: 640px; width: 100%; }
 .api-down .empty { margin: 0; padding: 36px 52px; text-align: center; max-width: 560px; }
 .api-down h3 { margin: 0; }
 .api-down h3 code { font-size: .9em; padding: 2px var(--s2); border-radius: var(--r-sm); background: var(--panel-2); border: 1px solid var(--border); }
@@ -493,6 +504,9 @@ a.read.across h3 { color: var(--accent); }
 
 /* players */
 .ptable-wrap { overflow-x: auto; }
+.ptable-wrap.opening-table { margin-top: var(--s4); }
+/* Players: the opening stats are three tiles at every width */
+.stats.four.stats-three { grid-template-columns: repeat(3, 1fr); }
 .ptable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .ptable th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 12px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .ptable td { text-align: right; padding: var(--s2) 10px; border-top: 1px solid var(--border); white-space: nowrap; }

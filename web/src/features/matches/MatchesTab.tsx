@@ -233,7 +233,7 @@ function MatchPage({
       </div>
 
       {ix === undefined || (available && game === undefined) ? (
-        <p className="lede" style={{ marginTop: 20 }}>
+        <p className="lede mv-loading">
           Loading the game…
         </p>
       ) : !available || !game ? (

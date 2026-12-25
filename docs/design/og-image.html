@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Source of the link preview image web/public/og.png (1200x630). Brand only: no match data, stats or screenshots.
+     Re-render from the repo root:
+     google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 \
+       --virtual-time-budget=5000 --screenshot=web/public/og.png docs/design/og-image.html -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@700&display=block" rel="stylesheet" />
+    <style>
+      /* the app's tokens (web/src/styles/index.css) */
+      :root { --bg: #0c0c0d; --panel: #151517; --border: #2a2a2e; --text: #f2f2f3; --muted: #a1a1a8; --dim: #8a8a92; --mono: 'JetBrains Mono', ui-monospace, monospace; --display: 'Space Grotesk', 'Inter', system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; }
+      .card { position: relative; width: 1200px; height: 630px; padding: 96px 96px 88px; display: flex; flex-direction: column; justify-content: space-between; }
+      /* the logo's crosshair, large and faint, as the only decoration */
+      .mark { position: absolute; right: -150px; top: 50%; width: 560px; height: 560px; transform: translateY(-50%); opacity: .07; }
+      .brand { display: flex; align-items: center; gap: 28px; }
+      .brand img { width: 104px; height: 104px; }
+      .brand span { font: 700 88px/1 var(--display); letter-spacing: .04em; }
+      .tagline { margin: 0; max-width: 760px; font: 500 52px/1.18 'Inter', system-ui, sans-serif; letter-spacing: -.01em; }
+      .foot { display: flex; align-items: center; gap: 18px; padding-top: 28px; border-top: 1px solid var(--border); font: 500 18px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+      .foot i { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8" fill="none" stroke="#f2f2f3" stroke-width="1.5" /><circle cx="16" cy="16" r="1.5" fill="#f2f2f3" /><path d="M16 1v6.25M16 24.75v6.25M1 16h6.25M24.75 16h6.25" stroke="#f2f2f3" stroke-width="1.5" /></svg>
+      <div class="brand"><img src="../../web/public/favicon.svg" alt="" /><span>RECON</span></div>
+      <p class="tagline">Scout any VALORANT team from real match data</p>
+      <div class="foot">Maps <i></i> Players <i></i> Utility <i></i> Weapons <i></i> Playbook</div>
+    </div>
+  </body>
+</html>

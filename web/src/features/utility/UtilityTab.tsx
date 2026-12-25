@@ -395,14 +395,14 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
             <section className="body">
               <div className="card map-card">
                 <div className="map-head">
-                  <h2 style={{ minWidth: 0 }}>
+                  <h2 className="util-title">
                     <AgentIcon agent={data.agent} size={26} />
                     {/* one line: the map is in the picker and breadcrumb; long names end in "…" instead of wrapping */}
-                    <span style={{ fontSize: 'inherit', color: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                    <span className="util-title-text">
                       {who} · {aName} on {sideWord}
                     </span>
                   </h2>
-                  <span style={{ whiteSpace: 'nowrap', flex: 'none', marginLeft: 12 }}>
+                  <span className="util-title-add">
                     <AddToPlaybook
                       teamId={teamId}
                       map={data.map.name.toLowerCase()}
@@ -455,8 +455,8 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                 <div className="map-legend">
                   {view === 'dots' ? (
                     <>
-                      <span><i style={{ background: 'var(--good)' }} />Setup</span>
-                      <span><i style={{ background: 'var(--warm)' }} />Mid-round</span>
+                      <span><i className="util-setup" />Setup</span>
+                      <span><i className="util-mid" />Mid-round</span>
                     </>
                   ) : (
                     <span>Fewer<span className="ramp" />More casts</span>
@@ -550,23 +550,9 @@ function SpotBadge({ n, x, y, pct, hl, badge }: { n: number; x: number; y: numbe
   return (
     <>
       {badge.leader && len > 2 && (
-        <div
-          style={{
-            ...pos,
-            position: 'absolute',
-            width: len,
-            height: 1.5,
-            background: hl ? 'var(--accent)' : 'rgba(255, 255, 255, .6)',
-            transformOrigin: '0 50%',
-            transform: `rotate(${angle}rad) translateX(${size / 2}px)`,
-            pointerEvents: 'none',
-          }}
-        />
+        <div className={hl ? 'spot-leader hl' : 'spot-leader'} style={{ ...pos, width: len, transform: `rotate(${angle}rad) translateX(${size / 2}px)` }} />
       )}
-      <div
-        className="spot-num"
-        style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)`, ...(hl && { background: 'var(--bg)', color: 'var(--text)', boxShadow: '0 0 0 2px var(--accent)' }) }}
-      >
+      <div className={hl ? 'spot-num hl' : 'spot-num'} style={{ left: `calc(${x * 100}% + ${badge.dx}px)`, top: `calc(${y * 100}% + ${badge.dy}px)` }}>
         {n}
       </div>
     </>
