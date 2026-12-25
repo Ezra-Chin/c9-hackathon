@@ -3,7 +3,7 @@
 .lede-tip { text-decoration: underline dotted var(--dim); text-underline-offset: 3px; cursor: help; }
 
 .pool-rows { padding: 4px 0; }
-.pool-row { display: grid; grid-template-columns: minmax(150px, 1.6fr) .8fr .7fr minmax(150px, 1.6fr) .7fr .7fr; align-items: center; gap: 12px; padding: 7px 16px; color: var(--text); border-top: 1px solid var(--border); font-size: 14px; }
+.pool-row { display: grid; grid-template-columns: minmax(150px, 1.6fr) .8fr .7fr minmax(150px, 1.6fr) .7fr .7fr; align-items: center; gap: 12px; padding: var(--s2) 16px; color: var(--text); border-top: 1px solid var(--border); font-size: 14px; }
 .pool-row:first-child, .pool-row-head + .pool-row { border-top: 0; }
 a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .pool-row > span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }

@@ -2,7 +2,7 @@
 .spike-rates { display: grid; }
 .spike-rate {
   display: grid; grid-template-columns: 112px minmax(40px, 1fr) 36px 72px; gap: 8px; align-items: center;
-  padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px;
+  padding: var(--s2) 0; border-top: 1px solid var(--border); font-size: 13px;
 }
 .spike-rates.tags .spike-rate { grid-template-columns: 112px minmax(40px, 1fr) 36px 72px 84px; }
 .spike-rate:first-child { border-top: none; }

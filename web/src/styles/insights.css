@@ -2,7 +2,7 @@
    loaded after index.css, so the size bumps at the bottom override the originals. */
 
 /* ---------- confidence badge + team-vs-league bar (components/VsLeague.tsx) */
-.conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: var(--r-xs); padding: 2px 7px; border: 1px solid; white-space: nowrap; justify-self: start; }
+.conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: var(--r-xs); padding: 2px var(--s2); border: 1px solid; white-space: nowrap; justify-self: start; }
 .conf-high { color: #4fe3a0; border-color: #1f6b4c; background: #0a2219; }
 .conf-medium { color: #ffd23c; border-color: #6b5a1f; background: #221d0a; }
 .conf-low { color: var(--warm); border-color: #5a3a1a; background: #1c1208; }
@@ -64,7 +64,7 @@ a.few-kill { color: inherit; }
 a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .few-kill > span:first-child { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .few-kill .accent { color: var(--accent); }
-.aggr-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1.6fr) 72px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.aggr-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1.6fr) 72px; gap: 12px; align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--border); font-size: 13.5px; }
 .aggr-row:first-of-type, .aggr-group + .aggr-row { border-top: none; }
 .aggr-group { margin-top: 10px; padding: 12px 0 2px; border-top: 1px solid var(--border); font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .aggr-who { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
