@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { teamColor, THEM, US } from './agents'
 import { AgentIcon } from '../../components/ui'
+import { pressable } from '../../components/pressable'
 import { Who } from './Who'
 import { weaponName } from './weapons'
 import { plural } from '../../lib/text'
@@ -164,7 +165,7 @@ export function RoundStory({
           <li
             key={it.key}
             className={`${it.t > time ? 'later' : ''} ${on ? 'on' : ''} ${it.sel ? 'click' : ''} ${it.key === 'end' ? 'end' : ''}`}
-            onClick={() => it.sel && onSelect(it.sel)}
+            {...(it.sel ? pressable(() => onSelect(it.sel!)) : {})}
           >
             <span className="mv-t">{clock(it.t)}</span>
             <span className={`mv-bullet ${it.shape}`} style={{ background: it.dot }} />
@@ -213,7 +214,7 @@ export function FirstContactList({
           const sel: Selection = { kind: 'kill', round: r.n, idx: fc?.kill ?? 0 }
           const side = r.sides[us] === 'attacker' ? 'ATK' : 'DEF'
           return (
-            <li key={r.n} className={`click ${sameSel(selected, sel) ? 'on' : ''}`} onClick={() => k && onSelect(sel)}>
+            <li key={r.n} className={`click ${sameSel(selected, sel) ? 'on' : ''}`} {...(k ? pressable(() => onSelect(sel)) : {})}>
               <span className="mv-t">R{r.n}</span>
               <span className="mv-bullet square" style={{ background: fc ? teamColor(fc.winner, scouted) : '#46464c' }} />
               <span className="mv-txt">

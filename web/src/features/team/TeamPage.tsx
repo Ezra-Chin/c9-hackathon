@@ -10,6 +10,7 @@ import { MIN_MAPS, rankMaps, sweepText } from './mapRank'
 import { leagueText } from './leagueText'
 import { eventParts, ofText, plural } from '../../lib/text'
 import './team.css'
+import '../../components/keyboard.css'
 import { MatchesTab } from '../matches/MatchesTab'
 import { MapsTab } from '../maps/MapsTab'
 import { PlayersTab } from '../players/PlayersTab'
@@ -201,7 +202,7 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
             {events.length === 1 ? (
               eventParts(events[0]).join(' · ')
             ) : (
-              <span className="lede-tip" title={events.join('\n')}>
+              <span className="lede-tip" title={events.join('\n')} data-tip={events.join('\n')} tabIndex={0} aria-label={`${plural(events.length, 'event')}: ${events.join(', ')}`}>
                 {plural(events.length, 'event')}
               </span>
             )}{' '}

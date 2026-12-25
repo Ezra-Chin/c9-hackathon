@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { layoutCallouts, overlaps, type Box } from '../../lib/calloutLayout'
 import { AGENTS, MAPS, minimapSrc } from '../../lib/data'
 import { MapBase } from '../../components/ui'
+import { pressable } from '../../components/pressable'
 import { THEM, US, whoText } from './agents'
 import { selectionXY, type Layer, type Selection } from './selection'
 import { weaponName } from './weapons'
@@ -105,7 +106,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
       const rad = small ? 5 : icon ? 13 : 8
       const isSel = selected?.kind === 'cast' && selected.round === r.n && selected.id === c.id
       return (
-        <g key={`c${r.n}-${c.id}`} className="mv-hit" onClick={() => onSelect({ kind: 'cast', round: r.n, id: c.id })} opacity={small ? 0.8 : 1}>
+        <g key={`c${r.n}-${c.id}`} className="mv-hit" {...pressable(() => onSelect({ kind: 'cast', round: r.n, id: c.id }))} opacity={small ? 0.8 : 1}>
           <title>{`${whoText(game, c.p)} · ${game.abilityNames[c.ab] ?? c.ab} · R${r.n} ${clock(c.t)}${c.at ? ` · ${c.at}` : ''}`}</title>
           {emphasise && <circle cx={x} cy={y} r={rad + 7} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="4 3" />}
           {c.aim && !small && (
@@ -146,7 +147,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         const col = teamColor(kp?.team)
         markers.push(k.kxy, k.vxy)
         nodes.push(
-          <g key={`k${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: i })}>
+          <g key={`k${r.n}-${i}`} className="mv-hit" {...pressable(() => onSelect({ kind: 'kill', round: r.n, idx: i }))}>
             <title>{`${whoText(game, k.k)} killed ${whoText(game, k.v)} · R${r.n} ${clock(k.t)}`}</title>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={1.6} strokeOpacity={0.55} />
             <circle cx={x1} cy={y1} r={allRounds ? 4 : 5.5} fill={col} stroke="#0a0a0b" strokeWidth={1.5} />
@@ -188,7 +189,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         }
       }
       top.push(
-        <g key={`fc${r.n}`} className="mv-hit" onClick={() => onSelect({ kind: 'kill', round: r.n, idx: fc.kill })}>
+        <g key={`fc${r.n}`} className="mv-hit" {...pressable(() => onSelect({ kind: 'kill', round: r.n, idx: fc.kill }))}>
           <title>{`First contact R${r.n}: ${whoText(game, fcKill.k)} killed ${whoText(game, fcKill.v)}`}</title>
           <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#0a0a0b" strokeWidth={allRounds ? 4.5 : 6} strokeOpacity={0.7} />
           <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={allRounds ? 2.5 : 3.5} />
@@ -222,7 +223,7 @@ export function MatchMap({ game, rounds, allRounds, layers, hidden, time, us, se
         const fill = s.type === 'plant' ? '#ff9a3c' : s.type === 'defuse' ? '#52e6b6' : '#ff3c2a'
         const letter = s.type === 'plant' ? 'P' : s.type === 'defuse' ? 'D' : '✸'
         top.push(
-          <g key={`s${r.n}-${i}`} className="mv-hit" onClick={() => onSelect({ kind: 'spike', round: r.n, idx: i })}>
+          <g key={`s${r.n}-${i}`} className="mv-hit" {...pressable(() => onSelect({ kind: 'spike', round: r.n, idx: i }))}>
             <title>{s.type === 'explode' ? 'Spike exploded' : `${whoText(game, s.p)} ${s.type === 'plant' ? 'planted' : 'defused'} the spike`}</title>
             <rect x={x - 10} y={y - 10} width={20} height={20} rx={4} transform={`rotate(45 ${x} ${y})`} fill={fill} stroke="#0a0a0b" strokeWidth={2} />
             <text x={x} y={y + 4.5} textAnchor="middle" className="mv-spike-letter">{letter}</text>
