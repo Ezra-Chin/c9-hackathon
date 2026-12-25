@@ -320,7 +320,9 @@
   .pb-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'list' 'canvas' 'panel'; }
   .pb-layout .pb-canvas-col { position: static; }
   .pb-map { max-width: calc(100vh - 190px); } /* not sticky here, so no room to keep under it */
-  .pb-list { max-height: 320px; }
+  /* the list keeps its desktop height cap (room for two boards and the filters); the three filters share one row */
+  .pb-list-filters { flex-direction: row; flex-wrap: wrap; }
+  .pb-list-filters > * { flex: 1 1 120px; min-width: 0; }
 }
 @media screen and (max-width: 900px) {
   .pb-map-frame { padding: 10px 16px; }
