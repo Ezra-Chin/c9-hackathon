@@ -2,11 +2,11 @@
 // (POST /api/upload) checks it with the same validation as `make db`, loads it into the DuckDB database and answers
 // with a report; then refreshData() reloads the team list so the new match, team or patch shows up straight away.
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { mapName, refreshData } from '../lib/data'
 import { addStoredTeam, href } from '../lib/state'
 import { ofText, plural } from '../lib/text'
+import { Modal } from './Modal'
 
 interface ReportTeam {
   id: string
@@ -46,12 +46,7 @@ interface Exists {
   teams: string[]
 }
 
-type State =
-  | { kind: 'pick' }
-  | { kind: 'sending'; pct: number }
-  | { kind: 'exists'; exists: Exists }
-  | { kind: 'error'; message: string }
-  | { kind: 'done'; report: UploadReport }
+type State = { kind: 'pick' } | { kind: 'sending'; pct: number } | { kind: 'exists'; exists: Exists } | { kind: 'error'; message: string } | { kind: 'done'; report: UploadReport }
 
 /** POST the files with progress (fetch can't report upload progress). */
 function send(events: File, supplement: File | null, replace: boolean, onPct: (p: number) => void) {
@@ -81,16 +76,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
   const [events, setEvents] = useState<File | null>(null)
   const [supplement, setSupplement] = useState<File | null>(null)
   const [state, setState] = useState<State>({ kind: 'pick' })
-  const first = useRef<HTMLInputElement>(null)
   const busy = state.kind === 'sending'
-  const titleId = useId()
-
-  useEffect(() => {
-    first.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, busy])
 
   const upload = async (replace: boolean) => {
     if (!events) return
@@ -108,74 +94,61 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  // Portal to <body>: the sidebar is sticky (its own stacking layer), so a modal inside it would sit under the page.
-  return createPortal(
-    <div className="modal-backdrop" onClick={() => !busy && onClose()}>
-      <div className="modal card upload-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2 id={titleId}>{state.kind === 'done' ? 'Match loaded' : 'Upload a match'}</h2>
-          <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Close">
-            ×
-          </button>
-        </div>
+  return (
+    <Modal title={state.kind === 'done' ? 'Match loaded' : 'Upload a match'} onClose={onClose} closable={!busy} className="upload-modal">
+      {state.kind === 'done' ? (
+        <Report report={state.report} onClose={onClose} />
+      ) : (
+        <>
+          <DropZone
+            label="MATCH FILE"
+            file={events}
+            disabled={busy}
+            onFile={(f) => {
+              setEvents(f)
+              setState({ kind: 'pick' })
+            }}
+          />
+          <DropZone
+            label="UTILITY FILE"
+            optional
+            file={supplement}
+            disabled={busy}
+            onFile={(f) => {
+              setSupplement(f)
+              setState({ kind: 'pick' })
+            }}
+          />
 
-        {state.kind === 'done' ? (
-          <Report report={state.report} onClose={onClose} />
-        ) : (
-          <>
-            <DropZone
-              label="MATCH FILE"
-              file={events}
-              disabled={busy}
-              inputRef={first}
-              onFile={(f) => {
-                setEvents(f)
-                setState({ kind: 'pick' })
-              }}
-            />
-            <DropZone
-              label="UTILITY FILE"
-              optional
-              file={supplement}
-              disabled={busy}
-              onFile={(f) => {
-                setSupplement(f)
-                setState({ kind: 'pick' })
-              }}
-            />
-
-            {state.kind === 'exists' && (
-              <div className="upload-msg warn">
-                <b>Match {state.exists.series_id} is already loaded</b> ({state.exists.teams.join(' vs ')}, {state.exists.tournament}). Replace it with
-                these files?
-                <div className="upload-actions">
-                  <button className="primary" onClick={() => upload(true)}>
-                    Replace it
-                  </button>
-                  <button className="primary ghost" onClick={onClose}>
-                    Keep the old one
-                  </button>
-                </div>
-              </div>
-            )}
-            {state.kind === 'error' && (
-              <div className="upload-msg bad">
-                <b>Not loaded.</b> {state.message}
-              </div>
-            )}
-
-            {state.kind !== 'exists' && (
+          {state.kind === 'exists' && (
+            <div className="upload-msg warn">
+              <b>Match {state.exists.series_id} is already loaded</b> ({state.exists.teams.join(' vs ')}, {state.exists.tournament}). Replace it with these files?
               <div className="upload-actions">
-                <button className="primary" disabled={!events || busy} onClick={() => upload(false)}>
-                  {state.kind === 'sending' ? (state.pct < 100 ? `Uploading… ${state.pct}%` : 'Checking and loading…') : 'Upload'}
+                <button className="primary" onClick={() => upload(true)}>
+                  Replace it
+                </button>
+                <button className="primary ghost" onClick={onClose}>
+                  Keep the old one
                 </button>
               </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+            </div>
+          )}
+          {state.kind === 'error' && (
+            <div className="upload-msg bad">
+              <b>Not loaded.</b> {state.message}
+            </div>
+          )}
+
+          {state.kind !== 'exists' && (
+            <div className="upload-actions">
+              <button className="primary" disabled={!events || busy} onClick={() => upload(false)}>
+                {state.kind === 'sending' ? (state.pct < 100 ? `Uploading… ${state.pct}%` : 'Checking and loading…') : 'Upload'}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </Modal>
   )
 }
 
@@ -183,21 +156,7 @@ const ACCEPT = ['.zst', '.jsonl', '.json']
 const sizeText = (bytes: number) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`)
 
 /** One file slot: drop a file on it, or click / Enter to browse. Checks the extension (a drop skips the picker's filter). */
-function DropZone({
-  label,
-  optional,
-  file,
-  disabled,
-  inputRef,
-  onFile,
-}: {
-  label: string
-  optional?: boolean
-  file: File | null
-  disabled: boolean
-  inputRef?: RefObject<HTMLInputElement | null>
-  onFile: (f: File | null) => void
-}) {
+function DropZone({ label, optional, file, disabled, onFile }: { label: string; optional?: boolean; file: File | null; disabled: boolean; onFile: (f: File | null) => void }) {
   const [over, setOver] = useState(false)
   const [wrong, setWrong] = useState('')
   const take = (f: File | undefined) => {
@@ -230,7 +189,6 @@ function DropZone({
         }}
       >
         <input
-          ref={inputRef}
           type="file"
           accept={ACCEPT.join(',')}
           disabled={disabled}
@@ -324,9 +282,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
           <div key={i} className={m.valid ? 'upload-map ok' : 'upload-map skip'}>
             <span className="mono">Map {m.game ?? '?'}</span>
             <b>{m.map ? mapName(m.map) : 'unknown map'}</b>
-            <span className="mono">
-              {m.team_ids.length === 2 && m.score.length === 2 ? `${name(m.team_ids[0])} ${m.score[0]}–${m.score[1]} ${name(m.team_ids[1])}` : ''}
-            </span>
+            <span className="mono">{m.team_ids.length === 2 && m.score.length === 2 ? `${name(m.team_ids[0])} ${m.score[0]}–${m.score[1]} ${name(m.team_ids[1])}` : ''}</span>
             {m.valid ? (
               <span>
                 ✓ loaded · {plural(m.rounds, 'round')} · patch {m.patch ?? '?'}
@@ -347,9 +303,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
           </div>
         ))}
       </div>
-      {r.maps_loaded === 0 && (
-        <div className="upload-msg warn">No map in this file could be used, so no numbers changed.</div>
-      )}
+      {r.maps_loaded === 0 && <div className="upload-msg warn">No map in this file could be used, so no numbers changed.</div>}
       <div className="upload-actions">
         <button className="primary" onClick={onClose}>
           Done
