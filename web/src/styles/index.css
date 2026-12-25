@@ -654,6 +654,7 @@ a.read.across h3 { color: var(--accent); }
   .two-col { grid-template-columns: minmax(0, 1fr); }
   .pool-rows { overflow-x: auto; }
   .pool-rows > * { min-width: 860px; }
+  .ptable th, .ptable td { padding-left: 6px; padding-right: 6px; }
 }
 /* tablets and phones */
 @media screen and (max-width: 900px) {
@@ -677,6 +678,15 @@ a.read.across h3 { color: var(--accent); }
   .dd { max-width: 100%; }
   .gun-picker { flex-wrap: wrap; }
   .score { white-space: nowrap; }
+  /* matches fit the card instead of scrolling: no Patch column (the patch groups and chip titles say it) and no replay marker;
+     long event names and the map chips wrap */
+  .match-table { overflow: hidden; }
+  .match-table > * { min-width: 0; }
+  .mt-row { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1.4fr); }
+  .mt-row > :nth-child(2), .mt-row > :nth-child(7) { display: none; }
+  .mt-row .facts > span { white-space: normal; }
+  /* players: the top agent is already in the player label, and FK−FD sums up FK / FD */
+  .roster-table :is(th, td):is(:nth-child(3), :nth-child(8)) { display: none; }
 }
 @media screen and (max-width: 600px) {
   /* phones: the team header (2-3 lines here) scrolls away with the page instead of covering a fifth of the screen */
@@ -698,4 +708,10 @@ a.read.across h3 { color: var(--accent); }
   .team-title { position: relative; }
   .team-title .patch-picker { position: static; }
   .team-title .patch-pop { left: 0; right: 0; min-width: 0; max-width: none; }
+  /* matches: two lines per row, date · opponent · series, then the map chips (the whole row opens the replay) */
+  .mt-row { grid-template-columns: 90px minmax(0, 1fr) 60px; gap: 6px 10px; padding: 10px 12px; }
+  .mt-row > :nth-child(3) { display: none; }
+  .mt-row > .mt-maps, .mt-head > :nth-child(6) { grid-column: 1 / -1; }
+  /* players: who, kills per round, damage, combat score, opening duels */
+  .roster-table :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(8), :nth-child(10), :nth-child(11)) { display: none; }
 }

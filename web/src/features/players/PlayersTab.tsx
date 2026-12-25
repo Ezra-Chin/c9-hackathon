@@ -35,7 +35,7 @@ export function PlayersTab({ team, stats, playerId }: { team: TeamFile; stats: S
         </div>
       </div>
       <div className="card ptable-wrap">
-        <table className="ptable">
+        <table className="ptable roster-table">
           <thead>
             <tr>
               <th className="l">Player</th>
