@@ -134,7 +134,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
             </div>
           )}
           {state.kind === 'error' && (
-            <div className="upload-msg bad">
+            <div className="upload-msg bad" role="alert">
               <b>Not loaded.</b> {state.message}
             </div>
           )}

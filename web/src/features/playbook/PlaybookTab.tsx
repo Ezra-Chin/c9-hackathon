@@ -164,7 +164,7 @@ function BoardList({
   const filtering = !!(q || map || side || status)
   return (
     <div className="card pb-list">
-      <input className="search pb-search" placeholder="Search boards and notes" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="search pb-search" aria-label="Search boards and notes" placeholder="Search boards and notes" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="pb-list-filters">
         <Dropdown size="sm" aria-label="Map" value={map} onChange={setMap} options={[{ value: '', label: 'All maps' }, ...maps.map((m) => ({ value: m, label: mapName(m) }))]} />
         <Dropdown<BoardSide | ''>

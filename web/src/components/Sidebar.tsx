@@ -115,6 +115,7 @@ function AddTeamModal({ myTeams, onPick, onClose }: { myTeams: string[]; onPick:
     <Modal title="Add a team" onClose={onClose}>
       <input
         className="search"
+        aria-label="Search teams"
         placeholder="Search by team, league or region (e.g. Sentinels, Game Changers BR)"
         value={q}
         onChange={(e) => setQ(e.target.value)}

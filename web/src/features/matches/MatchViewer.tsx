@@ -158,10 +158,10 @@ export function GameView({
 
           {r && (
             <div className="mv-slider">
-              <button className="mv-play" onClick={() => (shownTime >= tMax ? (setTime(tMin), setPlaying(true)) : setPlaying(!playing))}>
+              <button className="mv-play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => (shownTime >= tMax ? (setTime(tMin), setPlaying(true)) : setPlaying(!playing))}>
                 {playing ? '❚❚' : '▶'}
               </button>
-              <input type="range" min={tMin} max={tMax} step={0.5} value={shownTime} onChange={(e) => (setPlaying(false), setTime(Number(e.target.value)))} />
+              <input type="range" aria-label="Round time" aria-valuetext={shownTime >= tMax ? 'end' : clock(shownTime)} min={tMin} max={tMax} step={0.5} value={shownTime} onChange={(e) => (setPlaying(false), setTime(Number(e.target.value)))} />
               <span className="mv-clock">{shownTime >= tMax ? 'end' : clock(shownTime)}</span>
             </div>
           )}
