@@ -158,3 +158,20 @@
 .mu .mu-range { flex-wrap: wrap; gap: 6px 8px; }
 .mv-details-title .agent-icon { vertical-align: -4px; margin-right: 2px; }
 .mu-nowrap { white-space: nowrap; }
+
+/* narrow screens: the round story goes under the map and scrolls on its own */
+@media screen and (max-width: 1100px) {
+  .mv-body { grid-template-columns: minmax(0, 1fr); }
+  .mv-side { contain: none; }
+  .mv-story-card { max-height: 70vh; }
+}
+@media screen and (max-width: 900px) {
+  .mv-rounds { flex-wrap: wrap; }
+  .mv-strip { flex-basis: 100%; }
+}
+@media screen and (max-width: 600px) {
+  .mv-agents { grid-template-columns: minmax(0, 1fr); }
+  .mv-half { flex-wrap: wrap; }
+  .mv-buys { white-space: normal; }
+  .mv-details dl > div { grid-template-columns: 96px 1fr; }
+}

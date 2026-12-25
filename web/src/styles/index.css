@@ -43,7 +43,7 @@ html { scroll-padding-top: var(--sticky-top); }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--border-3); }
 ::-webkit-scrollbar-button { display: none; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--border-2) transparent; } }
-body { margin: 0; min-width: 1200px; }
+body { margin: 0; }
 button { font: inherit; color: inherit; cursor: pointer; }
 /* Recon's own checkbox everywhere (patch picker, viewer layers, callouts, playbook…): no browser default box */
 input[type='checkbox'] {
@@ -601,3 +601,64 @@ a.read.across h3 { color: var(--accent); }
 .upload-map > span:last-child { grid-column: 1 / -1; }
 .upload-map.ok > span:last-child { color: var(--good); }
 .upload-map.skip > span:last-child, .bad-text { color: var(--warm); }
+
+/* ---------- narrow screens. Desktop (> 1100px) is untouched; feature css files add their own rules at their end */
+/* small laptops: grids that need the width get it from wrapping, wide tables scroll inside their card */
+@media screen and (max-width: 1100px) {
+  .match-table { overflow-x: auto; }
+  .match-table > * { min-width: 1040px; }
+  .fc-grid { grid-template-columns: 1fr 1fr; }
+  .fc-grid > :nth-child(3) { grid-column: 1 / -1; }
+  .body { grid-template-columns: minmax(0, 1fr) 300px; }
+  .two-col { grid-template-columns: minmax(0, 1fr); }
+  .pool-rows { overflow-x: auto; }
+  .pool-rows > * { min-width: 860px; }
+}
+/* tablets and phones: the sidebar is the icon rail (App.tsx), its toggle opens the full list over the page */
+@media screen and (max-width: 900px) {
+  :root { --sticky-top: 112px; } /* the team header is 105px here */
+  .app, .app.rail { grid-template-columns: 64px minmax(0, 1fr); }
+  .app > .main { grid-column: 2; }
+  .app.nav-open .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 256px; background: var(--bg); box-shadow: var(--shadow-pop, 0 16px 40px rgba(0, 0, 0, .6)); }
+  .nav-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(5, 5, 6, .6); }
+  .main { padding: 24px 20px 36px; }
+  .team-top { margin: -24px -20px 0; padding: 12px 20px 0; }
+  .team-title { flex-wrap: wrap; row-gap: 4px; }
+  .team-report-link { padding: 8px 14px; }
+  .topnav { overflow-x: auto; scrollbar-width: none; }
+  .topnav::-webkit-scrollbar { display: none; }
+  .topnav a { flex: none; white-space: nowrap; }
+  .page-head, .map-hero { flex-wrap: wrap; align-items: flex-start; }
+  .stats, .stats.four { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .body { grid-template-columns: minmax(0, 1fr); }
+  .filters, .util-filters, .op-filters { display: flex; flex-wrap: wrap; gap: 16px 24px; }
+  .filters > .span-all, .op-sample { flex-basis: 100%; }
+  .util-filters > div:not(.span-all) + .span-all:last-child { flex-basis: 100%; }
+  .modal { max-width: calc(100vw - 24px); }
+  .modal-backdrop { padding-top: 4vh; }
+  .dd-menu, .patch-pop { max-width: calc(100vw - 24px); }
+  .dd { max-width: 100%; }
+  .gun-picker { flex-wrap: wrap; }
+  .score { white-space: nowrap; }
+}
+@media screen and (max-width: 600px) {
+  /* phones: the team header (2-3 lines here) scrolls away with the page instead of covering a fifth of the screen */
+  :root { --sticky-top: 8px; }
+  .main { padding: 16px 12px 28px; }
+  .team-top { position: static; margin: -16px -12px 0; padding: 10px 12px 0; }
+  .topnav a { padding: 10px 12px 11px; }
+  h1 { font-size: 28px; }
+  .stats, .stats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .habit-grid, .pool-grid { grid-template-columns: minmax(0, 1fr); }
+  .fc-grid { grid-template-columns: minmax(0, 1fr); }
+  .filters { padding: 14px; }
+  .dd-btn { min-width: 0; }
+  .mu-filters .seg { flex-wrap: wrap; }
+  .scope-games { overflow-x: auto; }
+  .scope-games label { min-width: 340px; }
+  .map-hero { padding: 18px; }
+  /* the patch menu opens full width under the team name, not off the right edge */
+  .team-title { position: relative; }
+  .team-title .patch-picker { position: static; }
+  .team-title .patch-pop { left: 0; right: 0; min-width: 0; max-width: none; }
+}

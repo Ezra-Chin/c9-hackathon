@@ -109,3 +109,14 @@
   .scout-sheet, .scout-panel { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .scout-map-list .sample-warn { white-space: nowrap; }
+
+/* narrow screens (screen only; the printed sheet keeps its A4 layout) */
+@media screen and (max-width: 900px) {
+  .scout-grid { grid-template-columns: minmax(0, 1fr); }
+  .scout-header, .scout-toolbar { flex-wrap: wrap; }
+  .scout-players { overflow-x: auto; }
+}
+@media screen and (max-width: 600px) {
+  .scout-sheet { padding: 14px; }
+  .scout-map-list { columns: 1; }
+}

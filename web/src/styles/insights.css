@@ -98,3 +98,20 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .callout { font-size: 10.5px; color: #bdbdc3; }
 .spot-num { width: 22px; height: 22px; font: 700 12px/22px var(--mono); box-shadow: 0 0 0 2px var(--bg); }
 
+/* narrow screens (see the end of index.css) */
+@media screen and (max-width: 1100px) {
+  .spike-grid { grid-template-columns: minmax(0, 1fr); }
+  .spike-grid .side-col { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (max-width: 900px) {
+  .op-cols { flex-wrap: wrap; }
+}
+@media screen and (max-width: 600px) {
+  .legal-page { padding: 20px 16px; }
+  .rate-row { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .aggr-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .aggr-row > :nth-child(3) { grid-column: 1 / -1; }
+  .op-cols > span { min-width: 0; }
+  .roster-row:has(> .op-cols) { flex-wrap: wrap; }
+  .roster-row > .op-cols { margin-left: auto; }
+}

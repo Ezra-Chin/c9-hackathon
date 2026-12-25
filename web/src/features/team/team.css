@@ -40,3 +40,11 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 
 /* the small-sample tag stays one piece next to a map name */
 .pool-map .sample-warn { flex: none; white-space: nowrap; }
+
+/* narrow screens: the Overview stat row and map pool (index.css has the shared rules) */
+@media screen and (max-width: 900px) {
+  .stats.four.ov-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 600px) {
+  .stats.four.ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
