@@ -8,11 +8,13 @@ pipeline/out/uploads is never written.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 import api
+import ingest
 from conftest import US, match_files
 
 REAL_UPLOADS = Path(__file__).resolve().parents[1] / "out" / "uploads"
@@ -95,3 +97,30 @@ def test_upload_duplicate_with_replace_is_accepted(empty_client, files):
 
 def test_upload_without_a_file_returns_422(empty_client):
     assert empty_client.post("/api/upload").status_code == 422
+
+
+# ---------------------------------------------------------------- the series id names a folder: no path tricks
+
+@pytest.mark.parametrize("sid", ["../../victim", "..", "a/b", "a\\b", "x" * 41, "9001 ", "<abs>", "9001\x00"])
+def test_upload_unsafe_series_id_is_rejected(empty_client, tmp_path, no_real_paths, sid):
+    victim = no_real_paths.parent / "victim"
+    victim.mkdir()
+    (victim / "keep.txt").write_text("keep")
+    sid = str(victim) if sid == "<abs>" else sid   # an absolute path: UPLOADS / "/x" is /x itself
+    ev, _ = match_files(tmp_path / "grid", sid="9001")
+    feed = ev.read_text().replace('"seriesId": "9001"', json.dumps({"seriesId": sid})[1:-1])
+    r = upload(empty_client, {"events": ("e.jsonl", feed.encode())})
+    assert r.status_code == 400 and "seriesId" in r.json()["error"], r.text
+    assert (victim / "keep.txt").read_text() == "keep"
+    assert not (no_real_paths / "uploads").exists()
+
+
+@pytest.mark.parametrize("sid", ["2841250", "abc-DEF_9", "x" * 40])
+def test_check_series_id_accepts_grid_style_ids(sid):
+    assert ingest.check_series_id(sid) == sid
+
+
+def test_load_one_checks_a_given_series_id(tmp_path):
+    ev, _ = match_files(tmp_path / "grid")
+    with pytest.raises(ingest.UploadError):
+        ingest.load_one(None, ev, None, series_id="../x")

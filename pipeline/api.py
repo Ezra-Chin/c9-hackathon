@@ -504,7 +504,9 @@ def upload(events: UploadFile = File(...), supplement: UploadFile | None = File(
             return JSONResponse({"error": f"Match {sid} is already loaded.", "exists": existing}, status_code=409)
 
         # keep the files (the database can be rebuilt from them: `make db` re-reads pipeline/out/uploads/)
-        final = UPLOADS / sid
+        final = UPLOADS / ingest.check_series_id(sid)   # sniff_events checked it; never rmtree outside uploads/
+        if final.resolve().parent != UPLOADS.resolve():
+            return JSONResponse({"error": f"Match id {sid!r} can't be used as a folder name."}, status_code=400)
         shutil.rmtree(final, ignore_errors=True)
         final.mkdir(parents=True)
         ev_final = final / _final_name(ev, f"events_{sid}_grid")
