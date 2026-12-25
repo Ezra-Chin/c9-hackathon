@@ -642,6 +642,13 @@ a.read.across h3 { color: var(--accent); }
 .upload-map.skip > span:last-child, .bad-text { color: var(--warm); }
 
 /* ---------- narrow screens. Desktop (> 1100px) is untouched; feature css files add their own rules at their end */
+/* five stat tiles (Maps, Utility, Weapons, player page) are too cramped in one row below 1200px: three on top, two wider ones
+   below, like the Overview row (team.css). Under 900px the shared 3- and 2-column rules below take over */
+@media screen and (min-width: 901px) and (max-width: 1199px) {
+  .stats:not(.four):has(> .stat:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stats:not(.four):has(> .stat:nth-child(5):last-child) > .stat { grid-column: span 2; }
+  .stats:not(.four):has(> .stat:nth-child(5):last-child) > .stat:nth-child(n + 4) { grid-column: span 3; }
+}
 /* small laptops: the sidebar is the icon rail (App.tsx), its toggle opens the full list over the page;
    grids that need the width get it from wrapping, wide tables scroll inside their card */
 @media screen and (max-width: 1100px) {
