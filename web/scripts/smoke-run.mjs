@@ -111,7 +111,7 @@ const webPort = await freePort([apiPort])
 const url = `http://localhost:${webPort}`
 const started = Date.now()
 const logFd = openSync(log, 'a')
-const stack = spawn(process.execPath, [join(web, 'scripts', 'dev.mjs'), '--port', String(webPort), '--strictPort'], {
+const stack = spawn(process.execPath, [join(web, 'scripts', 'dev.mjs'), '--port', String(webPort), '--strictPort', '--bypass-lock'], {
   cwd: web,
   detached: true,
   stdio: ['ignore', logFd, logFd],
