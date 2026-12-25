@@ -1,5 +1,6 @@
-# Recon: `docker compose up` (or `podman compose up`), then open http://localhost:8787.
+# Recon: `docker compose up` (Podman: install podman-compose, then `podman-compose up`), then open http://localhost:8787.
 # First run downloads GRID's starter data (~2 GB) and builds the database (~6 min); later runs start in seconds.
+#   docker compose down          stop it (it otherwise restarts with Docker); your data stays
 #   RECON_PORT=8790              another host port
 #   RECON_QUICK=1                quick look: download only the Cloud9 + Cloud9 GC matches (~1 min); run
 #                                again without it to download the rest

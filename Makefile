@@ -6,7 +6,7 @@ GRID_DATA_DIR ?= ../grid-data
 .PHONY: help setup data data-quick db dev api serve build check check-patches test assets docker
 
 help:
-	@echo "make docker         everything in Docker / Podman instead: docker compose up, open http://localhost:8787"
+	@echo "make docker         everything in Docker instead (or Podman + podman-compose), open http://localhost:8787"
 	@echo "make setup          create .venv, install Python + npm packages"
 	@echo "make data           download GRID's official starter data (~2 GB, ~15 min) into ../grid-data (or GRID_DATA_DIR)"
 	@echo "make data-quick     quick look: only the Cloud9 + Cloud9 GC matches (~75 MB, about a minute); make data adds the rest"
@@ -60,4 +60,6 @@ assets:
 	cd web && node scripts/fetch-assets.mjs
 
 docker:
-	@if command -v docker >/dev/null 2>&1; then docker compose up; else podman compose up; fi
+	@if command -v docker >/dev/null 2>&1; then docker compose up; \
+	elif command -v podman-compose >/dev/null 2>&1; then podman-compose up; \
+	else echo "Recon: needs Docker (Docker Desktop on Windows / Mac), or Podman with podman-compose"; exit 1; fi
