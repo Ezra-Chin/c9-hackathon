@@ -157,6 +157,8 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .seg button:disabled { color: var(--dim); cursor: default; }
 .filters { margin-top: 18px; padding: 18px 20px; display: grid; grid-template-columns: repeat(4, auto) 1fr; gap: 16px 34px; }
 .util-filters { grid-template-columns: auto auto auto 1fr; }
+/* Utility: Ability shares View's row (it used to sit alone on its own row, leaving the right of the card empty) */
+.util-filters > div:not(.span-all) + .span-all:last-child { grid-column: 2 / -1; }
 .span-all { grid-column: 1 / -1; }
 .util-row { display: flex; flex-wrap: wrap; gap: 16px 34px; }
 .util-row .seg button { white-space: nowrap; }

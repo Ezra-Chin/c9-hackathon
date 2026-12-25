@@ -80,6 +80,10 @@
 /* ---------- editor */
 .pb-editor { display: contents; }
 .pb-canvas-col { grid-area: canvas; min-width: 0; }
+/* the left column (list + details + data cards) is taller than the board: the board rides along while the coach
+   scrolls it, instead of leaving an empty band below the map. Only the map / side row (85px) slides under the sticky
+   team header, so the toolbar and the whole map (100vh - 190px) stay on screen */
+.pb-layout .pb-canvas-col { position: sticky; top: calc(var(--sticky-top) - 85px); }
 .pb-layout .pb-panel { grid-area: panel; min-width: 0; }
 .pb-board-head { position: relative; display: flex; gap: 14px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
 .pb-board-head .filter-label { margin-bottom: 5px; }
