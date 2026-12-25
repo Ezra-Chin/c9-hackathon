@@ -67,9 +67,9 @@
 
 .pb-status { font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); color: var(--muted); }
 .pb-status.st-practising { color: var(--warm); border-color: #6b4a14; }
-.pb-status.st-ready { color: #52e6b6; border-color: #1d5a47; }
+.pb-status.st-ready { color: var(--good); border-color: var(--good-line); }
 .pb-status-seg button.on.st-practising { background: var(--warm); border-color: var(--warm); }
-.pb-status-seg button.on.st-ready { background: #52e6b6; border-color: #52e6b6; }
+.pb-status-seg button.on.st-ready { background: var(--good); border-color: var(--good); }
 
 .pb-first { padding: 26px 28px; }
 .pb-first h3 { font: 600 18px var(--display); margin: 0 0 6px; }
@@ -88,7 +88,7 @@
 /* fixed width at the row's end so changing text never reflows the header */
 .pb-save { position: absolute; right: 0; bottom: 8px; max-width: 40%; white-space: nowrap; font: 500 11.5px var(--mono); color: var(--dim); text-align: right; pointer-events: none; }
 .pb-save.bad { pointer-events: auto; }
-.pb-save.saved { color: #52e6b6; transition: opacity .6s ease; }
+.pb-save.saved { color: var(--good); transition: opacity .6s ease; }
 .pb-save.hide { opacity: 0; }
 .pb-save.saving, .pb-save.pending { color: #ffd27a; }
 .pb-save.bad { color: #ffc9bd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -215,7 +215,7 @@
 .pb-notes:focus { border-color: var(--accent); }
 .pb-checklist { display: flex; flex-direction: column; gap: 3px; }
 .pb-step { display: flex; gap: 6px; align-items: center; }
-.pb-step input[type='checkbox'] { accent-color: #52e6b6; margin: 0; }
+.pb-step input[type='checkbox'] { accent-color: var(--good); margin: 0; }
 .pb-step input:not([type]) { flex: 1; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; font-size: 13px; padding: 3px 6px; outline: none; }
 .pb-step input:not([type]):focus { border-color: var(--border); background: var(--panel-2); }
 .pb-step.done input:not([type]) { color: var(--dim); text-decoration: line-through; }

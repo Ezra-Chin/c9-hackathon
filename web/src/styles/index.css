@@ -495,7 +495,7 @@ a.read.across h3 { color: var(--accent); }
 .scope-games .sg-score { text-align: right; }
 .scope-games .sg-opp { overflow: hidden; text-overflow: ellipsis; }
 .scope-games .sg-w, .scope-games .sg-l { text-align: center; font: 700 11.5px var(--mono); }
-.scope-games .sg-w { color: #52e6b6; } .scope-games .sg-l { color: #ff8a7a; }
+.scope-games .sg-w { color: var(--good); } .scope-games .sg-l { color: var(--warm); }
 .filter-label .mv-mini { margin-left: 8px; }
 .rt-sample { font-size: 13px; color: var(--text); margin: 0 0 10px; }
 .rt-sample .dim { color: var(--dim); }
