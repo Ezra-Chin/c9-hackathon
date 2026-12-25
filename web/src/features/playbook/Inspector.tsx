@@ -132,10 +132,10 @@ export function Inspector({
         </label>
       )}
       {item.kind === 'text' && (
-        <input ref={textRef} className="pb-text-input" value={item.text} maxLength={80} {...live} onChange={(e) => p({ text: e.target.value }, false)} />
+        <input ref={textRef} className="pb-text-input" aria-label="Text" value={item.text} maxLength={80} {...live} onChange={(e) => p({ text: e.target.value }, false)} />
       )}
       {item.kind === 'zone' && (
-        <input className="pb-text-input" placeholder="label (optional)" value={item.label ?? ''} maxLength={40} {...live} onChange={(e) => p({ label: e.target.value }, false)} />
+        <input className="pb-text-input" aria-label="Label" placeholder="label (optional)" value={item.label ?? ''} maxLength={40} {...live} onChange={(e) => p({ label: e.target.value }, false)} />
       )}
       <button className="pb-del" onClick={onDelete} title="Delete (Del)">
         Delete
