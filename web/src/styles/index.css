@@ -639,8 +639,13 @@ a.read.across h3 { color: var(--accent); }
 .upload-map.skip > span:last-child, .bad-text { color: var(--warm); }
 
 /* ---------- narrow screens. Desktop (> 1100px) is untouched; feature css files add their own rules at their end */
-/* small laptops: grids that need the width get it from wrapping, wide tables scroll inside their card */
+/* small laptops: the sidebar is the icon rail (App.tsx), its toggle opens the full list over the page;
+   grids that need the width get it from wrapping, wide tables scroll inside their card */
 @media screen and (max-width: 1100px) {
+  .app, .app.rail { grid-template-columns: 64px minmax(0, 1fr); }
+  .app > .main { grid-column: 2; }
+  .app.nav-open .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 256px; background: var(--bg); box-shadow: var(--shadow-pop); }
+  .nav-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(5, 5, 6, .6); }
   .match-table { overflow-x: auto; }
   .match-table > * { min-width: 862px; }
   .fc-grid { grid-template-columns: 1fr 1fr; }
@@ -650,13 +655,9 @@ a.read.across h3 { color: var(--accent); }
   .pool-rows { overflow-x: auto; }
   .pool-rows > * { min-width: 860px; }
 }
-/* tablets and phones: the sidebar is the icon rail (App.tsx), its toggle opens the full list over the page */
+/* tablets and phones */
 @media screen and (max-width: 900px) {
   :root { --sticky-top: 112px; } /* the team header is 105px here */
-  .app, .app.rail { grid-template-columns: 64px minmax(0, 1fr); }
-  .app > .main { grid-column: 2; }
-  .app.nav-open .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 256px; background: var(--bg); box-shadow: var(--shadow-pop); }
-  .nav-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(5, 5, 6, .6); }
   .main { padding: 24px 20px 36px; }
   .team-top { margin: -24px -20px 0; padding: 12px 20px 0; }
   .team-title { flex-wrap: wrap; row-gap: 4px; }

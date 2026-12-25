@@ -20,7 +20,7 @@ export default function App() {
   // first-launch tour; while it points into the sidebar the sidebar opens (without changing the saved choice)
   const tour = useTour()
   const [tourSidebar, setTourSidebar] = useState(false)
-  // phones / tablets (<= 900px): the sidebar is always the icon rail; its toggle opens the full list over the page
+  // phones / tablets / small laptops (<= 1100px): the sidebar is always the icon rail; its toggle opens the full list over the page
   const narrow = useNarrow()
   const [navOpen, setNavOpen] = useState(false)
   const collapsed = narrow ? !navOpen && !tourSidebar : sidebar.collapsed && !tourSidebar
@@ -99,8 +99,8 @@ export default function App() {
   )
 }
 
-const NARROW = '(max-width: 900px)'
-/** true on phone / tablet widths (the sidebar becomes an icon rail with an overlay list) */
+const NARROW = 'screen and (max-width: 1100px)'
+/** true on phone / tablet / small laptop widths (the sidebar becomes an icon rail with an overlay list) */
 function useNarrow() {
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
   useEffect(() => {
