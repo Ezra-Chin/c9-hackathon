@@ -49,14 +49,6 @@ has its own URL, and **Upload match** adds new GRID match files. Full list: [doc
 **Everything runs on your own computer, nothing is online:** the website asks a small local Python API, which works
 every number out live from one DuckDB database file ([docs/architecture.md](docs/architecture.md)).
 
-![Cloud9 GC overview: record, top habits and map pool](docs/screenshots/overview.png)
-
-| Utility: where Cypher sets up on Haven | Match Viewer: round by round |
-|---|---|
-| ![Utility tab](docs/screenshots/utility.png) | ![Match Viewer](docs/screenshots/match-viewer.png) |
-| **Weapons: every Operator kill on Haven** | **Maps: first contact on Haven** |
-| ![Weapons tab](docs/screenshots/weapons.png) | ![Map page](docs/screenshots/maps.png) |
-
 ## Built with JetBrains
 - **PyCharm** is the one IDE for the whole project: the Python data pipeline (`pipeline/`) and the TypeScript / React
   web app (`web/`). The project files are committed in [`.idea/`](.idea), so it opens ready to go: the `.venv`
@@ -120,7 +112,7 @@ More: [pipeline/README.md](pipeline/README.md), [web/README.md](web/README.md), 
 - The Docker image holds code only (`.dockerignore` keeps data out). The data is downloaded and the database built at
   first run, into Docker volumes on your machine, and the port is published on 127.0.0.1 only. The image is never
   published.
-- Screenshots in `docs/screenshots/` are outputs of the project, shown for judging.
+- No screenshots of GRID stats are kept in the repo; the demo video shows the app.
 - Map and agent art and callouts: [valorant-api.com](https://valorant-api.com) (the copy in `pipeline/ref/` is public
   data, not GRID).
 - Code: MIT, see [LICENSE](LICENSE). The GRID data is **not** covered by it: it stays under GRID's own licence.

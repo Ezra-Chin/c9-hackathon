@@ -1,7 +1,5 @@
 # Recon features, tab by tab
 
-![Players tab: agent first, then player](screenshots/players.png)
-
 A coach keeps a list of teams in the left sidebar ("My teams", saved in the browser; starts with Cloud9 and
 Cloud9 GC) and can add any of the 160 teams in the data with "+ Add team". Clicking a team opens its page, with a
 top nav bar and breadcrumbs (e.g. `Cloud9 GC › Matches › vs HIMMERS › Map 1: Abyss › Round 7`):
