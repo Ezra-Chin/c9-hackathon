@@ -24,6 +24,7 @@
   --warm: #ff8a3a;      /* losses, heat mid tones: orange (8.3:1) */
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --sticky-top: 120px;  /* the sticky team header (.team-top, 113px) + a little room */
   font: 15px/1.5 'Inter', system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -33,6 +34,8 @@
 * { box-sizing: border-box; }
 /* always keep room for the scrollbar, so the header doesn't jump between short and long pages */
 html { scrollbar-gutter: stable; }
+/* keyboard focus and anchor jumps (#spike) stop below the sticky team header instead of under it */
+html { scroll-padding-top: var(--sticky-top); }
 /* one thin, dark scrollbar for the page and every scroll area (team list, menus, modals) instead of the gray browser default */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }

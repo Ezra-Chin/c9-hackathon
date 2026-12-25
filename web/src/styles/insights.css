@@ -31,8 +31,6 @@
 .sub-h { margin: 16px 0 2px; font-size: 14px; }
 .bar { position: relative; }
 .bar .vs-tick { top: -3px; }
-.stats { scroll-margin-top: 120px; }
-#spike { scroll-margin-top: 120px; }
 
 /* ---------- weapons: timing and aggression */
 .aggr-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
