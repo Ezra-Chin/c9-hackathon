@@ -88,6 +88,10 @@ function parseHash(): Route {
     history.replaceState(null, '', `#/${[kind, id, tab, ...rest].map(encodeURIComponent).join('/')}${queryPart ? `?${queryPart}` : ''}`)
   }
   const validTab = TABS.some((t) => t.id === tab) || tab === 'scouting' ? (tab as Tab) : 'overview'
+  if (tab && validTab !== tab && kind === 'team' && id) {
+    // unknown tab (#/team/79/foobar): the URL says Overview too, so the tab bar and links agree
+    history.replaceState(null, '', `#/team/${encodeURIComponent(id)}${queryPart ? `?${queryPart}` : ''}`)
+  }
   const query = Object.fromEntries(new URLSearchParams(queryPart))
   return kind === 'team' && id
     ? { teamId: id, tab: validTab, path: validTab === tab ? rest.filter(Boolean) : [], query }
