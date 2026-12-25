@@ -12,6 +12,8 @@ npm run dev:web     # only the website (when the API already runs, e.g. PyCharm'
 npm run api         # only the API
 npm run check       # type-check (tsc -b) + lint (oxlint)
 npm run check:patches   # with Recon running: every patch added up == the All numbers, for every team
+npm run check:smoke     # with Recon running: key pages in headless Chrome (no error text, overflow, console errors)
+                        # (RECON_URL=http://localhost:5176 for another port, CHROME=/path if Chrome isn't found)
 npm run build       # production build in dist/ (code only, no data); `make serve` serves it from the API
 npm run preview     # serve the production build with Vite (needs the API running)
 ```
