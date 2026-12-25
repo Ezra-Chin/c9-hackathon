@@ -152,6 +152,88 @@ def test_upload_far_over_the_cap_is_rejected_before_reading(empty_client, no_rea
     assert saved == []
 
 
+def _multipart(parts: list[tuple[str, str | None, bytes]], boundary: str = "reconTestBoundary") -> tuple[bytes, dict]:
+    body = b""
+    for name, filename, data in parts:
+        fn = f'; filename="{filename}"' if filename is not None else ""
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"{fn}\r\n\r\n'.encode() + data + b"\r\n"
+    return body + f"--{boundary}--\r\n".encode(), {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+
+
+@pytest.fixture()
+def disk_spy(monkeypatch):
+    """Every byte api writes into an upload temp folder, measured when the folder is removed."""
+    seen: list[dict] = []
+    real = api.shutil.rmtree
+
+    def rmtree(path, *a, **kw):
+        path = Path(path)
+        if path.name.startswith(".upload-") and path.exists():
+            seen.append({p.name: p.stat().st_size for p in path.iterdir()})
+        return real(path, *a, **kw)
+    monkeypatch.setattr(api.shutil, "rmtree", rmtree)
+    return seen
+
+
+@pytest.fixture()
+def spool_spy(monkeypatch):
+    """Bytes Starlette's own form parser spools to temp files (the whole body, before any cap ran, until now)."""
+    import starlette.formparsers as fp
+    written = [0]
+
+    class Counting(fp.SpooledTemporaryFile):
+        def write(self, data):
+            written[0] += len(data)
+            return super().write(data)
+    monkeypatch.setattr(fp, "SpooledTemporaryFile", Counting)
+    return written
+
+
+@pytest.mark.parametrize("field", ["events", "supplement"])
+def test_upload_over_the_cap_is_stopped_while_streaming(empty_client, files, no_real_paths, monkeypatch, disk_spy, spool_spy, field):
+    """A chunked body (no Content-Length, so the early check can't help): the file stops at the cap on disk."""
+    monkeypatch.setattr(api, "UPLOAD_MAX_MB", 1)
+    cap = 1 << 20
+    parts = [("events", "e.jsonl", files["events"][1] if field == "supplement" else b"x" * (6 * cap)),
+             ("supplement", "s.jsonl", b"y" * (6 * cap)), ("replace", None, b"true")]
+    body, headers = _multipart(parts)
+
+    def chunks():                    # 64 KB at a time, like a socket
+        for i in range(0, len(body), 64 << 10):
+            yield body[i:i + (64 << 10)]
+    r = empty_client.post("/api/upload", content=chunks(), headers=headers)
+    assert r.status_code == 413 and "too big" in r.json()["error"] and "1 MB" in r.json()["error"]
+    assert len(disk_spy) == 1                                          # the one temp folder, removed
+    assert all(size <= cap for size in disk_spy[0].values()), disk_spy  # never more than the cap on disk
+    assert sum(disk_spy[0].values()) <= 2 * cap
+    assert spool_spy == [0]                                             # nothing spooled elsewhere first
+    assert list(no_real_paths.iterdir()) == []                          # no leftover temp folder, no uploads/
+
+
+def test_upload_streamed_form_loads_with_replace(empty_client, files, no_real_paths):
+    body, headers = _multipart([("events", "e.jsonl", files["events"][1]), ("supplement", "s.jsonl", files["supplement"][1]),
+                                ("replace", None, b"false")])
+    assert empty_client.post("/api/upload", content=iter([body]), headers=headers).status_code == 200
+    assert empty_client.post("/api/upload", content=iter([body]), headers=headers).status_code == 409
+    body, headers = _multipart([("events", "e.jsonl", files["events"][1]), ("replace", None, b"true")])
+    r = empty_client.post("/api/upload", content=iter([body]), headers=headers)
+    assert r.status_code == 200 and r.json()["replaced"] is True and r.json()["has_supplement"] is False
+    assert not list(no_real_paths.glob(".upload-*"))                    # temp folders gone
+
+
+def test_upload_broken_multipart_is_rejected(empty_client, no_real_paths):
+    r = empty_client.post("/api/upload", content=b"--b\r\nnot a header line\r\n\r\nzzz",
+                          headers={"Content-Type": "multipart/form-data; boundary=b"})
+    assert r.status_code in (400, 422)
+    assert list(no_real_paths.iterdir()) == []
+
+
+def test_upload_not_a_form_returns_422(empty_client, no_real_paths):
+    r = empty_client.post("/api/upload", json={"events": "x"})
+    assert r.status_code == 422 and r.json()["error"]
+    assert list(no_real_paths.iterdir()) == []
+
+
 def test_upload_under_the_cap_still_loads(empty_client, files, monkeypatch):
     monkeypatch.setattr(api, "UPLOAD_MAX_MB", 1)
     assert upload(empty_client, files).status_code == 200
