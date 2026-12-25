@@ -3,13 +3,13 @@
 .tour-block { position: fixed; pointer-events: auto; }
 .tour-block.dim { background: rgba(5, 5, 6, .72); }
 .tour-spot {
-  position: fixed; border-radius: 10px; pointer-events: none;
+  position: fixed; border-radius: var(--r-lg); pointer-events: none;
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(5, 5, 6, .72);
 }
 .tour-pop {
   position: fixed; width: 330px; max-width: calc(100vw - 24px); pointer-events: auto;
-  background: var(--panel); border: 1px solid var(--accent-line); border-radius: 12px; padding: 12px 16px 12px;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
+  background: var(--panel); border: 1px solid var(--accent-line); border-radius: var(--r-lg); padding: 12px 16px 12px;
+  box-shadow: var(--shadow-pop);
 }
 .tour-pop.centred { width: 390px; }
 /* a lit modal with no room around it slides right, so the card fits on its left */
@@ -19,20 +19,20 @@
 .tour-chapter span { color: var(--dim); }
 .tour-chapter:hover { color: var(--text); }
 .tour-count { font: 500 11px var(--mono); color: var(--dim); white-space: nowrap; }
-.tour-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin: 6px 0 2px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); }
-.tour-menu button { display: flex; justify-content: space-between; gap: 6px; background: none; border: none; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; color: var(--muted); text-align: left; }
+.tour-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin: 6px 0 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); }
+.tour-menu button { display: flex; justify-content: space-between; gap: 6px; background: none; border: none; border-radius: var(--r-sm); padding: var(--s1) 8px; font-size: 12.5px; color: var(--muted); text-align: left; }
 .tour-menu button:hover, .tour-menu button.on { background: var(--panel); color: var(--text); }
 .tour-menu button.on { box-shadow: inset 2px 0 0 var(--accent); }
 .tour-pop h2 { font: 600 17px var(--display); margin: 6px 0 0; }
 .tour-pop p { margin: 6px 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .tour-try { color: var(--accent); }
 .tour-bar { display: flex; gap: 3px; margin-bottom: 12px; }
-.tour-bar span { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; cursor: pointer; }
+.tour-bar span { height: 4px; border-radius: var(--r-pill); background: var(--border); overflow: hidden; cursor: pointer; }
 .tour-bar i { display: block; height: 100%; background: var(--accent); }
 .tour-actions { display: flex; align-items: center; gap: 8px; }
 .tour-fill { flex: 1; }
 .tour-actions .primary { padding: 8px 16px; }
-.tour-skip, .tour-back { background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; color: var(--muted); font-size: 13px; }
+.tour-skip, .tour-back { background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: var(--s2) 10px; color: var(--muted); font-size: 13px; }
 .tour-back { border-color: var(--border); color: var(--text); }
 .tour-skip:hover, .tour-back:hover { color: var(--text); background: var(--panel-2); }
 .tour-pop button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -40,7 +40,7 @@
 @keyframes tour-wait { to { opacity: 1; } }
 
 /* sidebar "Tour" button (replay), sits just above the Terms / Privacy footer */
-.tour-btn { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; border: none; background: none; color: var(--muted); font-size: 13px; text-align: left; }
+.tour-btn { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r-md); border: none; background: none; color: var(--muted); font-size: 13px; text-align: left; }
 .tour-btn:hover { background: var(--panel); color: var(--text); }
 .tour-btn + .legal { margin-top: 0; padding-top: 6px; }
-.sidebar.collapsed .tour-btn { justify-content: center; padding: 9px 0; }
+.sidebar.collapsed .tour-btn { justify-content: center; padding: var(--s2) 0; }

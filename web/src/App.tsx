@@ -20,7 +20,17 @@ export default function App() {
   // first-launch tour; while it points into the sidebar the sidebar opens (without changing the saved choice)
   const tour = useTour()
   const [tourSidebar, setTourSidebar] = useState(false)
-  const collapsed = sidebar.collapsed && !tourSidebar
+  // phones / tablets (<= 900px): the sidebar is always the icon rail; its toggle opens the full list over the page
+  const narrow = useNarrow()
+  const [navOpen, setNavOpen] = useState(false)
+  const collapsed = narrow ? !navOpen && !tourSidebar : sidebar.collapsed && !tourSidebar
+  const overlay = narrow && !collapsed
+  useEffect(() => {
+    if (!overlay) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [overlay])
   const demoTeam = ids.includes('79') ? '79' : (ids[0] ?? null) // Cloud9 when it's on the list
   const tourPlan = useMemo(() => (tour.active ? tourSteps(demoTeam) : null), [tour.active, demoTeam])
 
@@ -56,13 +66,14 @@ export default function App() {
   }
 
   return (
-    <div ref={appRef} className={collapsed ? 'app rail' : 'app'}>
+    <div ref={appRef} className={`app${collapsed ? ' rail' : ''}${overlay ? ' nav-open' : ''}`}>
       {/* switching team keeps the tab, but not the sub-page (that match/map/player belongs to the old team) */}
       <Sidebar
         collapsed={collapsed}
-        onToggle={sidebar.toggle}
+        onToggle={narrow ? () => setNavOpen((o) => !o) : sidebar.toggle}
         onTour={tour.start}
-        myTeams={ids} activeId={route.teamId} onOpen={(id) => go(id, route.tab)} onAdd={add} onRemove={removeTeam} />
+        myTeams={ids} activeId={route.teamId} onOpen={(id) => { setNavOpen(false); go(id, route.tab) }} onAdd={add} onRemove={removeTeam} />
+      {overlay && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
       <main className="main">
         {legal ? (
           <LegalPage doc={legal} />
@@ -78,4 +89,17 @@ export default function App() {
       {tourPlan && <Tour steps={tourPlan.steps} ctx={tourPlan.ctx} onSidebar={setTourSidebar} onClose={tour.close} />}
     </div>
   )
+}
+
+const NARROW = '(max-width: 900px)'
+/** true on phone / tablet widths (the sidebar becomes an icon rail with an overlay list) */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    const m = window.matchMedia(NARROW)
+    const on = () => setNarrow(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return narrow
 }

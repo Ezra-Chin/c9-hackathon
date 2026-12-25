@@ -2,7 +2,7 @@
 .spike-rates { display: grid; }
 .spike-rate {
   display: grid; grid-template-columns: 112px minmax(40px, 1fr) 36px 72px; gap: 8px; align-items: center;
-  padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px;
+  padding: var(--s2) 0; border-top: 1px solid var(--border); font-size: 13px;
 }
 .spike-rates.tags .spike-rate { grid-template-columns: 112px minmax(40px, 1fr) 36px 72px 84px; }
 .spike-rate:first-child { border-top: none; }
@@ -28,3 +28,16 @@
 
 /* First contact: the two heatmaps and the zone list (top 5) end on one line */
 .section > .fc-grid { align-items: stretch; }
+
+/* narrow screens (see the end of index.css) */
+@media screen and (max-width: 900px) {
+  .map-lists { grid-template-columns: minmax(0, 1fr); }
+  .map-comps { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .map-results { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
+  .spike-defense .spike-rates { grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); }
+}
+@media screen and (max-width: 600px) {
+  .spike-rate, .spike-rates.tags .spike-rate { grid-template-columns: 92px minmax(40px, 1fr) 36px 64px; }
+  .spike-rates.tags .spike-rate .vs-tag { grid-column: 2 / -1; }
+  .map-comps .roster-row { flex-wrap: wrap; }
+}
