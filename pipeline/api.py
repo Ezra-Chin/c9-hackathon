@@ -43,6 +43,7 @@ import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import duckdb
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -414,6 +415,33 @@ async def upload_size_cap(request, call_next):
             async for _ in request.stream():
                 pass
             return _too_big()
+    return await call_next(request)
+
+
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# More hosts allowed to write (comma-separated), e.g. when the app is opened from another machine on the LAN.
+EXTRA_HOSTS = {h.strip().lower() for h in os.environ.get("RECON_ALLOWED_HOSTS", "").split(",") if h.strip()}
+
+
+def origin_ok(origin: str | None) -> bool:
+    """No Origin (curl, scripts, tests) is fine; a browser's must be this computer (any port)."""
+    if origin is None:
+        return True
+    try:
+        parts = urlsplit(origin)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and (host in LOCAL_HOSTS or host in EXTRA_HOSTS)
+
+
+@app.middleware("http")
+async def local_origin_only(request, call_next):
+    """Writes (upload, playbook boards) only from a page served on this computer: otherwise any website open
+    in the browser could POST to 127.0.0.1 and load files or change boards. Reads stay open."""
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not origin_ok(request.headers.get("origin")):
+        return JSONResponse({"error": "Recon only accepts changes from its own page on this computer "
+                                      "(open it at http://localhost)."}, status_code=403)
     return await call_next(request)
 
 
