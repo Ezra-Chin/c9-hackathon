@@ -209,7 +209,7 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
   const open = !!spot && !!step.interactive // let clicks through the lit area
   return createPortal(
     <div className="tour">
-      {spot ? <Blockers spot={spot} open={open} /> : <div className="tour-block dim" style={{ inset: 0 }} />}
+      {spot ? <Blockers spot={spot} open={open} /> : <div className="tour-block dim full" />}
       {spot && <div className="tour-spot" style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }} />}
       <div
         ref={popRef}

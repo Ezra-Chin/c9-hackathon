@@ -91,6 +91,9 @@
 .mv-shape { display: inline-block; width: 10px; height: 10px; margin-right: var(--s1); vertical-align: -1px; border: 1.5px solid #0a0a0b; }
 .mv-shape.circle { border-radius: 50%; }
 .mv-shape.diamond { transform: rotate(45deg) scale(.9); }
+.mv-shape.plant { background: #ff9a3c; }   /* same colours as the plant / defuse marks on the map (MatchMap.tsx) */
+.mv-shape.defuse { background: #52e6b6; }
+.lede.mv-loading { margin-top: 20px; }
 .mv-ring { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px dashed var(--muted); vertical-align: -2px; }
 .mv-x { color: var(--text); }
 

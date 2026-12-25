@@ -368,13 +368,13 @@ function OpeningSection({ profile }: { profile: PlayerProfile }) {
       <div className="section-head">
         <h2>How they open rounds</h2>
       </div>
-      <section className="stats four" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      <section className="stats four stats-three">
         <Stat k="First kills" v={o.fk} sub={`${pctText(o.fk_pct)} of ${plural(o.rounds, 'round')}`} tone="accent" />
         <Stat k="First deaths" v={o.fd} sub={`${pctText(o.fd_pct)} of ${plural(o.rounds, 'round')}`} tone="warm" />
         <Stat k="Net (FK − FD)" v={signed(o.net)} tone={o.net >= 0 ? 'accent' : 'warm'} />
       </section>
 
-      <div className="card ptable-wrap" style={{ marginTop: 16 }}>
+      <div className="card ptable-wrap opening-table">
         <table className="ptable">
           <thead>
             <tr>

@@ -30,8 +30,8 @@ export function ApiDown() {
 export function NoData() {
   const upload = useUpload()
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-      <div className="card empty" style={{ maxWidth: 640, width: '100%' }}>
+    <main className="no-data">
+      <div className="card empty">
         <h3>No matches in the database yet</h3>
         <p>
           Recon's data is built on your machine from the GRID hackathon data, so it isn't in the repo. Stop Recon (Ctrl+C), then from the repo root,
