@@ -96,7 +96,7 @@ input[type='checkbox']:disabled:hover { border-color: var(--border-3); }
 .nav-label { font: 500 11px var(--mono); letter-spacing: .12em; color: var(--muted); padding: 14px 10px 6px; }
 .empty-teams { color: var(--dim); font-size: 13px; padding: 4px 10px 8px; }
 .team-item { position: relative; display: flex; align-items: center; border-radius: var(--r-md); border: 1px solid transparent; }
-.team-item:hover { background: var(--panel); }
+.team-item:is(:hover, :focus-within) { background: var(--panel); }
 .team-item.active { background: var(--accent-bg); border-color: var(--accent-line); }
 .team-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: none; border: none; text-align: left; }
 .team-badge { flex: none; width: 30px; height: 30px; border-radius: var(--r-sm); background: var(--panel-2); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 10.5px/1 var(--mono); letter-spacing: -.03em; color: var(--accent); white-space: nowrap; }
@@ -105,10 +105,17 @@ input[type='checkbox']:disabled:hover { border-color: var(--border-3); }
 .team-text { display: flex; flex-direction: column; min-width: 0; }
 .team-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .team-meta { color: var(--dim); font-size: 11.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.team-remove { visibility: hidden; position: absolute; right: 1px; top: 1px; bottom: 1px; border-radius: 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0; border: none; color: var(--dim); font-size: 18px; padding: 0 10px 0 22px; background: linear-gradient(90deg, transparent, var(--panel) 40%); }
+.team-remove { opacity: 0; pointer-events: none; position: absolute; right: 1px; top: 1px; bottom: 1px; border-radius: 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0; border: none; color: var(--dim); font-size: 18px; padding: 0 10px 0 22px; background: linear-gradient(90deg, transparent, var(--panel) 40%); }
 .team-item.active .team-remove { background: linear-gradient(90deg, transparent, var(--accent-bg) 40%); }
-.team-item:hover .team-remove { visibility: visible; }
+.team-item:is(:hover, :focus-within) .team-remove { opacity: 1; pointer-events: auto; }
 .team-remove:hover { color: var(--hot); }
+/* touch screens have no hover: the × stays visible, as its own dim 40px target at the row's end next to the name
+   (never on top of it), so tapping a team opens it and only a deliberate tap on the × removes it */
+@media (hover: none) {
+  .team-remove { opacity: .7; pointer-events: auto; position: static; flex: none; align-self: stretch; width: 40px; padding: 0; background: none; }
+  .team-item.active .team-remove { background: none; }
+  .team-open { padding-right: var(--s1); }
+}
 .add-team { margin-top: 6px; padding: var(--s2) 12px; border-radius: var(--r-md); border: 1px dashed var(--accent-line); background: none; color: var(--accent); text-align: left; font-weight: 500; }
 .add-team:hover { background: var(--accent-soft); }
 
@@ -425,7 +432,8 @@ button:disabled { cursor: not-allowed; }
 
 /* matches: history table */
 .match-table { margin-top: 4px; overflow: hidden; }
-.mt-row { display: grid; grid-template-columns: 110px 74px minmax(180px, 1.2fr) minmax(140px, 1fr) 90px minmax(260px, 1.6fr) 70px; gap: 14px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text); }
+/* fits the 928px card at 1280 with the sidebar open (minimums add up to 862px): long event / opponent names and the map chips wrap */
+.mt-row { display: grid; grid-template-columns: 92px 56px minmax(150px, 1.2fr) minmax(120px, 1fr) 76px minmax(200px, 1.6fr) 64px; gap: var(--s3); align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text); }
 .mt-row:hover { text-decoration: none; background: var(--panel-2); }
 .mt-head { border-top: none; font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .mt-head:hover { background: none; }
@@ -620,7 +628,7 @@ a.read.across h3 { color: var(--accent); }
 /* small laptops: grids that need the width get it from wrapping, wide tables scroll inside their card */
 @media screen and (max-width: 1100px) {
   .match-table { overflow-x: auto; }
-  .match-table > * { min-width: 1040px; }
+  .match-table > * { min-width: 862px; }
   .fc-grid { grid-template-columns: 1fr 1fr; }
   .fc-grid > :nth-child(3) { grid-column: 1 / -1; }
   .body { grid-template-columns: minmax(0, 1fr) 300px; }

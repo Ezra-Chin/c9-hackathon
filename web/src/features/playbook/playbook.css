@@ -82,7 +82,8 @@
 .pb-canvas-col { grid-area: canvas; min-width: 0; }
 /* the left column (list + details + data cards) is taller than the board: the board rides along while the coach
    scrolls it, instead of leaving an empty band below the map. Only the map / side row (85px) slides under the sticky
-   team header, so the toolbar and the whole map (100vh - 190px) stay on screen */
+   team header, so the toolbar and the whole map stay on screen. At the bottom of the page the column must still fit
+   above the .main bottom padding (48px), or the layout's end pushes the toolbar under the header: see .pb-map */
 .pb-layout .pb-canvas-col { position: sticky; top: calc(var(--sticky-top) - 85px); }
 .pb-layout .pb-panel { grid-area: panel; min-width: 0; }
 .pb-board-head { position: relative; display: flex; gap: 14px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
@@ -172,7 +173,9 @@
 .pb-map-frame { padding: 14px 48px; border: 1px solid var(--border); border-radius: var(--r-md); background: #0a0a0b; overflow: hidden; }
 /* the minimap square sits inset in the frame: callout names at the map's edge (up to ~45px
    past it, e.g. Icebox's Defender Side Spawn) spill into the side margin instead of being cut */
-.pb-map { user-select: none; max-width: calc(100vh - 190px); margin: 0 auto; overflow: visible; border: none; border-radius: 0; background: none; }
+/* tallest board column that fits: 100vh - sticky top (--sticky-top - 85px) - board head (84px) - toolbar (58px)
+   - frame padding (30px) - .main bottom padding (48px), 1px spare */
+.pb-map { user-select: none; max-width: calc(100vh - var(--sticky-top) - 136px); margin: 0 auto; overflow: visible; border: none; border-radius: 0; background: none; }
 .pb-map .pb-layers, .pb-map .pb-layer { position: absolute; inset: 0; pointer-events: none; }
 .pb-map .pb-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pb-layer-spot {
@@ -314,6 +317,7 @@
 @media screen and (max-width: 1100px) {
   .pb-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'list' 'canvas' 'panel'; }
   .pb-layout .pb-canvas-col { position: static; }
+  .pb-map { max-width: calc(100vh - 190px); } /* not sticky here, so no room to keep under it */
   .pb-list { max-height: 320px; }
 }
 @media screen and (max-width: 900px) {

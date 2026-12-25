@@ -41,10 +41,15 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 /* the small-sample tag stays one piece next to a map name */
 .pool-map .sample-warn { flex: none; white-space: nowrap; }
 
-/* narrow screens: the Overview stat row and map pool (index.css has the shared rules) */
-@media screen and (max-width: 900px) {
-  .stats.four.ov-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* narrow screens: the Overview stat row and map pool (index.css has the shared rules).
+   Small laptops and tablets: five tiles are too cramped in one row (under ~160px each with the sidebar open), so
+   three on top and two wider ones below. 1199px, not the shared 1100px: 1101-1199 is just as tight */
+@media screen and (max-width: 1199px) {
+  .stats.four.ov-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ov-stats > .stat { grid-column: span 2; }
+  .ov-stats > .stat:nth-child(n + 4) { grid-column: span 3; }
 }
 @media screen and (max-width: 600px) {
   .stats.four.ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-stats > .stat, .ov-stats > .stat:nth-child(n + 4) { grid-column: auto; }
 }
