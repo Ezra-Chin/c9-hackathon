@@ -1,12 +1,14 @@
 # Recon: one-command setup / database / run. Needs python3, node + npm, and the GRID data in ../grid-data (or
 # GRID_DATA_DIR) for `make db`. Everything derived from GRID stays in pipeline/out/ (git-ignored, never committed).
 PY := .venv/bin/python
+GRID_DATA_DIR ?= ../grid-data
 
-.PHONY: help setup db dev api serve build check check-patches test assets docker
+.PHONY: help setup data db dev api serve build check check-patches test assets docker
 
 help:
 	@echo "make docker         everything in Docker / Podman instead: docker compose up, open http://localhost:8787"
 	@echo "make setup          create .venv, install Python + npm packages"
+	@echo "make data           download GRID's official starter data (~2 GB, ~15 min) into ../grid-data (or GRID_DATA_DIR)"
 	@echo "make db             load the GRID data into pipeline/out/recon.duckdb (~6 min the first time, then only new matches)"
 	@echo "make dev            start Recon: local API (127.0.0.1:8787) + website on http://localhost:5173 (Ctrl+C stops both)"
 	@echo "make api            only the local API"
@@ -22,8 +24,11 @@ setup:
 	$(PY) -m pip install -r pipeline/requirements.txt
 	cd web && npm ci
 
+data:
+	sh scripts/get-grid-data.sh "$(GRID_DATA_DIR)"
+
 db:
-	$(PY) pipeline/ingest.py
+	GRID_DATA_DIR="$(GRID_DATA_DIR)" $(PY) pipeline/ingest.py
 
 dev:
 	cd web && npm run dev

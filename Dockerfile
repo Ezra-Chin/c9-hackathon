@@ -17,6 +17,7 @@ COPY pipeline/requirements.txt pipeline/requirements.txt
 RUN pip install --no-cache-dir -r pipeline/requirements.txt
 COPY pipeline/ pipeline/
 COPY --from=web /app/web/dist web/dist
+COPY scripts/ scripts/
 COPY docker/entrypoint.sh /usr/local/bin/recon-entrypoint
 RUN chmod +x /usr/local/bin/recon-entrypoint && mkdir -p /app/pipeline/out /data/grid-data
 ENV GRID_DATA_DIR=/data/grid-data PYTHONUNBUFFERED=1
