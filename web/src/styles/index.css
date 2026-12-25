@@ -387,6 +387,7 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 /* agent first, player second: the player name rides along small and muted */
 
 .who { white-space: nowrap; }
+.nowrap { white-space: nowrap; } /* keeps a record like "(5-3)" in one piece */
 .who-player { color: var(--muted); font-size: .86em; font-weight: 400; }
 .roster-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
