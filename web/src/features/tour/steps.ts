@@ -188,7 +188,7 @@ export function tourSteps(team: string | null): { steps: Step[]; ctx: TourCtx } 
 
   const steps: Step[] = [
     // -------- Start
-    { chapter: 'Start', id: 'welcome', title: WELCOME, text: "Scout any VALORANT team from real match data. We'll click around for you, it takes two minutes." },
+    { chapter: 'Start', id: 'welcome', title: WELCOME, text: "Scout any VALORANT team from real match data. We'll click around for you, it takes a few minutes." },
 
     // -------- Teams
     {

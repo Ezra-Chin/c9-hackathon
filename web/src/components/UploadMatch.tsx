@@ -153,7 +153,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
 }
 
 const ACCEPT = ['.zst', '.jsonl', '.json']
-const sizeText = (bytes: number) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`)
+const sizeText = (bytes: number) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : bytes >= 1e3 ? `${Math.round(bytes / 1e3)} KB` : plural(bytes, 'byte'))
 
 /** One file slot: drop a file on it, or click / Enter to browse. Checks the extension (a drop skips the picker's filter). */
 function DropZone({ label, optional, file, disabled, onFile }: { label: string; optional?: boolean; file: File | null; disabled: boolean; onFile: (f: File | null) => void }) {
@@ -162,7 +162,7 @@ function DropZone({ label, optional, file, disabled, onFile }: { label: string; 
   const take = (f: File | undefined) => {
     if (!f) return
     if (!ACCEPT.some((ext) => f.name.toLowerCase().endsWith(ext))) {
-      setWrong(`${f.name} isn't a match file. Pick a .jsonl.zst or .jsonl file.`)
+      setWrong(`${f.name} isn't a match file. Pick a .jsonl.zst, .jsonl or .json file.`)
       return
     }
     setWrong('')
