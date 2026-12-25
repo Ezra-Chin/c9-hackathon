@@ -719,6 +719,9 @@ a.read.across h3 { color: var(--accent); }
   .filters { padding: 14px; }
   .dd-btn { min-width: 0; }
   .mu-filters .seg { flex-wrap: wrap; }
+  /* First contact filters: each label sits above its buttons, not beside a 3-row stack of them */
+  .fc-filters { justify-content: flex-start; }
+  .fc-filter { flex-direction: column; align-items: flex-start; gap: 6px; }
   .scope-games { overflow-x: auto; }
   .scope-games label { min-width: 340px; }
   .map-hero { padding: 18px; }
