@@ -10,9 +10,9 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
 .pool-row > span:nth-child(2) { color: var(--muted); }
 .pool-row-head { padding-top: 8px; padding-bottom: 6px; color: var(--dim); font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .pool-map { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.pool-map i { flex: none; width: 52px; height: 28px; border-radius: 4px; background: var(--panel-2) center / cover; }
+.pool-map i { flex: none; width: 52px; height: 28px; border-radius: var(--r-xs); background: var(--panel-2) center / cover; }
 .pool-win { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-.pool-win .bar { flex: 1; max-width: 110px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.pool-win .bar { flex: 1; max-width: 110px; height: 6px; border-radius: var(--r-pill); background: var(--border); overflow: hidden; }
 .pool-win .bar span { display: block; height: 100%; }
 .pool-win .bar .good { background: var(--good); }
 .pool-win .bar .bad { background: var(--warm); }

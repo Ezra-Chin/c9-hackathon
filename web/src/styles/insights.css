@@ -2,19 +2,19 @@
    loaded after index.css, so the size bumps at the bottom override the originals. */
 
 /* ---------- confidence badge + team-vs-league bar (components/VsLeague.tsx) */
-.conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: 5px; padding: 2px 7px; border: 1px solid; white-space: nowrap; justify-self: start; }
+.conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-radius: var(--r-xs); padding: 2px 7px; border: 1px solid; white-space: nowrap; justify-self: start; }
 .conf-high { color: #4fe3a0; border-color: #1f6b4c; background: #0a2219; }
 .conf-medium { color: #ffd23c; border-color: #6b5a1f; background: #221d0a; }
 .conf-low { color: var(--warm); border-color: #5a3a1a; background: #1c1208; }
 .conf-none { color: var(--dim); border-color: var(--border); text-transform: none; letter-spacing: 0; }
 
 .vs-league { display: grid; gap: 4px; min-width: 0; }
-.vs-track { position: relative; height: 8px; border-radius: 4px; background: #26262a; }
-.vs-ci { position: absolute; top: 0; bottom: 0; background: rgba(63, 193, 201, .22); border-radius: 4px; }
-.vs-bar { position: absolute; left: 0; top: 2px; height: 4px; border-radius: 2px; }
+.vs-track { position: relative; height: 8px; border-radius: var(--r-xs); background: #26262a; }
+.vs-ci { position: absolute; top: 0; bottom: 0; background: rgba(63, 193, 201, .22); border-radius: var(--r-xs); }
+.vs-bar { position: absolute; left: 0; top: 2px; height: 4px; border-radius: var(--r-pill); }
 .vs-bar.up { background: var(--good); }
 .vs-bar.down { background: var(--warm); }
-.vs-tick { position: absolute; top: -3px; width: 2px; height: 14px; background: #fff; transform: translateX(-1px); border-radius: 1px; }
+.vs-tick { position: absolute; top: -3px; width: 2px; height: 14px; background: #fff; transform: translateX(-1px); border-radius: var(--r-pill); }
 .vs-nums { font-size: 13px; }
 
 /* ---------- spike panel */
@@ -25,7 +25,7 @@
 .site-tag { font: 700 14px var(--mono); color: var(--text); }
 .spot-cols { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 4px 6px 6px; font: 500 10.5px var(--mono); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
 .spot-cols span:first-child { grid-column: 2; }
-.vs-tag { justify-self: start; font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 5px; padding: 2px 8px; border: 1px solid; }
+.vs-tag { justify-self: start; font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: var(--r-xs); padding: 2px 8px; border: 1px solid; }
 .vs-tag.up { color: var(--good); border-color: rgba(63, 193, 201, .35); background: rgba(63, 193, 201, .08); }
 .vs-tag.down { color: var(--warm); border-color: #5a3a1a; background: #1c1208; }
 .sub-h { margin: 16px 0 2px; font-size: 14px; }
@@ -39,7 +39,7 @@
 .aggr-count { margin-left: auto; white-space: nowrap; }
 .aggr-legend { display: flex; gap: 14px; align-items: center; }
 .aggr-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.aggr-legend .tseg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.aggr-legend .tseg { display: inline-block; width: 12px; height: 12px; border-radius: var(--r-xs); }
 .aggr-legend .tick-key { display: inline-block; width: 2px; height: 16px; background: linear-gradient(#fff 0 5px, transparent 5px 11px, #fff 11px); }
 .info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border: 1px solid var(--border); border-radius: 50%; font: 600 11px var(--mono); color: var(--muted); vertical-align: middle; cursor: help; }
 .info-tip:hover, .info-tip:focus { color: var(--text); border-color: var(--accent); outline: none; }
@@ -70,7 +70,7 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .aggr-who { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
 .aggr-n { white-space: nowrap; }
 .aggr-row .style-tag { text-align: right; cursor: help; }
-.tbar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: #26262a; }
+.tbar { display: flex; height: 20px; border-radius: var(--r-xs); overflow: hidden; background: #26262a; }
 .tseg { display: grid; place-items: center; font: 600 11px var(--mono); color: var(--accent-ink); overflow: hidden; white-space: nowrap; }
 .tseg.t0 { background: #e6e6e8; }
 .tseg.t1 { background: #9a9aa2; }
