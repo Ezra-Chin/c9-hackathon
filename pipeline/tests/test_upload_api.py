@@ -124,3 +124,38 @@ def test_load_one_checks_a_given_series_id(tmp_path):
     ev, _ = match_files(tmp_path / "grid")
     with pytest.raises(ingest.UploadError):
         ingest.load_one(None, ev, None, series_id="../x")
+
+
+# ---------------------------------------------------------------- size cap
+
+def test_upload_over_the_cap_is_rejected_and_cleaned_up(empty_client, files, no_real_paths, monkeypatch):
+    monkeypatch.setattr(api, "UPLOAD_MAX_MB", 1)
+    big = files["events"][1] + b"\n" * (1 << 20)               # just over 1 MB: past _save, under the early check
+    r = upload(empty_client, {"events": ("e.jsonl", big)})
+    assert r.status_code == 413 and "too big" in r.json()["error"] and "1 MB" in r.json()["error"]
+    assert list(no_real_paths.iterdir()) == []                  # temp folder gone, nothing in uploads/
+
+
+def test_upload_supplement_over_the_cap_is_rejected(empty_client, files, no_real_paths, monkeypatch):
+    monkeypatch.setattr(api, "UPLOAD_MAX_MB", 1)
+    r = upload(empty_client, {"events": files["events"], "supplement": ("s.jsonl", b"x" * ((1 << 20) + 1))})
+    assert r.status_code == 413
+    assert list(no_real_paths.iterdir()) == []
+
+
+def test_upload_far_over_the_cap_is_rejected_before_reading(empty_client, no_real_paths, monkeypatch):
+    monkeypatch.setattr(api, "UPLOAD_MAX_MB", 1)
+    saved = []
+    monkeypatch.setattr(api, "_save", lambda *a: saved.append(a))
+    r = upload(empty_client, {"events": ("e.jsonl", b"x" * (4 << 20))})
+    assert r.status_code == 413 and "too big" in r.json()["error"]
+    assert saved == []
+
+
+def test_upload_under_the_cap_still_loads(empty_client, files, monkeypatch):
+    monkeypatch.setattr(api, "UPLOAD_MAX_MB", 1)
+    assert upload(empty_client, files).status_code == 200
+
+
+def test_default_cap_is_above_an_unzipped_grid_file():
+    assert api.UPLOAD_MAX_MB >= 1500       # the biggest GRID events file is ~990 MB as plain .jsonl

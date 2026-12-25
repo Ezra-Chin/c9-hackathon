@@ -35,6 +35,7 @@ How it uses the database
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -61,6 +62,8 @@ from queries import teams as q_teams
 from queries import utility as q_utility
 
 CACHE_ENTRIES = 240          # cached responses / per-team results (LRU); a team's stats are ~1 MB
+# Upload cap per file. GRID's biggest events file is ~3 MB as .jsonl.zst but ~1 GB unzipped (.jsonl is accepted too).
+UPLOAD_MAX_MB = int(os.environ.get("RECON_UPLOAD_MAX_MB", "2048"))
 WARM_TEAMS = ("79", "3429")  # Cloud9 + Cloud9 GC: worked out right after start so the first click is instant
 
 
@@ -398,6 +401,22 @@ app = FastAPI(title="Recon local API", docs_url="/api/docs", openapi_url="/api/o
 app.include_router(playbook_api.router)
 
 
+@app.middleware("http")
+async def upload_size_cap(request, call_next):
+    """Turn a too-big upload away before it is saved anywhere (two files + form overhead); _save checks each file.
+    The body is still read and thrown away: answering mid-upload makes Vite's proxy (and browsers) see a reset."""
+    if request.method == "POST" and request.url.path == "/api/upload":
+        try:
+            length = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            length = 0
+        if length > (2 * UPLOAD_MAX_MB + 1) << 20:
+            async for _ in request.stream():
+                pass
+            return _too_big()
+    return await call_next(request)
+
+
 def respond(fn, *args) -> Response:
     try:
         body = fn(*args)
@@ -467,10 +486,26 @@ def match_game(file: str):
     return respond(get_store().match_game, file)
 
 
+class TooBig(Exception):
+    """An uploaded file over UPLOAD_MAX_MB."""
+
+
+def _too_big() -> JSONResponse:
+    return JSONResponse({"error": f"This file is too big: Recon takes match files up to {UPLOAD_MAX_MB} MB. GRID's "
+                                  f"events_<series id>_grid.jsonl.zst files are far smaller, so check it's the right file."},
+                        status_code=413)
+
+
 def _save(upload: UploadFile, folder: Path, name: str) -> Path:
+    """Copy the upload in 1 MB chunks, stopping as soon as it goes over the cap."""
     path = folder / name
+    limit, total = UPLOAD_MAX_MB << 20, 0
     with open(path, "wb") as fh:
-        shutil.copyfileobj(upload.file, fh, 1 << 20)
+        while chunk := upload.file.read(1 << 20):
+            total += len(chunk)
+            if total > limit:
+                raise TooBig
+            fh.write(chunk)
     return path
 
 
@@ -489,8 +524,11 @@ def upload(events: UploadFile = File(...), supplement: UploadFile | None = File(
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".upload-", dir=OUT))
     try:
-        ev = _save(events, tmp, "events.upload")
-        sup = _save(supplement, tmp, "supplement.upload") if supplement is not None and supplement.filename else None
+        try:
+            ev = _save(events, tmp, "events.upload")
+            sup = _save(supplement, tmp, "supplement.upload") if supplement is not None and supplement.filename else None
+        except TooBig:
+            return _too_big()
         if sup is not None and sup.stat().st_size == 0:
             sup = None
         try:
