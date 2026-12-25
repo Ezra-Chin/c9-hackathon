@@ -1,5 +1,5 @@
-// Overview "Top habits": the team's key findings from the API (keyFindings.ts), the same three reads, in the same order,
-// as the Scouting report's "Key findings". Each card says what the claim rests on and links to the tab with the detail.
+// Overview "Top habits": the team's key findings from the API (keyFindings.ts), the three strongest reads in the API's
+// order. Each card says what the claim rests on and links to the tab with the detail.
 // Without findings (API down, or a team too small to stand out from the league) it falls back to 4 automatic reads
 // computed from the team's own aggregates, empty ones hidden.
 

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { agentName, mapName, pctText, shortDate, type MapPoolEntry, type StatsFile, type TeamFile, type WeaponBlock } from '../../lib/data'
-import { loadInsights, loadSpike, type InsightsFile, type SpikeFile } from '../../lib/insights'
+import { loadSpike, type SpikeFile } from '../../lib/insights'
 import { href } from '../../lib/state'
 import { usePatch } from '../../lib/patchContext'
 import { fewMaps, rankMaps, sweepText } from '../team/mapRank'
-import { keyFindings, SURE } from '../team/keyFindings'
 import { leagueText } from '../team/leagueText'
 import { topAgent } from '../team/topAgent'
 import { num, ofText, plural } from '../../lib/text'
@@ -12,7 +11,7 @@ import { AgentIcon, SampleWarn } from '../../components/ui'
 import { operatorHolders, summarizeSpike, topPlayers } from './reportModel'
 import './scouting.css'
 
-type ReportData = { key: string; insights: InsightsFile | null; spike: SpikeFile | null }
+type ReportData = { key: string; spike: SpikeFile | null }
 
 export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFile | null | undefined }) {
   const { sel, note } = usePatch()
@@ -21,12 +20,11 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const [state, setState] = useState<ReportData | null>(null)
   useEffect(() => {
     let live = true
-    Promise.all([
-      loadInsights(team.team.id, sel).catch(() => null),
-      loadSpike(team.team.id, sel, 'all').catch(() => null),
-    ]).then(([insights, spike]) => {
-      if (live) setState({ key, insights, spike })
-    })
+    loadSpike(team.team.id, sel, 'all')
+      .catch(() => null)
+      .then((spike) => {
+        if (live) setState({ key, spike })
+      })
     return () => {
       live = false
     }
@@ -36,7 +34,6 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
   const report = state?.key === key ? state : undefined
   const loading = !report || stats === undefined
   const { best, worst } = rankMaps(team.map_pool)
-  const findings = keyFindings(report?.insights) // the same three, same order, as the Overview's Top habits
   const players = stats ? topPlayers(stats.players, team.sample.maps, 5) : []
   const operator = stats?.weapons?.operator
   const holders = stats ? operatorHolders(stats.players) : []
@@ -87,35 +84,8 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                 </>
               )}
             </section>
-            <OperatorPanel
-              stats={stats}
-              holders={holders}
-              operator={operator}
-              overallPct={overallOperatorPct}
-              sideRounds={{ attack: team.rounds.attack.played, defense: team.rounds.defense.played }}
-            />
           </div>
           <div className="scout-col">
-            <section className="scout-panel scout-findings">
-              <SectionTitle title="Key findings" detail="vs the league" />
-              {report === undefined ? (
-                <p className="scout-empty">Loading key findings…</p>
-              ) : report.insights === null ? (
-                <p className="scout-empty">Key findings are unavailable from the local API.</p>
-              ) : findings.length ? (
-                <ol className="scout-finding-list">
-                  {findings.map((finding) => (
-                    <li key={finding.key}>
-                      <b>{finding.head}</b>
-                      <span>{finding.evidence}</span>
-                      {finding.stat.conf && <small>{SURE[finding.stat.conf]}</small>}
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="scout-empty">Nothing stands out from the league yet.</p>
-              )}
-            </section>
             <section className="scout-panel">
               <SectionTitle title="Spike, post-plant & retake" />
               {report === undefined ? (
@@ -135,6 +105,13 @@ export function ScoutingReport({ team, stats }: { team: TeamFile; stats: StatsFi
                 </div>
               )}
             </section>
+            <OperatorPanel
+              stats={stats}
+              holders={holders}
+              operator={operator}
+              overallPct={overallOperatorPct}
+              sideRounds={{ attack: team.rounds.attack.played, defense: team.rounds.defense.played }}
+            />
           </div>
 
           <section className="scout-panel scout-players">
