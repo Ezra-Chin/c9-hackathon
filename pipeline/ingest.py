@@ -53,6 +53,7 @@ import csv
 import tempfile
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -759,6 +760,18 @@ class UploadError(ValueError):
     """A match file that can't be loaded; the message is shown to the coach as is."""
 
 
+SERIES_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")   # GRID's ids are digits; this also names the upload folder
+
+
+def check_series_id(sid) -> str:
+    """The series id as a safe folder / file name, or UploadError (an id like ../.. would escape uploads/)."""
+    sid = str(sid)
+    if not SERIES_ID.fullmatch(sid):
+        raise UploadError("This file's seriesId isn't a valid GRID match id (only letters, digits, - and _, up to "
+                          "40 characters). Pick the events_<series id>_grid.jsonl.zst file exactly as GRID gave it.")
+    return sid
+
+
 def sniff_events(path: Path) -> str:
     """Check that a file looks like a GRID events feed and return its series id (from the feed itself, so the
     file can have any name). Raises UploadError with a plain-English reason."""
@@ -770,7 +783,7 @@ def sniff_events(path: Path) -> str:
             if not isinstance(env, dict) or not isinstance(env.get("events"), list) or not env.get("seriesId"):
                 raise UploadError("This isn't a GRID events file: its first line has no seriesId / events. "
                                   "Pick the file called events_<series id>_grid.jsonl.zst.")
-            return str(env["seriesId"])
+            return check_series_id(env["seriesId"])
     except UploadError:
         raise
     except Exception as exc:   # not zstd / not text / not JSON
@@ -809,7 +822,7 @@ def load_one(con, events: Path, supplement: Path | None = None, series_id: str |
 
     New team = a team with a usable map in this match that had no usable map in the database before."""
     events = Path(events)
-    sid = series_id or sniff_events(events)
+    sid = check_series_id(series_id) if series_id else sniff_events(events)
     if supplement:
         sniff_supplement(Path(supplement), sid)
     tables = read_series(events, supplement, series_id=sid)
