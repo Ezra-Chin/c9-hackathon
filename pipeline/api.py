@@ -46,8 +46,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import duckdb
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
+from python_multipart.multipart import MultipartParser, parse_options_header
+from starlette.requests import ClientDisconnect
 
 import db
 import ingest
@@ -404,7 +407,8 @@ app.include_router(playbook_api.router)
 
 @app.middleware("http")
 async def upload_size_cap(request, call_next):
-    """Turn a too-big upload away before it is saved anywhere (two files + form overhead); _save checks each file.
+    """Shortcut: a declared body bigger than two capped files + form overhead is turned away without parsing it.
+    _save enforces the cap per file while streaming either way (chunked bodies have no Content-Length).
     The body is still read and thrown away: answering mid-upload makes Vite's proxy (and browsers) see a reset."""
     if request.method == "POST" and request.url.path == "/api/upload":
         try:
@@ -412,8 +416,7 @@ async def upload_size_cap(request, call_next):
         except ValueError:
             length = 0
         if length > (2 * UPLOAD_MAX_MB + 1) << 20:
-            async for _ in request.stream():
-                pass
+            await _drain(request)
             return _too_big()
     return await call_next(request)
 
@@ -518,23 +521,136 @@ class TooBig(Exception):
     """An uploaded file over UPLOAD_MAX_MB."""
 
 
+class BadForm(Exception):
+    """The request body isn't a readable multipart form."""
+
+
 def _too_big() -> JSONResponse:
     return JSONResponse({"error": f"This file is too big: Recon takes match files up to {UPLOAD_MAX_MB} MB. GRID's "
                                   f"events_<series id>_grid.jsonl.zst files are far smaller, so check it's the right file."},
                         status_code=413)
 
 
-def _save(upload: UploadFile, folder: Path, name: str) -> Path:
-    """Copy the upload in 1 MB chunks, stopping as soon as it goes over the cap."""
-    path = folder / name
-    limit, total = UPLOAD_MAX_MB << 20, 0
-    with open(path, "wb") as fh:
-        while chunk := upload.file.read(1 << 20):
-            total += len(chunk)
-            if total > limit:
+UPLOAD_FILES = {"events": "events.upload", "supplement": "supplement.upload"}   # form field -> name in the temp folder
+FIELD_MAX = 64 << 10        # a plain form field (`replace`) is a few bytes
+
+
+class _FormSink:
+    """python-multipart callbacks: each file part goes straight into `folder` (no spooling of the whole body
+    first), counted as it arrives; a part over UPLOAD_MAX_MB raises TooBig before its bytes reach the disk.
+    Unknown file fields are read and dropped. `pending` holds bytes for the caller to write off the event loop."""
+
+    def __init__(self, folder: Path):
+        self.folder, self.limit = folder, UPLOAD_MAX_MB << 20
+        self.files: dict[str, Path] = {}       # field -> saved path (file parts that had a filename)
+        self.fields: dict[str, str] = {}
+        self.pending: list[tuple] = []         # (open file, bytes)
+        self._open: list = []
+        self._hname = self._hvalue = self._disposition = b""
+        self._part = None                      # (field, open file or None, bytearray for plain fields)
+        self._size = 0
+
+    def on_part_begin(self):
+        self._disposition, self._part, self._size = b"", None, 0
+
+    def on_header_field(self, data, start, end):
+        self._hname += data[start:end]
+
+    def on_header_value(self, data, start, end):
+        self._hvalue += data[start:end]
+
+    def on_header_end(self):
+        if self._hname.lower() == b"content-disposition":
+            self._disposition = self._hvalue
+        self._hname = self._hvalue = b""
+
+    def on_headers_finished(self):
+        _, opts = parse_options_header(self._disposition)
+        if b"name" not in opts:
+            raise BadForm("a form part has no name")
+        name = opts[b"name"].decode("utf-8", "replace")
+        fh = None
+        if b"filename" in opts:
+            target = UPLOAD_FILES.get(name)
+            if target is not None and name not in self.files and opts[b"filename"]:   # an empty file input: skip
+                fh = open(self.folder / target, "wb")
+                self._open.append(fh)
+                self.files[name] = self.folder / target
+            name = None if fh is None else name                                        # read and dropped
+        self._part = (name, fh, bytearray())
+
+    def on_part_data(self, data, start, end):
+        name, fh, buf = self._part
+        n = end - start
+        self._size += n
+        if fh is not None:
+            if self._size > self.limit:
                 raise TooBig
+            self.pending.append((fh, bytes(data[start:end])))
+        elif name is not None:
+            if self._size > FIELD_MAX:
+                raise BadForm(f"the form field {name!r} is too long")
+            buf += data[start:end]
+
+    def on_part_end(self):
+        name, fh, buf = self._part
+        if fh is None and name is not None:
+            self.fields[name] = buf.decode("utf-8", "replace")
+
+    def flush(self):
+        for fh, chunk in self.pending:
             fh.write(chunk)
-    return path
+        self.pending.clear()
+
+    def close(self):
+        for fh in self._open:
+            fh.close()
+
+
+def _body(request: Request):
+    """The request body as one async iterator, kept on the request: _save and _drain share it (a second
+    request.stream() would raise "Stream consumed")."""
+    if "recon_body" not in request.scope:
+        request.scope["recon_body"] = request.stream().__aiter__()
+    return request.scope["recon_body"]
+
+
+async def _drain(request: Request) -> None:
+    """Read the rest of the body and throw it away: answering mid-upload makes Vite's proxy (and browsers) see a reset."""
+    try:
+        async for _ in _body(request):
+            pass
+    except ClientDisconnect:
+        pass
+
+
+async def _save(request: Request, folder: Path) -> _FormSink:
+    """Stream the multipart body into `folder`, enforcing the per-file cap while it arrives (TooBig / BadForm)."""
+    ctype, params = parse_options_header(request.headers.get("content-type", ""))
+    if ctype != b"multipart/form-data" or b"boundary" not in params:
+        raise BadForm("not a multipart form")
+    sink = _FormSink(folder)
+    parser = MultipartParser(params[b"boundary"], {k: getattr(sink, k) for k in (
+        "on_part_begin", "on_part_data", "on_part_end", "on_header_field", "on_header_value", "on_header_end",
+        "on_headers_finished")})
+    try:
+        async for chunk in _body(request):
+            try:
+                parser.write(chunk)
+            except (TooBig, BadForm):
+                raise
+            except Exception as exc:        # python-multipart's own parse errors
+                raise BadForm(str(exc)) from None
+            if sink.pending:
+                await run_in_threadpool(sink.flush)
+        parser.finalize()
+    finally:
+        sink.close()
+    return sink
+
+
+def _form_true(value: str | None) -> bool:
+    return (value or "").strip().lower() in ("1", "true", "on", "yes", "y", "t")
 
 
 def _final_name(path: Path, stem: str) -> str:
@@ -543,60 +659,88 @@ def _final_name(path: Path, stem: str) -> str:
         return f"{stem}.jsonl.zst" if fh.read(4) == ZSTD_MAGIC else f"{stem}.jsonl"
 
 
-@app.post("/api/upload")
-def upload(events: UploadFile = File(...), supplement: UploadFile | None = File(None), replace: bool = Form(False)):
+@app.post("/api/upload", openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
+    "type": "object", "required": ["events"], "properties": {
+        "events": {"type": "string", "format": "binary"}, "supplement": {"type": "string", "format": "binary"},
+        "replace": {"type": "boolean", "default": False}}}}}}})
+async def upload(request: Request):
     """A coach's new match: the events file (required) + the ability supplement (optional), .jsonl.zst or .jsonl.
-    Saved in pipeline/out/uploads/{series id}/ (git-ignored), validated and loaded like `make db` does.
-    409 = that match is already loaded (send again with replace=true); 400 = not a usable match file."""
-    s = get_store()
+    Form fields `events`, `supplement`, `replace`. Streamed straight to a temp folder (each file stops at
+    UPLOAD_MAX_MB: 413), then saved in pipeline/out/uploads/{series id}/ (git-ignored), validated and loaded like
+    `make db` does. 409 = that match is already loaded (send again with replace=true); 400 = not a usable match file."""
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".upload-", dir=OUT))
     try:
         try:
-            ev = _save(events, tmp, "events.upload")
-            sup = _save(supplement, tmp, "supplement.upload") if supplement is not None and supplement.filename else None
+            form = await _save(request, tmp)
         except TooBig:
+            shutil.rmtree(tmp, ignore_errors=True)      # gone before the rest of the body is drained
+            await _drain(request)
             return _too_big()
-        if sup is not None and sup.stat().st_size == 0:
-            sup = None
-        try:
-            sid = ingest.sniff_events(ev)
-            if sup is not None:
-                ingest.sniff_supplement(sup, sid)
-        except ingest.UploadError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=400)
-        existing = s.series_exists(sid)
-        if existing and not replace:
-            return JSONResponse({"error": f"Match {sid} is already loaded.", "exists": existing}, status_code=409)
-
-        # keep the files (the database can be rebuilt from them: `make db` re-reads pipeline/out/uploads/)
-        final = UPLOADS / ingest.check_series_id(sid)   # sniff_events checked it; never rmtree outside uploads/
-        if final.resolve().parent != UPLOADS.resolve():
-            return JSONResponse({"error": f"Match id {sid!r} can't be used as a folder name."}, status_code=400)
-        shutil.rmtree(final, ignore_errors=True)
-        final.mkdir(parents=True)
-        ev_final = final / _final_name(ev, f"events_{sid}_grid")
-        shutil.move(ev, ev_final)
-        sup_final = None
-        if sup is not None:
-            sup_final = final / _final_name(sup, sid)
-            shutil.move(sup, sup_final)
-        try:
-            t0 = time.time()
-            report = s.load(ev_final, sup_final, sid)
-            report["seconds"] = round(time.time() - t0, 1)
-        except ingest.UploadError as exc:
-            if not existing:
-                shutil.rmtree(final, ignore_errors=True)
-            return JSONResponse({"error": str(exc)}, status_code=400 if "another program" not in str(exc) else 423)
-        except Exception as exc:   # anything unexpected in the file: say what, keep the app running
-            if not existing:
-                shutil.rmtree(final, ignore_errors=True)
-            return JSONResponse({"error": f"Couldn't load this match: {type(exc).__name__}: {exc}"}, status_code=400)
-        s.warm(tuple(t["id"] for t in report["teams"] if t["usable"]))
-        return report
+        except BadForm as exc:
+            shutil.rmtree(tmp, ignore_errors=True)
+            await _drain(request)
+            if str(exc) == "not a multipart form":
+                return _missing_events()
+            return JSONResponse({"error": f"Couldn't read the upload ({exc}). Try again."}, status_code=400)
+        except ClientDisconnect:
+            return Response(status_code=400)
+        if "events" not in form.files:
+            return _missing_events()
+        return await run_in_threadpool(_load_upload, form.files["events"], form.files.get("supplement"),
+                                       _form_true(form.fields.get("replace")))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _missing_events() -> JSONResponse:
+    """Same shape as FastAPI's own 422, plus a message the upload form can show."""
+    return JSONResponse({"error": "Choose the match's events file to upload.",
+                         "detail": [{"type": "missing", "loc": ["body", "events"], "msg": "Field required"}]},
+                        status_code=422)
+
+
+def _load_upload(ev: Path, sup: Path | None, replace: bool):
+    """Validate and load the saved files (blocking: runs in the thread pool)."""
+    s = get_store()
+    if sup is not None and sup.stat().st_size == 0:
+        sup = None
+    try:
+        sid = ingest.sniff_events(ev)
+        if sup is not None:
+            ingest.sniff_supplement(sup, sid)
+    except ingest.UploadError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    existing = s.series_exists(sid)
+    if existing and not replace:
+        return JSONResponse({"error": f"Match {sid} is already loaded.", "exists": existing}, status_code=409)
+
+    # keep the files (the database can be rebuilt from them: `make db` re-reads pipeline/out/uploads/)
+    final = UPLOADS / ingest.check_series_id(sid)   # sniff_events checked it; never rmtree outside uploads/
+    if final.resolve().parent != UPLOADS.resolve():
+        return JSONResponse({"error": f"Match id {sid!r} can't be used as a folder name."}, status_code=400)
+    shutil.rmtree(final, ignore_errors=True)
+    final.mkdir(parents=True)
+    ev_final = final / _final_name(ev, f"events_{sid}_grid")
+    shutil.move(ev, ev_final)
+    sup_final = None
+    if sup is not None:
+        sup_final = final / _final_name(sup, sid)
+        shutil.move(sup, sup_final)
+    try:
+        t0 = time.time()
+        report = s.load(ev_final, sup_final, sid)
+        report["seconds"] = round(time.time() - t0, 1)
+    except ingest.UploadError as exc:
+        if not existing:
+            shutil.rmtree(final, ignore_errors=True)
+        return JSONResponse({"error": str(exc)}, status_code=400 if "another program" not in str(exc) else 423)
+    except Exception as exc:   # anything unexpected in the file: say what, keep the app running
+        if not existing:
+            shutil.rmtree(final, ignore_errors=True)
+        return JSONResponse({"error": f"Couldn't load this match: {type(exc).__name__}: {exc}"}, status_code=400)
+    s.warm(tuple(t["id"] for t in report["teams"] if t["usable"]))
+    return report
 
 
 insights_api.register(app, get_store, respond, NotFound)
