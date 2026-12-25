@@ -320,7 +320,9 @@
   .pb-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'list' 'canvas' 'panel'; }
   .pb-layout .pb-canvas-col { position: static; }
   .pb-map { max-width: calc(100vh - 190px); } /* not sticky here, so no room to keep under it */
-  .pb-list { max-height: 320px; }
+  /* the list keeps its desktop height cap (room for two boards and the filters); the three filters share one row */
+  .pb-list-filters { flex-direction: row; flex-wrap: wrap; }
+  .pb-list-filters > * { flex: 1 1 120px; min-width: 0; }
 }
 @media screen and (max-width: 900px) {
   .pb-map-frame { padding: 10px 16px; }
@@ -338,4 +340,14 @@
   .pb-text-input { min-width: 0; }
   .pb-save { position: static; max-width: none; }
   .pb-cover { overflow-x: auto; }
+  /* contents on a phone: number and title on one line, map · side · round · status under the title */
+  .pb-toc tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; padding: var(--s2) 0; border-top: 1px solid var(--border); }
+  .pb-toc td { padding: 0; border: 0; }
+  .pb-toc td:first-child { flex: none; width: 24px; }
+  .pb-toc td:nth-child(2) { flex: 1 1 calc(100% - 34px); }
+  .pb-toc td:nth-child(3) { margin-left: 34px; }
+  .pb-toc td:nth-child(n + 3) { color: var(--muted); font-size: 12.5px; }
+  /* each sheet: the tags go under the title instead of a column beside it */
+  .pb-sheet-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .pb-sheet-head .pb-tags { justify-content: flex-start; }
 }

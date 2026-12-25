@@ -49,7 +49,21 @@ a.pool-row:hover { text-decoration: none; background: var(--panel-2); }
   .ov-stats > .stat { grid-column: span 2; }
   .ov-stats > .stat:nth-child(n + 4) { grid-column: span 3; }
 }
+/* the map pool fits the card from tablet width down instead of scrolling (index.css sets the 1100px scroll fallback) */
+@media screen and (max-width: 900px) {
+  .pool-rows { overflow: visible; }
+  .pool-rows > * { min-width: 0; }
+  /* Played is the record added up: its room goes to the map name and the small-sample tag */
+  .pool-row { grid-template-columns: minmax(0, 2fr) .6fr minmax(140px, 1.3fr) .6fr .6fr; }
+  .pool-row > :nth-child(2) { display: none; }
+  .pool-map { flex-wrap: wrap; row-gap: 2px; }
+}
 @media screen and (max-width: 600px) {
   .stats.four.ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-stats > .stat, .ov-stats > .stat:nth-child(n + 4) { grid-column: auto; }
+  /* phones: map, record and map win %; Played and the side split are on the map page */
+  .pool-row { grid-template-columns: minmax(0, 1fr) 40px 104px; gap: 10px; padding: var(--s2) 12px; }
+  .pool-row > :is(:nth-child(5), :nth-child(6)) { display: none; }
+  .pool-map i { display: none; }
+  .pool-map .sample-warn { margin-left: 0; }
 }

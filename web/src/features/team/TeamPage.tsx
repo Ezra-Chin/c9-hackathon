@@ -1,7 +1,7 @@
 // Full team page: top nav (Overview | Matches | Maps | Players | Utility | Weapons | Playbook),
 // breadcrumbs, then whatever the URL points at. Every view is a URL (see state.ts), so back/reload work.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { agentName, loadStats, loadTeam, mapName, monthRange, pctText, shortDate, teamById, type SideStat, type StatsFile, type TeamFile } from '../../lib/data'
 import { Overview } from './Overview'
 import { Habits } from './Habits'
@@ -121,18 +121,18 @@ function TeamBody({
               {plural(team.sample.maps, 'map')} · {team.record.won}-{team.record.lost}
             </span>
           )}
-          <a className={tab === 'scouting' ? 'primary ghost team-report-link on' : 'primary ghost team-report-link'} href={href(teamId, 'scouting')} aria-current={tab === 'scouting' ? 'page' : undefined}>
-            Scouting report
+          <a
+            className={tab === 'scouting' ? 'primary ghost team-report-link on' : 'primary ghost team-report-link'}
+            href={href(teamId, 'scouting')}
+            aria-current={tab === 'scouting' ? 'page' : undefined}
+            aria-label="Scouting report"
+          >
+            {/* phones show "Report" so the button fits on the team-name line (scouting.css) */}
+            <span className="report-long">Scouting report</span>
+            <span className="report-short">Report</span>
           </a>
         </div>
-        <nav className="topnav">
-          {TABS.map((t) => (
-            <a key={t.id} href={href(teamId, t.id)} className={t.id === tab ? 'on' : ''}>
-              {t.label}
-              {t.soon && <span className="soon">soon</span>}
-            </a>
-          ))}
-        </nav>
+        <TopNav teamId={teamId} tab={tab} />
       </div>
       {crumbs.length > 1 ? <Breadcrumbs items={crumbs} /> : <div className="crumbs-gap" />}
       {fullStats === null && <LoadError inline title="Couldn't load player and map stats" onRetry={onRetry} />}
@@ -143,6 +143,45 @@ function TeamBody({
         <TabBody teamId={teamId} team={team} fullTeam={fullTeam} stats={stats} route={route} />
       )}
     </PatchCtx.Provider>
+  )
+}
+
+/** The tab bar. When it scrolls sideways (tablet / phone) the clipped edge fades out (data-more="l r", index.css)
+ *  and the open tab is scrolled into view, so the tabs past the edge don't look like they don't exist. */
+function TopNav({ teamId, tab }: { teamId: string; tab: Route['tab'] }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = ref.current
+    if (!nav) return
+    const mark = () => {
+      const max = nav.scrollWidth - nav.clientWidth
+      nav.dataset.more = [nav.scrollLeft > 2 && 'l', nav.scrollLeft < max - 2 && 'r'].filter(Boolean).join(' ')
+    }
+    mark()
+    nav.addEventListener('scroll', mark, { passive: true })
+    window.addEventListener('resize', mark)
+    return () => {
+      nav.removeEventListener('scroll', mark)
+      window.removeEventListener('resize', mark)
+    }
+  }, [])
+  useEffect(() => {
+    const nav = ref.current
+    const on = nav?.querySelector('a.on')
+    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return
+    const n = nav.getBoundingClientRect()
+    const a = on.getBoundingClientRect()
+    if (a.left < n.left + 32 || a.right > n.right - 32) nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2
+  }, [tab])
+  return (
+    <nav className="topnav" ref={ref}>
+      {TABS.map((t) => (
+        <a key={t.id} href={href(teamId, t.id)} className={t.id === tab ? 'on' : ''}>
+          {t.label}
+          {t.soon && <span className="soon">soon</span>}
+        </a>
+      ))}
+    </nav>
   )
 }
 
@@ -222,7 +261,15 @@ function OverviewPage({ team, stats }: { team: TeamFile; stats: StatsFile | null
           k="Map win rate"
           v={team.sample.maps < MIN_MAPS ? '–' : pctText(team.record.win_pct)}
           tone={team.sample.maps >= MIN_MAPS && (team.record.win_pct ?? 0) >= 50 ? 'accent' : undefined}
-          sub={best ? `Best on ${mapName(best.map)} (${best.won}-${best.lost})` : (sweepText(team.record) ?? 'Too few maps to rank')}
+          sub={
+            best ? (
+              <>
+                Best on {mapName(best.map)} <span className="nowrap">({best.won}-{best.lost})</span>
+              </>
+            ) : (
+              (sweepText(team.record) ?? 'Too few maps to rank')
+            )
+          }
         />
         <Stat k="Attack won" v={pctText(team.rounds.attack.pct)} sub={sideSub(team.rounds.attack, league?.attacker)} />
         <Stat k="Defense won" v={pctText(team.rounds.defense.pct)} sub={sideSub(team.rounds.defense, league?.defender)} />

@@ -216,6 +216,8 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 .stat .v.accent { color: var(--good); }
 .stats.four { grid-template-columns: repeat(4, 1fr); margin-top: 24px; }
 .stat .s { color: var(--dim); font-size: 12px; }
+/* player K/D/A: its <wbr>s break only in narrow tiles; five across (desktop) keeps "573/656/398" on one line and the grid widths as they were */
+@media (min-width: 1200px) { .stat .kda wbr { display: none; } }
 
 /* map + right panel */
 .body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; margin-top: 18px; align-items: start; }
@@ -385,6 +387,7 @@ h1 { font: 700 38px/1.1 var(--display); margin: 10px 0 10px; }
 /* agent first, player second: the player name rides along small and muted */
 
 .who { white-space: nowrap; }
+.nowrap { white-space: nowrap; } /* keeps a record like "(5-3)" in one piece */
 .who-player { color: var(--muted); font-size: .86em; font-weight: 400; }
 .roster-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
@@ -639,8 +642,20 @@ a.read.across h3 { color: var(--accent); }
 .upload-map.skip > span:last-child, .bad-text { color: var(--warm); }
 
 /* ---------- narrow screens. Desktop (> 1100px) is untouched; feature css files add their own rules at their end */
-/* small laptops: grids that need the width get it from wrapping, wide tables scroll inside their card */
+/* five stat tiles (Maps, Utility, Weapons, player page) are too cramped in one row below 1200px: three on top, two wider ones
+   below, like the Overview row (team.css). Under 900px the shared 3- and 2-column rules below take over */
+@media screen and (min-width: 901px) and (max-width: 1199px) {
+  .stats:not(.four):has(> .stat:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stats:not(.four):has(> .stat:nth-child(5):last-child) > .stat { grid-column: span 2; }
+  .stats:not(.four):has(> .stat:nth-child(5):last-child) > .stat:nth-child(n + 4) { grid-column: span 3; }
+}
+/* small laptops: the sidebar is the icon rail (App.tsx), its toggle opens the full list over the page;
+   grids that need the width get it from wrapping, wide tables scroll inside their card */
 @media screen and (max-width: 1100px) {
+  .app, .app.rail { grid-template-columns: 64px minmax(0, 1fr); }
+  .app > .main { grid-column: 2; }
+  .app.nav-open .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 256px; background: var(--bg); box-shadow: var(--shadow-pop); }
+  .nav-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(5, 5, 6, .6); }
   .match-table { overflow-x: auto; }
   .match-table > * { min-width: 862px; }
   .fc-grid { grid-template-columns: 1fr 1fr; }
@@ -649,14 +664,11 @@ a.read.across h3 { color: var(--accent); }
   .two-col { grid-template-columns: minmax(0, 1fr); }
   .pool-rows { overflow-x: auto; }
   .pool-rows > * { min-width: 860px; }
+  .ptable th, .ptable td { padding-left: 6px; padding-right: 6px; }
 }
-/* tablets and phones: the sidebar is the icon rail (App.tsx), its toggle opens the full list over the page */
+/* tablets and phones */
 @media screen and (max-width: 900px) {
   :root { --sticky-top: 112px; } /* the team header is 105px here */
-  .app, .app.rail { grid-template-columns: 64px minmax(0, 1fr); }
-  .app > .main { grid-column: 2; }
-  .app.nav-open .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 256px; background: var(--bg); box-shadow: var(--shadow-pop); }
-  .nav-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(5, 5, 6, .6); }
   .main { padding: 24px 20px 36px; }
   .team-top { margin: -24px -20px 0; padding: 12px 20px 0; }
   .team-title { flex-wrap: wrap; row-gap: 4px; }
@@ -664,6 +676,10 @@ a.read.across h3 { color: var(--accent); }
   .topnav { overflow-x: auto; scrollbar-width: none; }
   .topnav::-webkit-scrollbar { display: none; }
   .topnav a { flex: none; white-space: nowrap; }
+  /* the hidden scrollbar's cue: the clipped side fades out (TopNav in TeamPage.tsx sets data-more) */
+  .topnav[data-more='r'] { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+  .topnav[data-more='l'] { mask-image: linear-gradient(90deg, transparent, #000 48px); }
+  .topnav[data-more='l r'] { mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
   .page-head, .map-hero { flex-wrap: wrap; align-items: flex-start; }
   .stats, .stats.four { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .body { grid-template-columns: minmax(0, 1fr); }
@@ -676,13 +692,26 @@ a.read.across h3 { color: var(--accent); }
   .dd { max-width: 100%; }
   .gun-picker { flex-wrap: wrap; }
   .score { white-space: nowrap; }
+  /* matches fit the card instead of scrolling: no Patch column (the patch groups and chip titles say it) and no replay marker;
+     long event names and the map chips wrap */
+  .match-table { overflow: hidden; }
+  .match-table > * { min-width: 0; }
+  .mt-row { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1.4fr); }
+  .mt-row > :nth-child(2), .mt-row > :nth-child(7) { display: none; }
+  .mt-row .facts > span { white-space: normal; }
+  /* players: the top agent is already in the player label, and FK−FD sums up FK / FD */
+  .roster-table :is(th, td):is(:nth-child(3), :nth-child(8)) { display: none; }
 }
 @media screen and (max-width: 600px) {
   /* phones: the team header (2-3 lines here) scrolls away with the page instead of covering a fifth of the screen */
   :root { --sticky-top: 8px; }
   .main { padding: 16px 12px 28px; }
   .team-top { position: static; margin: -16px -12px 0; padding: 10px 12px 0; }
-  .topnav a { padding: 10px 12px 11px; }
+  .topnav a { padding: 10px 11px 11px; font-size: 14px; }
+  /* the report button stays on the team-name line; the league / record line goes under both */
+  .team-title { column-gap: 8px; }
+  .team-title > .dim.small { order: 1; flex-basis: 100%; }
+  .team-report-link { padding: 5px 10px; font-size: 13px; }
   h1 { font-size: 28px; }
   .stats, .stats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .habit-grid, .pool-grid { grid-template-columns: minmax(0, 1fr); }
@@ -690,6 +719,9 @@ a.read.across h3 { color: var(--accent); }
   .filters { padding: 14px; }
   .dd-btn { min-width: 0; }
   .mu-filters .seg { flex-wrap: wrap; }
+  /* First contact filters: each label sits above its buttons, not beside a 3-row stack of them */
+  .fc-filters { justify-content: flex-start; }
+  .fc-filter { flex-direction: column; align-items: flex-start; gap: 6px; }
   .scope-games { overflow-x: auto; }
   .scope-games label { min-width: 340px; }
   .map-hero { padding: 18px; }
@@ -697,4 +729,10 @@ a.read.across h3 { color: var(--accent); }
   .team-title { position: relative; }
   .team-title .patch-picker { position: static; }
   .team-title .patch-pop { left: 0; right: 0; min-width: 0; max-width: none; }
+  /* matches: two lines per row, date · opponent · series, then the map chips (the whole row opens the replay) */
+  .mt-row { grid-template-columns: 90px minmax(0, 1fr) 60px; gap: 6px 10px; padding: 10px 12px; }
+  .mt-row > :nth-child(3) { display: none; }
+  .mt-row > .mt-maps, .mt-head > :nth-child(6) { grid-column: 1 / -1; }
+  /* players: who, kills per round, damage, combat score, opening duels */
+  .roster-table :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(8), :nth-child(10), :nth-child(11)) { display: none; }
 }

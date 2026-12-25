@@ -31,14 +31,19 @@ export function PrintPlaybook({ team }: { team: TeamFile }) {
     <div className="pb-print">
       <div className="pb-print-bar card">
         <a href={href(teamId, 'playbook')}>← Back to the Playbook</a>
-        <span className="dim small">One board per page. In the print dialog pick “Save as PDF” and turn on “Background graphics”.</span>
+        {/* the print tips only matter once there is something to print */}
+        {!!boards?.length && <span className="dim small">One board per page. In the print dialog pick “Save as PDF” and turn on “Background graphics”.</span>}
         <button className="primary" onClick={() => window.print()} disabled={!boards?.length}>
           Print / Save as PDF
         </button>
       </div>
       {error && <div className="upload-msg bad">{error}</div>}
       {boards === undefined && <p className="lede">Loading boards…</p>}
-      {boards?.length === 0 && !error && <p className="lede">No boards to print yet.</p>}
+      {boards?.length === 0 && !error && (
+        <p className="lede">
+          No boards to print yet. <a href={href(teamId, 'playbook')}>Make one in the Playbook →</a>
+        </p>
+      )}
 
       {boards && boards.length > 0 && (
         <>

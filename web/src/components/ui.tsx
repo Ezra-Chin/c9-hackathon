@@ -5,7 +5,7 @@ import { CalloutLabels } from './CalloutLabels'
 import { AGENTS, MAPS, agentName, isImageLoaded, markImageLoaded } from '../lib/data'
 import { num } from '../lib/text'
 
-export function Stat({ k, v, sub, tone }: { k: string; v: string | number; sub?: ReactNode; tone?: 'accent' | 'warm' }) {
+export function Stat({ k, v, sub, tone }: { k: string; v: ReactNode; sub?: ReactNode; tone?: 'accent' | 'warm' }) {
   return (
     <div className="card stat">
       <div className="k">{k}</div>

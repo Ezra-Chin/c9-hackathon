@@ -114,4 +114,13 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
   .op-cols > span { min-width: 0; }
   .roster-row:has(> .op-cols) { flex-wrap: wrap; }
   .roster-row > .op-cols { margin-left: auto; }
+  /* gun players: every row breaks the same way. Name, then kills · first · DEF/ATK, then the rounds holding the gun */
+  .op-players .roster-row:has(> .op-cols) > a { flex-basis: 100%; }
+  .op-players .roster-row > .op-cols { display: grid; grid-template-columns: 64px 60px minmax(0, 1fr); grid-template-areas: 'k f s' 'r r r'; gap: 2px 12px; margin-left: 0; width: 100%; }
+  .op-players .op-cols > span { text-align: left; }
+  .op-players .op-c-k { grid-area: k; }
+  .op-players .op-c-k:not(:has(+ .op-c-f)) { grid-area: 1 / 1 / 2 / 3; } /* first-kills view: "16 first kills of 49" has no "first" column */
+  .op-players .op-c-f { grid-area: f; }
+  .op-players .op-c-s { grid-area: s; }
+  .op-players .op-c-r { grid-area: r; }
 }
