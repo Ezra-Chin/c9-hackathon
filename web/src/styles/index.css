@@ -432,7 +432,8 @@ button:disabled { cursor: not-allowed; }
 
 /* matches: history table */
 .match-table { margin-top: 4px; overflow: hidden; }
-.mt-row { display: grid; grid-template-columns: 110px 74px minmax(180px, 1.2fr) minmax(140px, 1fr) 90px minmax(260px, 1.6fr) 70px; gap: 14px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text); }
+/* fits the 928px card at 1280 with the sidebar open (minimums add up to 862px): long event / opponent names and the map chips wrap */
+.mt-row { display: grid; grid-template-columns: 92px 56px minmax(150px, 1.2fr) minmax(120px, 1fr) 76px minmax(200px, 1.6fr) 64px; gap: var(--s3); align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text); }
 .mt-row:hover { text-decoration: none; background: var(--panel-2); }
 .mt-head { border-top: none; font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .mt-head:hover { background: none; }
@@ -627,7 +628,7 @@ a.read.across h3 { color: var(--accent); }
 /* small laptops: grids that need the width get it from wrapping, wide tables scroll inside their card */
 @media screen and (max-width: 1100px) {
   .match-table { overflow-x: auto; }
-  .match-table > * { min-width: 1040px; }
+  .match-table > * { min-width: 862px; }
   .fc-grid { grid-template-columns: 1fr 1fr; }
   .fc-grid > :nth-child(3) { grid-column: 1 / -1; }
   .body { grid-template-columns: minmax(0, 1fr) 300px; }
