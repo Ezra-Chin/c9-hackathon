@@ -683,8 +683,12 @@ def load(grid: Path, folder: Path, supplements: Path | None, only: set[str] | No
          workers: int | None = None, force: bool = False) -> None:
     t_start = time.time()
     con = db.connect(read_only=False)
-    if db.schema_version(con) != db.SCHEMA_VERSION:
-        print(f"schema version changed -> rebuilding {db.DB_PATH.name} from scratch")
+    version = db.schema_version(con)
+    if version != db.SCHEMA_VERSION:
+        if version is None:
+            print(f"new database: building {db.DB_PATH.name}")
+        else:
+            print(f"schema version changed -> rebuilding {db.DB_PATH.name} from scratch")
         db.drop_all(con)
         force = True
     db.create_schema(con)
