@@ -3,7 +3,7 @@
 PY := .venv/bin/python
 GRID_DATA_DIR ?= ../grid-data
 
-.PHONY: help setup data data-quick db dev api serve build check check-patches test assets docker
+.PHONY: help setup data data-quick db dev api serve build check smoke check-patches test assets docker
 
 help:
 	@echo "make docker         everything in Docker instead (or Podman + podman-compose), open http://localhost:8787"
@@ -15,7 +15,8 @@ help:
 	@echo "make api            only the local API"
 	@echo "make build          production build of the website in web/dist/"
 	@echo "make serve          the API serving that build on http://127.0.0.1:8787 (no Vite)"
-	@echo "make check          type-check + lint the web app, compile-check the Python"
+	@echo "make check          type-check + lint the web app, compile-check the Python, then make smoke (RECON_SMOKE=0 skips it)"
+	@echo "make smoke          key pages in headless Chrome on its own temporary Recon (free ports, ~1 min; skips without data / Chrome)"
 	@echo "make test           API tests (Playbook), needs: .venv/bin/python -m pip install -r pipeline/requirements-dev.txt"
 	@echo "make assets         re-download the bundled map art + agent icons into web/public/ (only after a new map / agent)"
 	@echo "make check-patches  with Recon running: adding up every patch gives the All numbers, for every team"
@@ -49,6 +50,10 @@ build:
 check:
 	cd web && npm run check
 	$(PY) -m py_compile pipeline/*.py pipeline/queries/*.py
+	@$(MAKE) --no-print-directory smoke
+
+smoke:
+	cd web && node scripts/smoke-run.mjs
 
 test:
 	$(PY) -m pytest pipeline/tests -q

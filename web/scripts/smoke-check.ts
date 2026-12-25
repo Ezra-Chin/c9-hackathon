@@ -75,15 +75,22 @@ const profile = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'recon-smoke-')
 const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank'], {
   stdio: 'ignore',
 })
-const cleanup = () => {
+/** Stop Chrome, then remove its profile folder (only once it has exited: it writes into it until then). */
+const cleanup = async () => {
+  const exited = chrome.exitCode !== null || chrome.signalCode !== null ? Promise.resolve() : new Promise((r) => chrome.once('exit', r))
   chrome.kill()
-  try {
-    rmSync(profile, { recursive: true, force: true })
-  } catch {
-    /* Chrome may still hold the folder for a moment */
+  await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))])
+  for (let i = 0; i < 5; i++) {
+    try {
+      rmSync(profile, { recursive: true, force: true })
+      break
+    } catch {
+      await new Promise((r) => setTimeout(r, 200)) // a Chrome helper may still hold a file for a moment
+    }
   }
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => void cleanup().then(() => process.exit(130))) // Ctrl+C: no stray Chrome / profile
 
 /** A minimal DevTools protocol client on one page. */
 class Page {
@@ -194,7 +201,7 @@ try {
   }
   page.close()
 } finally {
-  cleanup()
+  await cleanup()
 }
 
 if (fails.length) {

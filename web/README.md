@@ -14,6 +14,7 @@ npm run check       # type-check (tsc -b) + lint (oxlint)
 npm run check:patches   # with Recon running: every patch added up == the All numbers, for every team
 npm run check:smoke     # with Recon running: key pages in headless Chrome (no error text, overflow, console errors)
                         # (RECON_URL=http://localhost:5176 for another port, CHROME=/path if Chrome isn't found)
+npm run smoke           # the same smoke check on its OWN temporary Recon (no make dev needed); also part of make check
 npm run build       # production build in dist/ (code only, no data); `make serve` serves it from the API
 npm run preview     # serve the production build with Vite (needs the API running)
 ```
@@ -21,6 +22,15 @@ npm run preview     # serve the production build with Vite (needs the API runnin
 `npm run dev` is `scripts/dev.mjs`: it starts the API with the project's `.venv` Python (or reuses one that is
 already answering) and Vite, and passes extra arguments to Vite (`npm run dev -- --port 5176`). Another API port:
 `RECON_API_PORT=8788 npm run dev`.
+
+`npm run smoke` (= `make smoke`, run at the end of `make check`) is `scripts/smoke-run.mjs`: it asks the OS for two free
+ports (never 8787 / 5173, so a running `make dev` is left alone), starts `scripts/dev.mjs` on them with
+`RECON_PLAYBOOK_DB` pointed at a temporary copy of `pipeline/out/playbook.duckdb` (your boards are never touched),
+waits for `/api/health` through Vite, runs `npm run check:smoke`, then stops everything it started, also when the
+check fails or you press Ctrl+C, and exits with the check's code. About 50 s (3 teams × 9 tabs); `RECON_SMOKE_TEAMS=79`
+narrows it. It prints one `[smoke] skipped: …` line and passes when there is no `pipeline/out/recon.duckdb` (or
+`RECON_DB`) yet, no Chrome / Chromium (`CHROME=/path` points at one) or no `.venv`; `RECON_SMOKE=0 make check` skips
+it on purpose.
 
 ## Where things are (`src/`)
 

@@ -15,6 +15,7 @@
     "check:patches": "rolldown scripts/patch-sum-check.ts --platform node --format esm -o node_modules/.cache/patch-sum-check.mjs && node node_modules/.cache/patch-sum-check.mjs",
     "check:scouting": "rolldown scripts/scouting-report-check.ts --platform node --format esm -o node_modules/.cache/scouting-report-check.mjs && node node_modules/.cache/scouting-report-check.mjs",
     "check:smoke": "rolldown scripts/smoke-check.ts --platform node --format esm --transform.define 'import.meta.env.BASE_URL:\"/\"' -o node_modules/.cache/smoke-check.mjs && node node_modules/.cache/smoke-check.mjs",
+    "smoke": "node scripts/smoke-run.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
