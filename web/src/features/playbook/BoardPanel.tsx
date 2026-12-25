@@ -63,6 +63,7 @@ export function BoardPanel({
         <div className="filter-label">NOTES</div>
         <textarea
           className="pb-notes"
+          aria-label="Notes"
           value={meta.notes}
           rows={6}
           maxLength={20000}
@@ -74,7 +75,7 @@ export function BoardPanel({
           {check.map((c, i) => (
             <div key={i} className={c.done ? 'pb-step done' : 'pb-step'}>
               <input type="checkbox" checked={c.done} onChange={() => set('checklist', check.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))} />
-              <input value={c.text} maxLength={300} placeholder="Step" onChange={(e) => set('checklist', check.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+              <input value={c.text} maxLength={300} placeholder="Step" aria-label={`Step ${i + 1}`} onChange={(e) => set('checklist', check.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
               <button className="icon-btn" onClick={() => set('checklist', check.filter((_, j) => j !== i))} aria-label="Remove step">
                 ×
               </button>

@@ -3,9 +3,9 @@
 // (or a new board), as evidence: the stat + sample size as shown right now, and the view's route so "Open" on the
 // board comes back to exactly this view with its filters. If the view has a map layer it is switched on straight away.
 
-import { useEffect, useId, useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { Dropdown } from '../../components/Dropdown'
-import { createPortal } from 'react-dom'
+import { Modal } from '../../components/Modal'
 import { loadTeam, mapName, teamById, type TeamFile } from '../../lib/data'
 import { href } from '../../lib/state'
 import { plural } from '../../lib/text'
@@ -46,7 +46,6 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
   const newMap = pickedMap ?? ownMap ?? maps[0] ?? 'haven'
   const [title, setTitle] = useState(() => boardTitleFor(evidence, map))
   const team = teamById(teamId)
-  const titleId = useId()
 
   useEffect(() => {
     loadTeam(teamId).then(setTeamFile, () => setTeamFile(null))
@@ -57,11 +56,6 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
       setBoards([])
     })
   }, [teamId])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const put = async (boardId: string, boardMap: string) => {
     setBusy(true)
@@ -88,72 +82,63 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
   const here = (boards ?? []).filter((b) => !map || b.map === map)
   const other = (boards ?? []).filter((b) => map && b.map !== map)
 
-  return createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal card pb-picker" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2 id={titleId}>{done ? 'Added to board' : 'Add to Playbook'}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        </div>
-        <div className="pb-picker-ev">
-          <span className="eyebrow">
-            {EVIDENCE_LABEL[evidence.type]} · vs {team?.name ?? teamId}
-          </span>
-          <b>{evidenceHeading(evidence)}</b>
-          {evidence.stat && <span>{evidence.stat}</span>}
-          <span className="dim small">{evidence.sample}</span>
-        </div>
-        {error && <div className="upload-msg bad">{error}</div>}
-
-        {done ? (
-          <div className="pb-picker-done">
-            <p>
-              <b>{done.title}</b> · {mapName(done.map)} · {plural(done.evidence.length, 'data card')}
-              {evidence.layer && done.map === evidence.layer.map && ' · shown on the map'}
-            </p>
-            <div className="upload-actions">
-              <a className="primary" href={href(teamId, 'playbook', [done.id])} onClick={onClose}>
-                Open board
-              </a>
-              <button className="primary ghost" onClick={onClose}>
-                Keep scouting
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="filter-label">{map ? `YOUR BOARDS ON ${mapName(map).toUpperCase()}` : 'YOUR BOARDS'}</div>
-            <div className="pb-picker-list">
-              {boards === undefined && <span className="dim small">Loading…</span>}
-              {boards && here.length === 0 && <span className="dim small">No board{map ? ` on ${mapName(map)}` : ''} for this team yet: make one below.</span>}
-              {[...here, ...other].map((b) => (
-                <button key={b.id} className={b.map === map || !map ? 'pick-row pb-pick' : 'pick-row pb-pick other'} disabled={busy} onClick={() => put(b.id, b.map)}>
-                  <span className="team-text">
-                    <span className="team-name" title={b.title}>
-                      {b.title}
-                    </span>
-                    <span className="team-meta">
-                      {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {plural(b.evidence, 'data card')}
-                    </span>
-                  </span>
-                  <span className="pick-state">Add</span>
-                </button>
-              ))}
-            </div>
-            <div className="filter-label">OR A NEW BOARD</div>
-            <div className="pb-picker-new">
-              <input className="search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} aria-label="New board title" />
-              <Dropdown aria-label="Map" value={newMap} onChange={setNewMap} options={maps.map((m) => ({ value: m, label: mapName(m) }))} />
-              <button className="primary" disabled={busy} onClick={create}>
-                Create + add
-              </button>
-            </div>
-          </>
-        )}
+  return (
+    <Modal title={done ? 'Added to board' : 'Add to Playbook'} onClose={onClose} className="pb-picker">
+      <div className="pb-picker-ev">
+        <span className="eyebrow">
+          {EVIDENCE_LABEL[evidence.type]} · vs {team?.name ?? teamId}
+        </span>
+        <b>{evidenceHeading(evidence)}</b>
+        {evidence.stat && <span>{evidence.stat}</span>}
+        <span className="dim small">{evidence.sample}</span>
       </div>
-    </div>,
-    document.body,
+      {error && <div className="upload-msg bad">{error}</div>}
+
+      {done ? (
+        <div className="pb-picker-done">
+          <p>
+            <b>{done.title}</b> · {mapName(done.map)} · {plural(done.evidence.length, 'data card')}
+            {evidence.layer && done.map === evidence.layer.map && ' · shown on the map'}
+          </p>
+          <div className="upload-actions">
+            <a className="primary" href={href(teamId, 'playbook', [done.id])} onClick={onClose}>
+              Open board
+            </a>
+            <button className="primary ghost" onClick={onClose}>
+              Keep scouting
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="filter-label">{map ? `YOUR BOARDS ON ${mapName(map).toUpperCase()}` : 'YOUR BOARDS'}</div>
+          <div className="pb-picker-list">
+            {boards === undefined && <span className="dim small">Loading…</span>}
+            {boards && here.length === 0 && <span className="dim small">No board{map ? ` on ${mapName(map)}` : ''} for this team yet: make one below.</span>}
+            {[...here, ...other].map((b) => (
+              <button key={b.id} className={b.map === map || !map ? 'pick-row pb-pick' : 'pick-row pb-pick other'} disabled={busy} onClick={() => put(b.id, b.map)}>
+                <span className="team-text">
+                  <span className="team-name" title={b.title}>
+                    {b.title}
+                  </span>
+                  <span className="team-meta">
+                    {mapName(b.map)} · {SIDE_LABEL[b.side]} · {STATUS_LABEL[b.status]} · {plural(b.evidence, 'data card')}
+                  </span>
+                </span>
+                <span className="pick-state">Add</span>
+              </button>
+            ))}
+          </div>
+          <div className="filter-label">OR A NEW BOARD</div>
+          <div className="pb-picker-new">
+            <input className="search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} aria-label="New board title" />
+            <Dropdown aria-label="Map" value={newMap} onChange={setNewMap} options={maps.map((m) => ({ value: m, label: mapName(m) }))} />
+            <button className="primary" disabled={busy} onClick={create}>
+              Create + add
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
   )
 }

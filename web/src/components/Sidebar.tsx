@@ -1,12 +1,12 @@
 // Left sidebar: the coach's "My teams" list and the "+ Add team" picker.
 // Collapsible to a narrow icon rail (team badges + icons, names as tooltips); the choice is kept in localStorage.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useMemo, useState } from 'react'
 import { TEAMS, teamById, type TeamSummary } from '../lib/data'
 import { useUpload } from '../lib/upload'
 import { ofText, plural } from '../lib/text'
 import { LegalFooter } from '../features/legal/Legal'
+import { Modal } from './Modal'
 
 interface Props {
   collapsed: boolean
@@ -73,13 +73,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
         <span className="side-label">Add team</span>
       </button>
 
-      <button
-        className="add-team upload-btn"
-        data-tour="upload"
-        onClick={upload}
-        title="Upload match"
-        aria-label={collapsed ? 'Upload match' : undefined}
-      >
+      <button className="add-team upload-btn" data-tour="upload" onClick={upload} title="Upload match" aria-label={collapsed ? 'Upload match' : undefined}>
         <UploadIcon />
         <span className="side-label">Upload match</span>
       </button>
@@ -106,24 +100,8 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
 }
 
 /** Searchable list of every team in the data (name, earlier names, league, region). */
-function AddTeamModal({
-  myTeams,
-  onPick,
-  onClose,
-}: {
-  myTeams: string[]
-  onPick: (id: string) => void
-  onClose: () => void
-}) {
+function AddTeamModal({ myTeams, onPick, onClose }: { myTeams: string[]; onPick: (id: string) => void; onClose: () => void }) {
   const [q, setQ] = useState('')
-  const titleId = useId()
-  const input = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    input.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const results = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
@@ -133,60 +111,49 @@ function AddTeamModal({
     }).sort((a, b) => b.maps - a.maps)
   }, [q])
 
-  // Portal to <body>: the sidebar is sticky (its own stacking layer), so a modal
-  // rendered inside it would sit underneath the main page content.
-  return createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal card" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2 id={titleId}>Add a team</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        </div>
-        <input
-          ref={input}
-          className="search"
-          placeholder="Search by team, league or region (e.g. Sentinels, Game Changers BR)"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && results[0] && onPick(results[0].id)}
-        />
-        {results.length ? (
-          <div className="modal-sub">
-            {results.length === TEAMS.length ? plural(TEAMS.length, 'team') : ofText(results.length, TEAMS.length, 'team')} · most maps first
-          </div>
-        ) : (
-          <div className="pick-empty">No team matches “{q.trim()}”</div>
-        )}
-        <div className="team-list">
-          {results.map((t) => {
-            const added = myTeams.includes(t.id)
-            return (
-              // one button per row: the "Add" pill is only its look, the row's name says what it does
-              <button key={t.id} type="button" className="pick-row" aria-label={added ? `Open ${t.name} (added)` : `Add ${t.name}`} onClick={() => onPick(t.id)}>
-                <TeamBadge name={t.name} />
-                <span className="team-text">
-                  <span className="team-name">
-                    {t.name}
-                    {t.other_names.length > 0 && <span className="aka"> (also {t.other_names.join(', ')})</span>}
-                  </span>
-                  <span className="team-meta">
-                    {t.league} · {t.region}
-                  </span>
+  return (
+    <Modal title="Add a team" onClose={onClose}>
+      <input
+        className="search"
+        aria-label="Search teams"
+        placeholder="Search by team, league or region (e.g. Sentinels, Game Changers BR)"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && results[0] && onPick(results[0].id)}
+      />
+      {results.length ? (
+        <div className="modal-sub">{results.length === TEAMS.length ? plural(TEAMS.length, 'team') : ofText(results.length, TEAMS.length, 'team')} · most maps first</div>
+      ) : (
+        <div className="pick-empty">No team matches “{q.trim()}”</div>
+      )}
+      <div className="team-list">
+        {results.map((t) => {
+          const added = myTeams.includes(t.id)
+          return (
+            // one button per row: the "Add" pill is only its look, the row's name says what it does
+            <button key={t.id} type="button" className="pick-row" aria-label={added ? `Open ${t.name} (added)` : `Add ${t.name}`} onClick={() => onPick(t.id)}>
+              <TeamBadge name={t.name} />
+              <span className="team-text">
+                <span className="team-name">
+                  {t.name}
+                  {t.other_names.length > 0 && <span className="aka"> (also {t.other_names.join(', ')})</span>}
                 </span>
-                <span className="pick-maps">
-                  {plural(t.maps, 'map')}
-                  <span className="dim">{plural(t.series, 'match')}</span>
+                <span className="team-meta">
+                  {t.league} · {t.region}
                 </span>
-                <span className={added ? 'pick-state added' : 'pick-state'} aria-hidden>{added ? 'Added' : 'Add'}</span>
-              </button>
-            )
-          })}
-        </div>
+              </span>
+              <span className="pick-maps">
+                {plural(t.maps, 'map')}
+                <span className="dim">{plural(t.series, 'match')}</span>
+              </span>
+              <span className={added ? 'pick-state added' : 'pick-state'} aria-hidden>
+                {added ? 'Added' : 'Add'}
+              </span>
+            </button>
+          )
+        })}
       </div>
-    </div>,
-    document.body,
+    </Modal>
   )
 }
 
@@ -248,7 +215,10 @@ const short = (w: string) => {
   return rest && rest === rest.toUpperCase() ? w.slice(0, 3) : m[2] + rest.slice(0, 1) // "1UP" -> 1UP, "2Game" -> 2G
 }
 function teamInitials(name: string): { main: string; sub: string } {
-  let words = name.replace(/\(.*?\)/g, '').split(/\s+/).filter(Boolean)
+  let words = name
+    .replace(/\(.*?\)/g, '')
+    .split(/\s+/)
+    .filter(Boolean)
   let sub = ''
   if (words.length > 1 && words[words.length - 1].toUpperCase() === 'GC') {
     sub = 'GC'
@@ -257,8 +227,10 @@ function teamInitials(name: string): { main: string; sub: string } {
   while (words.length > 1 && FILLER.has(words[words.length - 1].toLowerCase())) words = words.slice(0, -1)
   const alnum = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean)
   let main: string
-  if (!alnum.join('').match(/\p{L}/u)) main = name.trim().slice(0, 3) // ":3", "^-^"
-  else if (/^\p{Lu}{2,4}$/u.test(alnum[0]) && alnum.length > 1) main = alnum[0] // "DRX Changers" -> DRX, "SEN Otters" -> SEN
+  if (!alnum.join('').match(/\p{L}/u))
+    main = name.trim().slice(0, 3) // ":3", "^-^"
+  else if (/^\p{Lu}{2,4}$/u.test(alnum[0]) && alnum.length > 1)
+    main = alnum[0] // "DRX Changers" -> DRX, "SEN Otters" -> SEN
   else if (alnum.length === 1) {
     const w = alnum[0]
     main = /\d/.test(w) ? short(w) : w.length <= 4 && w === w.toUpperCase() ? w : w.slice(0, 2)

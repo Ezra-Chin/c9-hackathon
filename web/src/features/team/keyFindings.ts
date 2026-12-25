@@ -1,5 +1,4 @@
-// The team's key findings: ONE ranking shared by the Overview's "Top habits" and the Scouting report's "Key findings",
-// so both pages always lead with the same reads. The ranking itself lives in the API (pipeline/queries/insights.py:
+// The team's key findings for the Overview's "Top habits". The ranking itself lives in the API (pipeline/queries/insights.py:
 // every finding is a rate vs the league, strongest evidence first, one per kind for the headline).
 
 import type { Confidence, Finding, InsightsFile } from '../../lib/insights'

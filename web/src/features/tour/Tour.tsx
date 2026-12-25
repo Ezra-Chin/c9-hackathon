@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { navigate } from '../../lib/state'
 import type { Side, Step, TourCtx } from './steps'
 import './tour.css'
+import '../../components/keyboard.css'
 
 interface Box {
   top: number
@@ -176,7 +177,13 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const inCard = !!popRef.current?.contains(document.activeElement)
-      if (e.key === 'Escape') {
+      const seg = (document.activeElement as HTMLElement | null)?.closest?.('.tour-bar') ? (document.activeElement as HTMLElement) : null
+      if (seg && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        // on the chapter bar the arrows move along the chapters, Enter jumps
+        e.preventDefault()
+        const segs = [...seg.parentElement!.children] as HTMLElement[]
+        segs[Math.min(segs.length - 1, Math.max(0, segs.indexOf(seg) + (e.key === 'ArrowRight' ? 1 : -1)))].focus()
+      } else if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
         if (menu) setMenu(false)
@@ -188,7 +195,7 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
         e.preventDefault()
         go(i - 1)
       } else if (e.key === 'Tab' && !step.interactive) {
-        const items = [...(popRef.current?.querySelectorAll<HTMLElement>('button') ?? [])]
+        const items = [...(popRef.current?.querySelectorAll<HTMLElement>('button, [tabindex="0"]') ?? [])]
         e.preventDefault()
         if (!items.length) return
         const at = items.indexOf(document.activeElement as HTMLElement)
@@ -236,9 +243,20 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
           {step.text}
           {open && <span className="tour-try"> Try it: click inside the highlight.</span>}
         </p>
-        <div className="tour-bar" aria-hidden="true">
+        <div className="tour-bar" role="group" aria-label="Chapters">
           {chapters.map((c) => (
-            <span key={c.name} style={{ flex: c.count }} title={c.name} onClick={() => go(c.first)}>
+            <span
+              key={c.name}
+              style={{ flex: c.count }}
+              title={c.name}
+              aria-label={c.name}
+              aria-current={c === chapter ? 'step' : undefined}
+              role="button"
+              data-press=""
+              tabIndex={c === chapter ? 0 : -1}
+              onClick={() => go(c.first)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go(c.first))}
+            >
               <i style={{ width: `${Math.max(0, Math.min(1, (i + 1 - c.first) / c.count)) * 100}%` }} />
             </span>
           ))}

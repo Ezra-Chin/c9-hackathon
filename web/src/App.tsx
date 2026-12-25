@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { teamById } from './lib/data'
 import { Sidebar } from './components/Sidebar'
 import { useSidebarCollapsed } from './lib/sidebar'
-import { useMyTeams, useRoute } from './lib/state'
+import { href, useMyTeams, useRoute } from './lib/state'
 import { TeamPage } from './features/team/TeamPage'
 import { LegalPage } from './features/legal/Legal'
 import { docFromHash, useLegalPage } from './features/legal/useLegalPage'
@@ -79,6 +79,14 @@ export default function App() {
           <LegalPage doc={legal} />
         ) : route.teamId && teamById(route.teamId) ? (
           <TeamPage key={route.teamId} teamId={route.teamId} route={route} />
+        ) : route.teamId ? (
+          <div className="card empty">
+            <h3>Team not found</h3>
+            <p>
+              Team {route.teamId} isn't in the data.{' '}
+              {teamById(ids[0] ?? '') ? <a href={href(ids[0])}>Back to {teamById(ids[0])!.name}</a> : 'Use “+ Add team” on the left to pick one.'}
+            </p>
+          </div>
         ) : (
           <div className="card empty">
             <h3>Pick a team to scout</h3>

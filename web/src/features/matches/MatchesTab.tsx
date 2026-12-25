@@ -31,7 +31,7 @@ export function MatchesTab({ team, fullTeam, path, query }: { team: TeamFile; fu
   if (!sid) return <History team={team} query={query} />
   // a match page opens even if its patch is filtered out (links from elsewhere); the header says the patch
   const s = fullTeam.history.find((x) => x.series_id === sid)
-  if (!s) return <Empty title="That match isn't in this team's data">It may have no valid maps (see the validation report).</Empty>
+  if (!s) return <Empty title="That match isn't in this team's data">It may have no usable maps.</Empty>
   const g = game ? Number(game) : s.maps[0]?.game
   return <MatchPage key={`${sid}/${g}`} team={team} s={s} gameNo={g ?? 1} view={view === 'utility' ? 'utility' : 'viewer'} query={query} />
 }

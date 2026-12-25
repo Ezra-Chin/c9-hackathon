@@ -38,6 +38,7 @@ export function PrintPlaybook({ team }: { team: TeamFile }) {
       </div>
       {error && <div className="upload-msg bad">{error}</div>}
       {boards === undefined && <p className="lede">Loading boards…</p>}
+      {boards?.length === 0 && !error && <p className="lede">No boards to print yet.</p>}
 
       {boards && boards.length > 0 && (
         <>
