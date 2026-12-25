@@ -154,7 +154,8 @@ export function RoundStory({
   const list = useRef<HTMLOListElement>(null)
   // keep the selected line in view when it was picked on the map
   useEffect(() => {
-    list.current?.querySelector('li.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    list.current?.querySelector('li.on')?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' })
   }, [selected])
   return (
     <ol className="mv-story" ref={list}>

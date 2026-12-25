@@ -79,6 +79,8 @@
 .mv-nohit { pointer-events: none; }
 .mv-pulse { fill: none; stroke: #fff; stroke-width: 3; pointer-events: none; animation: mv-pulse 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes mv-pulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+/* reduced motion: a still ring at full size marks the same spot */
+@media (prefers-reduced-motion: reduce) { .mv-pulse { animation: none; } }
 
 .mv-slider { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .mv-slider input { flex: 1; accent-color: var(--accent); }
