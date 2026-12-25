@@ -3,12 +3,13 @@
 PY := .venv/bin/python
 GRID_DATA_DIR ?= ../grid-data
 
-.PHONY: help setup data db dev api serve build check check-patches test assets docker
+.PHONY: help setup data data-quick db dev api serve build check check-patches test assets docker
 
 help:
 	@echo "make docker         everything in Docker / Podman instead: docker compose up, open http://localhost:8787"
 	@echo "make setup          create .venv, install Python + npm packages"
 	@echo "make data           download GRID's official starter data (~2 GB, ~15 min) into ../grid-data (or GRID_DATA_DIR)"
+	@echo "make data-quick     quick look: only the Cloud9 + Cloud9 GC matches (~75 MB, about a minute); make data adds the rest"
 	@echo "make db             load the GRID data into pipeline/out/recon.duckdb (~6 min the first time, then only new matches)"
 	@echo "make dev            start Recon: local API (127.0.0.1:8787) + website on http://localhost:5173 (Ctrl+C stops both)"
 	@echo "make api            only the local API"
@@ -26,6 +27,9 @@ setup:
 
 data:
 	sh scripts/get-grid-data.sh "$(GRID_DATA_DIR)"
+
+data-quick:
+	RECON_QUICK=1 sh scripts/get-grid-data.sh "$(GRID_DATA_DIR)"
 
 db:
 	GRID_DATA_DIR="$(GRID_DATA_DIR)" $(PY) pipeline/ingest.py

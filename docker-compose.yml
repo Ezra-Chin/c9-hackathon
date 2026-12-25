@@ -1,6 +1,8 @@
 # Recon: `docker compose up` (or `podman compose up`), then open http://localhost:8787.
 # First run downloads GRID's starter data (~2 GB) and builds the database (~6 min); later runs start in seconds.
 #   RECON_PORT=8790              another host port
+#   RECON_QUICK=1                quick look: download only the Cloud9 + Cloud9 GC matches (~1 min); run
+#                                again without it to download the rest
 #   RECON_GRID_DATA=../grid-data use a grid-data folder you already have (skips the download)
 #   docker compose down -v       stop and delete the data, database, uploads and Playbook boards
 services:
@@ -11,6 +13,7 @@ services:
       - "127.0.0.1:${RECON_PORT:-8787}:8787"   # this computer only
     environment:
       RECON_PORT: ${RECON_PORT:-8787}
+      RECON_QUICK: ${RECON_QUICK:-}
     volumes:
       - ${RECON_GRID_DATA:-grid-data}:/data/grid-data
       - recon-out:/app/pipeline/out             # database, uploads, Playbook boards

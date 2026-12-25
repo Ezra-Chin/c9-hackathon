@@ -1,5 +1,5 @@
 #!/bin/sh
-# First run: download GRID's starter data into the grid-data volume. Every run: load new matches (incremental), serve.
+# First run: download GRID's starter data into the grid-data volume (RECON_QUICK=1: only Cloud9 + Cloud9 GC). Every run: load new matches (incremental), serve.
 set -eu
 GRID="${GRID_DATA_DIR:-/data/grid-data}"
 DB="${RECON_DB:-/app/pipeline/out/recon.duckdb}"
@@ -12,7 +12,7 @@ run() { "$@" & child=$!; wait "$child"; }
 run sh /app/scripts/get-grid-data.sh "$GRID"
 
 if [ ! -f "$DB" ]; then
-  echo "Recon: building the database, about 6 minutes, only the first time..."
+  echo "Recon: building the database, only the first time (about 6 minutes; under a minute for the quick look)..."
 else
   echo "Recon: checking for new matches..."
 fi
