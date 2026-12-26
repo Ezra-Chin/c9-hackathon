@@ -15,6 +15,8 @@
 .tour-pop.centred { width: 390px; }
 /* a lit modal with no room around it slides right, so the card fits on its left */
 .tour-shift .modal-backdrop { justify-items: end; padding-right: 32px; }
+/* too narrow for the card beside it: the modal also gets shorter (its list scrolls inside) and the card sits under it */
+.tour-squeeze .modal-backdrop .modal { max-height: var(--tour-modal-h); }
 .tour-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tour-chapter { background: none; border: none; padding: 2px 0; font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .tour-chapter span { color: var(--dim); }

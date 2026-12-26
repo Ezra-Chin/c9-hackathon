@@ -171,7 +171,7 @@ function PlayerPage({ team, stats, p }: { team: TeamFile; stats: StatsFile; p: P
           <h2>By map</h2>
         </div>
         <div className="card ptable-wrap">
-          <table className="ptable">
+          <table className="ptable bymap-table">
             <thead>
               <tr>
                 <th className="l">Map</th>
@@ -241,7 +241,7 @@ function AgentsSection({ profile }: { profile: PlayerProfile }) {
         <h2>Agents</h2>
       </div>
       <div className="card ptable-wrap">
-        <table className="ptable">
+        <table className="ptable agents-table">
           <thead>
             <tr>
               <th className="l">Agent</th>
@@ -317,7 +317,7 @@ function GunsSection({ teamId, profile, stats }: { teamId: string; profile: Play
         <Empty title="No gun data">No kills or buy-phase inventories for this player in the selection.</Empty>
       ) : (
         <div className="card ptable-wrap">
-          <table className="ptable">
+          <table className="ptable guns-table">
             <thead>
               <tr>
                 <th className="l">Gun</th>

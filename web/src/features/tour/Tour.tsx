@@ -25,7 +25,8 @@ interface Layout {
 const PAD = 6 // space around the lit element
 const GAP = 14 // between the lit area and the card
 const EDGE = 12 // keep the card this far from the window edge
-const MIN_CUT = 140 // shortest top part of a too-tall element worth lighting up
+const MIN_CUT = 140 // shortest top part of a too-tall element worth lighting up (and shortest capped modal)
+const SHIFT = 32 // a shifted modal's gap to the right edge (.tour-shift in tour.css)
 const WAIT_MS = 6000 // how long a step waits for its element (pages load their data first)
 
 interface Props {
@@ -135,10 +136,20 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
       else if (pop && spot) {
         const w = pop.offsetWidth
         const h = pop.offsetHeight
+        const modal = els[0]?.closest('.modal-backdrop .modal')?.getBoundingClientRect()
+        const vw = window.innerWidth
         pos = place(spot, w, h, side)
-        if (!pos && els[0]?.closest('.modal-backdrop')) {
-          // a modal with no room around it: slide it to the right so the card fits on its left (next frame)
-          root.classList.add('tour-shift')
+        if (!pos && modal) {
+          // a modal with no room around it (next frame): slide it right so the card fits on its left; in a window too
+          // narrow for that, cap its height too (its list scrolls inside) so the card fits under it
+          if (vw - SHIFT - modal.width >= EDGE) root.classList.add('tour-shift')
+          if (vw - SHIFT - modal.width - PAD - GAP - w < EDGE) {
+            const room = Math.floor(window.innerHeight - EDGE - h - GAP - PAD - modal.top)
+            if (room >= MIN_CUT) {
+              root.style.setProperty('--tour-modal-h', `${room}px`)
+              root.classList.add('tour-squeeze')
+            }
+          }
           pos = inside(spot, w, h)
         } else if (!pos) {
           // too big for the window: light up its top part and put the card under that
@@ -160,7 +171,8 @@ export function Tour({ steps, ctx, onSidebar, onClose }: Props) {
     raf = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(raf)
-      root.classList.remove('tour-shift')
+      root.classList.remove('tour-shift', 'tour-squeeze')
+      root.style.removeProperty('--tour-modal-h')
     }
   }, [found, step, i])
 

@@ -139,7 +139,7 @@ input[type='checkbox']:disabled:hover { border-color: var(--border-3); }
 .small { font-size: 12px; }
 
 /* add-team modal */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(5, 5, 6, .72); display: grid; place-items: start center; padding-top: 9vh; z-index: 20; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(5, 5, 6, .72); display: grid; place-items: start center; padding-top: 9vh; z-index: 45; } /* above the narrow-width sidebar overlay (40) it opens from */
 .modal { width: 640px; max-height: 78vh; display: flex; flex-direction: column; padding: 20px 20px 10px; box-shadow: var(--shadow-pop); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; }
 .modal-head h2 { font: 600 20px var(--display); margin: 0; }
@@ -701,6 +701,13 @@ a.read.across h3 { color: var(--accent); }
   .mt-row .facts > span { white-space: normal; }
   /* players: the top agent is already in the player label, and FK−FD sums up FK / FD */
   .roster-table :is(th, td):is(:nth-child(3), :nth-child(8)) { display: none; }
+  /* player page: K/D sums up the kills / deaths, FK−FD the FK / FD, and the per-round columns the K / D / A */
+  .agents-table :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(7)) { display: none; }
+  .bymap-table :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(8), :nth-child(10)) { display: none; }
+  /* when still short of room, headers and the small-sample tag next to a name wrap instead of scrolling */
+  :is(.agents-table, .bymap-table, .guns-table, .opening-table .ptable) :is(th, td.l) { white-space: normal; }
+  .agents-table .agent-who { flex-wrap: wrap; row-gap: 2px; }
+  .bymap-table .agent-row { flex-wrap: nowrap; } /* the per-round headers wrap first */
 }
 @media screen and (max-width: 600px) {
   /* phones: the team header (2-3 lines here) scrolls away with the page instead of covering a fifth of the screen */
@@ -735,4 +742,9 @@ a.read.across h3 { color: var(--accent); }
   .mt-row > .mt-maps, .mt-head > :nth-child(6) { grid-column: 1 / -1; }
   /* players: who, kills per round, damage, combat score, opening duels */
   .roster-table :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(8), :nth-child(10), :nth-child(11)) { display: none; }
+  /* player page tables: who, then the few numbers that matter most */
+  .agents-table :is(th, td):nth-child(8) { display: none; } /* Agent, Maps, K/D, ADR, Round win */
+  .bymap-table :is(th, td):is(:nth-child(4), :nth-child(7)) { display: none; } /* Map, Maps, Kills / round, ADR, FK−FD */
+  .guns-table :is(th, td):is(:nth-child(4), :nth-child(6), :nth-child(7)) { display: none; } /* Gun, Kills, % of kills, Kills / round */
+  .opening-table .ptable :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(6), :nth-child(7)) { display: none; } /* Side, FK, FD, Won after FK / FD */
 }
