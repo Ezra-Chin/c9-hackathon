@@ -27,19 +27,22 @@ export function PrintPlaybook({ team }: { team: TeamFile }) {
     })
   }, [teamId])
 
+  const none = boards?.length === 0 && !error // nothing to print: the empty state's link is the only way on
   return (
     <div className="pb-print">
-      <div className="pb-print-bar card">
-        <a href={href(teamId, 'playbook')}>← Back to the Playbook</a>
-        {/* the print tips only matter once there is something to print */}
-        {!!boards?.length && <span className="dim small">One board per page. In the print dialog pick “Save as PDF” and turn on “Background graphics”.</span>}
-        <button className="primary" onClick={() => window.print()} disabled={!boards?.length}>
-          Print / Save as PDF
-        </button>
-      </div>
+      {!none && (
+        <div className="pb-print-bar card">
+          <a href={href(teamId, 'playbook')}>← Back to the Playbook</a>
+          {/* the print tips only matter once there is something to print */}
+          {!!boards?.length && <span className="dim small">One board per page. In the print dialog pick “Save as PDF” and turn on “Background graphics”.</span>}
+          <button className="primary" onClick={() => window.print()} disabled={!boards?.length}>
+            Print / Save as PDF
+          </button>
+        </div>
+      )}
       {error && <div className="upload-msg bad">{error}</div>}
       {boards === undefined && <p className="lede">Loading boards…</p>}
-      {boards?.length === 0 && !error && (
+      {none && (
         <p className="lede">
           No boards to print yet. <a href={href(teamId, 'playbook')}>Make one in the Playbook →</a>
         </p>
