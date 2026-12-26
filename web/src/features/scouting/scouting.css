@@ -117,4 +117,7 @@
 @media screen and (max-width: 600px) {
   .scout-sheet { padding: 14px; }
   .scout-map-list { columns: 1; }
+  /* top players fit the panel: who, ACS, ADR, Operator kills (maps and K / D / A are on the Players tab) */
+  .scout-player-table :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; }
+  .scout-player-table td:first-child { white-space: normal; } /* a long name or "past roster" takes a second line */
 }
