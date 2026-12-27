@@ -1,16 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-/** Heat steps, fewest -> most: teal -> cream -> orange -> red. Shared by the canvas and the legend (<Ramp />). */
-const HEAT_STEPS = ['#3fc1c9', '#f2e6c4', '#ff8a3a', '#ff4a3a']
-const SQUARE_PX = 18 // about how big one square shows on screen
-
-/** Which step a square with `count` falls in: log scale up to the busiest square, so both a 1-in-5 and a 3-in-45 square show. */
-function heatStep(count: number, max: number) {
-  if (max <= 1) return 0
-  return Math.min(HEAT_STEPS.length - 1, Math.max(0, Math.floor((Math.log(count) / Math.log(max)) * HEAT_STEPS.length)))
-}
-
-/** Grid heatmap: each block of the map with events is one solid square, colored by its step (no blur, no blending). */
+/** Classic "football heatmap": soft blobs per grid cell, colored teal -> cream -> orange -> red by density. */
 export function Heatmap({ bins, cells }: { bins: number; cells: [number, number, number][] }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
@@ -23,40 +13,56 @@ export function Heatmap({ bins, cells }: { bins: number; cells: [number, number,
     ctx.clearRect(0, 0, size, size)
     if (!cells.length) return
 
-    // on a small map the data's fine grid (40 x 40) is summed into 2 x 2 blocks, so the squares stay ~18 px and scattered events
-    // read as areas, not specks; a big map shows every cell
-    const across = canvas.clientWidth ? canvas.clientWidth / SQUARE_PX : 20
-    const block = Math.max(1, Math.round(bins / across))
-    const n = Math.ceil(bins / block)
-    const sums = new Map<number, number>()
+    // 1. paint each cell as a soft gray blob; overlapping blobs add up
+    const max = Math.max(...cells.map((c) => c[2]))
+    const cell = size / bins
+    const radius = cell * 2.2
     for (const [i, j, count] of cells) {
-      if (count <= 0) continue
-      const k = Math.floor(i / block) * n + Math.floor(j / block)
-      sums.set(k, (sums.get(k) ?? 0) + count)
+      const x = (i + 0.5) * cell
+      const y = (j + 0.5) * cell
+      const g = ctx.createRadialGradient(x, y, 0, x, y, radius)
+      g.addColorStop(0, `rgba(0,0,0,${0.35 + 0.65 * (count / max)})`)
+      g.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(x, y, radius, 0, Math.PI * 2)
+      ctx.fill()
     }
-    if (!sums.size) return
-    const max = Math.max(...sums.values())
-    const cell = (size / bins) * block
-    const gap = 2 // a thin gap keeps the squares apart, so the grid reads as bins
-    ctx.globalAlpha = 0.9
-    for (const [k, count] of sums) {
-      const i = Math.floor(k / n)
-      const j = k % n
-      ctx.fillStyle = HEAT_STEPS[heatStep(count, max)]
-      ctx.fillRect(i * cell + gap / 2, j * cell + gap / 2, cell - gap, cell - gap)
+
+    // 2. turn the "how much paint" value into a color ramp
+    const img = ctx.getImageData(0, 0, size, size)
+    const px = img.data
+    for (let p = 0; p < px.length; p += 4) {
+      const a = px[p + 3] / 255
+      if (a === 0) continue
+      const [r, g, b] = ramp(a)
+      px[p] = r
+      px[p + 1] = g
+      px[p + 2] = b
+      px[p + 3] = Math.min(255, 40 + a * 230)
     }
+    ctx.putImageData(img, 0, 0)
   }, [bins, cells])
 
   return <canvas ref={ref} />
 }
 
-/** The heat legend: the solid steps side by side. */
-export function Ramp() {
-  return (
-    <span className="ramp" aria-hidden="true">
-      {HEAT_STEPS.map((c) => (
-        <i key={c} style={{ background: c }} />
-      ))}
-    </span>
-  )
+const STOPS: [number, [number, number, number]][] = [
+  [0, [20, 66, 74]],
+  [0.3, [63, 193, 201]],
+  [0.55, [242, 230, 196]],
+  [0.75, [255, 138, 58]],
+  [1, [255, 74, 58]],
+]
+
+function ramp(t: number): [number, number, number] {
+  for (let k = 1; k < STOPS.length; k++) {
+    const [t1, c1] = STOPS[k]
+    const [t0, c0] = STOPS[k - 1]
+    if (t <= t1) {
+      const f = (t - t0) / (t1 - t0)
+      return [0, 1, 2].map((n) => Math.round(c0[n] + (c1[n] - c0[n]) * f)) as [number, number, number]
+    }
+  }
+  return STOPS[STOPS.length - 1][1]
 }
