@@ -12,9 +12,9 @@ import { EVIDENCE_LABEL, ROUND_LABEL, SIDE_LABEL, STATUS_LABEL, type Board } fro
 const W = 1500
 const M = 1000 // map size
 const PAD = 36
-const C = { bg: '#0c0c0d', panel: '#151517', text: '#f2f2f3', muted: '#a1a1a8', dim: '#8a8a92', accent: '#f2f2f3', warm: '#ff8a3a', border: '#2a2a2e' }
-const FONT = 'Inter, system-ui, sans-serif'
-const MONO = "'JetBrains Mono', ui-monospace, monospace"
+const C = { bg: '#0a0a0a', panel: '#0e0e0e', text: '#ffffff', muted: '#8f8f8f', dim: '#808080', accent: '#ffffff', soft: '#d0d0d0', warm: '#ff8a3a', border: '#1a1a1a' }
+const FONT = 'Geist, system-ui, sans-serif'
+const MONO = "'Geist Mono', ui-monospace, monospace"
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -122,30 +122,30 @@ function sidePanel(ctx: CanvasRenderingContext2D, board: Board, teamName: string
   }
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = C.accent
-  ctx.font = `500 14px ${MONO}`
-  let y = wrap(ctx, `RECON PLAYBOOK · VS ${teamName.toUpperCase()}`, x, 56, w, 20, 2, draw)
+  ctx.fillStyle = C.muted
+  ctx.font = `400 16px ${FONT}`
+  let y = wrap(ctx, `Recon playbook · vs ${teamName}`, x, 56, w, 20, 2, draw)
   ctx.fillStyle = C.text
-  ctx.font = `700 34px ${FONT}`
+  ctx.font = `400 34px ${FONT}`
   y = wrap(ctx, board.title, x, y + 28, w, 40, 3, draw)
   ctx.fillStyle = C.muted
-  ctx.font = `500 16px ${MONO}`
+  ctx.font = `400 16px ${FONT}`
   y = wrap(ctx, [mapName(board.map), SIDE_LABEL[board.side], ROUND_LABEL[board.round_type], STATUS_LABEL[board.status]].join(' · '), x, y + 6, w, 24, Infinity, draw) + 14
 
   const section = (label: string) => {
     ctx.fillStyle = C.dim
-    ctx.font = `500 13px ${MONO}`
+    ctx.font = `400 15px ${FONT}`
     text(label, x, y)
     y += 26
   }
   if (board.notes.trim()) {
-    section('NOTES')
-    ctx.fillStyle = '#d4d4d8'
+    section('Notes')
+    ctx.fillStyle = C.soft
     ctx.font = `400 18px ${FONT}`
     y = wrap(ctx, board.notes.replace(/\*\*/g, '').replace(/^- /gm, '• '), x, y, w, 26, 9, draw) + 12
   }
   if (board.checklist.length) {
-    section(`CHECKLIST · ${board.checklist.filter((c) => c.done).length}/${board.checklist.length}`)
+    section(`Checklist · ${board.checklist.filter((c) => c.done).length}/${board.checklist.length}`)
     ctx.font = `400 17px ${FONT}`
     for (const c of board.checklist.slice(0, 6)) {
       ctx.fillStyle = c.done ? C.accent : C.muted
@@ -154,17 +154,17 @@ function sidePanel(ctx: CanvasRenderingContext2D, board: Board, teamName: string
     y += 12
   }
   if (board.evidence.length) {
-    section('DATA CARDS')
+    section('Data cards')
     for (const e of board.evidence) {
-      ctx.fillStyle = C.accent
-      ctx.font = `500 12px ${MONO}`
-      text(EVIDENCE_LABEL[e.type].toUpperCase(), x, y)
+      ctx.fillStyle = C.muted
+      ctx.font = `400 14px ${FONT}`
+      text(EVIDENCE_LABEL[e.type], x, y)
       y += 22
       ctx.fillStyle = C.text
-      ctx.font = `600 17px ${FONT}`
+      ctx.font = `500 17px ${FONT}`
       y = wrap(ctx, evidenceHeading(e), x, y, w, 23, Infinity, draw)
       if (e.stat) {
-        ctx.fillStyle = '#d4d4d8'
+        ctx.fillStyle = C.soft
         ctx.font = `400 16px ${FONT}`
         y = wrap(ctx, e.stat, x, y, w, 22, Infinity, draw)
       }
@@ -193,7 +193,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
   const H = canvas.height
   ctx.fillStyle = C.bg
   ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#0a0a0b'
+  ctx.fillStyle = C.bg
   ctx.fillRect(0, 0, M, M)
 
   // 1. minimap, tinted like .minimap img.base in index.css
@@ -202,7 +202,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
     const img = await loadRemoteImage(ref.minimap)
     ctx.save()
     ctx.globalAlpha = 0.42
-    ctx.filter = 'sepia(1) hue-rotate(170deg) saturate(2.2) brightness(.8)'
+    ctx.filter = 'grayscale(1) brightness(.85)'
     ctx.drawImage(img, 0, 0, M, M)
     ctx.restore()
   }
@@ -220,7 +220,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
     ctx.arc(x, y, 14, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = C.bg
-    ctx.font = `700 15px ${MONO}`
+    ctx.font = `600 15px ${MONO}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(el.textContent ?? '', x, y + 1)
@@ -236,7 +236,7 @@ export async function exportBoardPng(board: Board, mapEl: HTMLElement, callouts:
       ctx.lineJoin = 'round' // no miter spikes on A / M / V
       ctx.strokeStyle = '#000'
       ctx.strokeText(c.name.toUpperCase(), c.x * M, c.y * M)
-      ctx.fillStyle = '#a1a1a8'
+      ctx.fillStyle = '#a1a1a1'
       ctx.fillText(c.name.toUpperCase(), c.x * M, c.y * M)
     }
   }
