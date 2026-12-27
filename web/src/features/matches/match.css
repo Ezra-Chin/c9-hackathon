@@ -77,10 +77,8 @@
 .mv-hit { cursor: pointer; }
 .mv-hit:hover { filter: brightness(1.35); }
 .mv-nohit { pointer-events: none; }
-.mv-pulse { fill: none; stroke: #fff; stroke-width: 3; pointer-events: none; animation: mv-pulse 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes mv-pulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
-/* reduced motion: a still ring at full size marks the same spot */
-@media (prefers-reduced-motion: reduce) { .mv-pulse { animation: none; } }
+/* the selected event: a steady solid white ring (no pulse) */
+.mv-pulse { fill: none; stroke: #fff; stroke-width: 3; pointer-events: none; }
 
 .mv-slider { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .mv-slider input { flex: 1; accent-color: var(--accent); }
@@ -112,7 +110,7 @@
 .mv-body { align-items: stretch; }
 .mv-side { display: flex; flex-direction: column; gap: 14px; contain: size; min-height: 0; }
 .mv-side .mv-details { flex: none; }
-.mv-details { background: linear-gradient(180deg, var(--accent-soft), var(--panel)); border: 1px solid var(--accent-line); border-radius: var(--r-lg); padding: 14px 16px; font-size: 13.5px; min-height: 64px; }
+.mv-details { background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--r-lg); padding: 14px 16px; font-size: 13.5px; min-height: 64px; }
 .mv-details-title { font: 600 16px var(--display); margin-bottom: 6px; }
 .mv-details dl { margin: 0; display: grid; gap: 3px; }
 .mv-details dl > div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
