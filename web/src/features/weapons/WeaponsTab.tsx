@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Dropdown } from '../../components/Dropdown'
-import { Heatmap } from '../../components/Heatmap'
+import { Heatmap, Ramp } from '../../components/Heatmap'
 import { agentName, loadLocalWeapon, mapName, pctText, weaponName, type LocalWeaponKill, type Side, type StatsFile, type TeamFile, type WeaponBlock, type WeaponPlayer } from '../../lib/data'
 import { href, navigate } from '../../lib/state'
 import { AgentIcon, AgentWho, Empty, Minimap, SampleWarn, Stat } from '../../components/ui'
@@ -383,7 +383,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
               <div className="map-legend">
                 {view === 'heat' ? (
                   <span>
-                    Fewer<span className="ramp" />
+                    Fewer<Ramp />
                     More
                   </span>
                 ) : (

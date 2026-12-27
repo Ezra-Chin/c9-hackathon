@@ -3,7 +3,7 @@
 // league baseline (every team on this map, same patches and round type). Data: /api/spike/{team} (aggregates).
 
 import { useEffect, useState } from 'react'
-import { Heatmap } from '../../components/Heatmap'
+import { Heatmap, Ramp } from '../../components/Heatmap'
 import { Minimap, SampleWarn, Stat } from '../../components/ui'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { mapName, pctText } from '../../lib/data'
@@ -94,7 +94,7 @@ export function SpikePanel({ teamId, map, query }: { teamId: string; map: string
               </div>
               <div className="map-legend">
                 <span>
-                  Fewer<span className="ramp" />
+                  Fewer<Ramp />
                   More
                 </span>
               </div>

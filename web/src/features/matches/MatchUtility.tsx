@@ -6,7 +6,7 @@ import { MAPS, minimapSrc } from '../../lib/data'
 import { CalloutLabels } from '../../components/CalloutLabels'
 import { ROUND_TYPE_LABEL, type RoundTypeFilter } from '../../lib/economy'
 import { RoundTypeSeg } from '../../components/RoundTypeSeg'
-import { Heatmap } from '../../components/Heatmap'
+import { Heatmap, Ramp } from '../../components/Heatmap'
 import { href } from '../../lib/state'
 import { MapBase, SampleWarn } from '../../components/ui'
 import { plural, pluralWord } from '../../lib/text'
@@ -261,7 +261,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           {view === 'heatmap' && (
             <div className="map-legend">
               <span>
-                Fewer<span className="ramp" />More casts
+                Fewer<Ramp />More casts
               </span>
             </div>
           )}
