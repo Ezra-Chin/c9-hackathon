@@ -5,7 +5,7 @@
    Solid flat colours only: no gradients, glows or blur. */
 :root {
   --bg: #0a0a0a;
-  --panel: #0e0e0e;     /* raised surfaces: cards, panels, modals, menus (= --surface) */
+  --panel: #111111;     /* raised surfaces: cards, panels, modals, menus (= --surface) */
   --panel-2: #151515;   /* inner strips, inputs, segmented tracks, code */
   --panel-3: #1c1c1c;   /* hover on --panel-2, active pill inside a track */
   --surface: var(--panel);
@@ -21,7 +21,7 @@
   --accent: #ffffff;    /* white: primary buttons, checked boxes, focus rings */
   --accent-ink: #0a0a0a;
   --accent-bg: #222222;   /* selected / active fill: the lighter pill in a track, the active list row */
-  --accent-soft: #131313; /* hover fill */
+  --accent-soft: #161616; /* hover fill (visible on --bg and on --panel) */
   --accent-line: #2e2e2e; /* selected / highlighted border */
   --good: #3fc1c9;      /* wins, "better than", setup: teal (9.1:1) */
   --good-bg: #0c2628;
