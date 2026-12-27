@@ -183,7 +183,7 @@ function BoardList({
         />
       </div>
       <div className="filter-label pb-list-count">
-        {(filtering ? ofText(filtered.length, boards.length, 'board') : plural(boards.length, 'board')).toUpperCase()}
+        {filtering ? ofText(filtered.length, boards.length, 'board') : plural(boards.length, 'board')}
       </div>
       {filtered.map((b, i) => (
         <div key={b.id} className={b.id === active ? 'pb-row on' : 'pb-row'}>

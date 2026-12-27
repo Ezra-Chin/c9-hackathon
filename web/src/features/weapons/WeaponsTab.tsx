@@ -75,7 +75,7 @@ export function WeaponsTab({ team, stats, query }: { team: TeamFile; stats: Stat
   return (
     <>
       <div className="gun-picker">
-        <div className="filter-label">GUN</div>
+        <div className="filter-label">Gun</div>
         <div className="seg">
           {guns.map((g) => (
             <button key={g} className={g === gun ? 'on' : ''} aria-pressed={g === gun} onClick={() => pick(g)} title={plural(weapons[g].kills, `${weaponName(g)} kill`)}>
@@ -207,7 +207,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
 
       <section className="card filters op-filters">
         <div>
-          <div className="filter-label">PLAYER</div>
+          <div className="filter-label">Player</div>
           <Dropdown
             aria-label="Player"
             value={player}
@@ -227,7 +227,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           />
         </div>
         <div>
-          <div className="filter-label">SIDE</div>
+          <div className="filter-label">Side</div>
           <div className="seg">
             {(['', 'defender', 'attacker'] as const).map((s) => (
               <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} onClick={() => set({ side: s })}>
@@ -237,7 +237,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
           </div>
         </div>
         <div>
-          <div className="filter-label">{G.toUpperCase()} KILLS</div>
+          <div className="filter-label">{G} kills</div>
           <div className="seg">
             <button className={!fbOnly ? 'on' : ''} aria-pressed={!fbOnly} onClick={() => set({ fb: '' })}>
               All {G} kills <span className="seg-n">{opKills}</span>
@@ -249,7 +249,7 @@ function WeaponView({ team, stats, gun, o, query }: { team: TeamFile; stats: Sta
         </div>
         {fbOnly && (
           <div className="op-sample">
-            <span className="filter-label">SAMPLE{scope && ` · ${scope.toUpperCase()}`}</span>
+            <span className="filter-label">Sample{scope && ` · ${scope}`}</span>
             <b>{sample}</b>
           </div>
         )}

@@ -122,7 +122,7 @@ keeps the boards on this computer and puts Recon's numbers next to them, each wi
   [methodology.md](methodology.md)) and loads the match in one go. A file that isn't GRID match data, or a supplement
   for another match, is refused with a plain-English reason and nothing changes.
 - Already loaded? The app asks before replacing it.
-- The report lists the teams (brand-new ones flagged **NEW TEAM**, with an Open link that also adds them to My teams),
+- The report lists the teams (brand-new ones flagged **New team**, with an Open link that also adds them to My teams),
   every map loaded or skipped (with the reasons), rounds and patch, with a replay link per map.
 - Every page updates at once without a reload: sidebar, Add team list, patch picker, match history, all tabs.
 - The files are kept in `pipeline/out/uploads/` (git-ignored), so `make db` can rebuild the database with them.

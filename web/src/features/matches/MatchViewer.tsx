@@ -112,7 +112,7 @@ export function GameView({
         </div>
       </div>
       <div className="mv-from">
-        <span className="filter-label">POINT OF VIEW</span>
+        <span className="filter-label">Point of view</span>
         <div className="seg" title="Whose rounds are won or lost">
           {teams.map((t) => (
             <button key={t.id} className={t.id === us ? 'on' : ''} onClick={() => setTeam(t.id)}>

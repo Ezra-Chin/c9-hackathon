@@ -27,7 +27,7 @@ export function MapCard({ m }: { m: MapPoolEntry }) {
         <SideBar label="ATK" s={m.attack} />
         <SideBar label="DEF" s={m.defense} />
         <div className="comps">
-          <div className="filter-label">USUAL COMPS</div>
+          <div className="filter-label">Usual comps</div>
           {m.comps.map((c, i) => (
             <div key={i} className="comp-row">
               <span className="agent-row">

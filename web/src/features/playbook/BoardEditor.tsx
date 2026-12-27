@@ -142,7 +142,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
       <div className="pb-canvas-col">
         <div className="pb-board-head">
           <div>
-            <div className="filter-label">MAP</div>
+            <div className="filter-label">Map</div>
             <MapPicker
               value={meta.map}
               maps={maps}
@@ -155,7 +155,7 @@ function Editor({ initial, team, onSaved }: { initial: Board; team: TeamFile; on
             />
           </div>
           <div>
-            <div className="filter-label">WE PLAY</div>
+            <div className="filter-label">We play</div>
             <div className="seg">
               {(['atk', 'def', 'both'] as BoardSide[]).map((s) => (
                 <button key={s} className={meta.side === s ? 'on' : ''} onClick={() => setMeta({ ...meta, side: s })}>

@@ -217,7 +217,7 @@ export function FirstContactList({
           return (
             <li key={r.n} className={`click ${sameSel(selected, sel) ? 'on' : ''}`} {...(k ? pressable(() => onSelect(sel)) : {})}>
               <span className="mv-t">R{r.n}</span>
-              <span className="mv-bullet square" style={{ background: fc ? teamColor(fc.winner, scouted) : '#46464c' }} />
+              <span className="mv-bullet square" style={{ background: fc ? teamColor(fc.winner, scouted) : '#464646' }} />
               <span className="mv-txt">
                 {k ? (
                   <>
