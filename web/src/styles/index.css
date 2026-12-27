@@ -157,7 +157,7 @@ input[type='checkbox']:disabled:hover { border-color: var(--border-3); }
 .modal-head h2 { font: 400 22px var(--display); letter-spacing: var(--track); margin: 0; }
 .icon-btn { background: none; border: none; color: var(--muted); font-size: 22px; border-radius: var(--r-pill); }
 .icon-btn:hover { color: var(--text); }
-.search { margin-top: 14px; width: 100%; padding: var(--s3) 16px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; outline: none; }
+.search { margin-top: 14px; width: 100%; padding: var(--s3) 16px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; outline: none; }
 .search::placeholder { color: var(--dim); }
 .search:focus { border-color: var(--border-3); }
 .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } /* same ring as buttons and checkboxes */
@@ -508,7 +508,7 @@ button:disabled { cursor: not-allowed; }
 .mu-filters .seg { flex-wrap: nowrap; }
 .mu-filters .seg button { white-space: nowrap; }
 .mu-range { display: flex; align-items: center; gap: 6px; }
-.mu-range input { width: 56px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 6px 8px; font: 500 13px var(--sans); }
+.mu-range input { width: 56px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 6px 12px; font: 500 13px var(--sans); }
 .mu-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .mu-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--panel-2); border-radius: var(--r-pill); padding: 6px 12px; font-size: 13px; }
 .mu-chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
