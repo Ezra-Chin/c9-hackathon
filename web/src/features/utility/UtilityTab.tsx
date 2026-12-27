@@ -25,7 +25,7 @@ import { RoundTypeSeg } from '../../components/RoundTypeSeg'
 import { gamesOnPatches, scopedRounds, scopedSummary, scopeFromUrl, scopeKeys, scopeToUrl, shortDate, type Scope } from './utilityScope'
 import { countIn, patchLabel } from '../../lib/patch'
 import { usePatch } from '../../lib/patchContext'
-import { Heatmap } from '../../components/Heatmap'
+import { Heatmap, Ramp } from '../../components/Heatmap'
 import { AgentIcon, MapBase, SampleWarn, Stat } from '../../components/ui'
 import { LoadError } from '../../components/LoadError'
 import { href } from '../../lib/state'
@@ -459,7 +459,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                       <span><i className="util-mid" />Mid-round</span>
                     </>
                   ) : (
-                    <span>Fewer<span className="ramp" />More casts</span>
+                    <span>Fewer<Ramp />More casts</span>
                   )}
                   <span>① – ⑤ top spots</span>
                 </div>
