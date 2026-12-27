@@ -21,7 +21,7 @@
 .tour-chapter { background: none; border: none; padding: 2px 0; font: 400 13px var(--sans); color: var(--muted); }
 .tour-chapter span { color: var(--dim); }
 .tour-chapter:hover { color: var(--text); }
-.tour-count { font: 400 12px var(--mono); color: var(--dim); white-space: nowrap; }
+.tour-count { font: 400 12px var(--sans); color: var(--dim); white-space: nowrap; }
 .tour-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin: 6px 0 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); }
 .tour-menu button { display: flex; justify-content: space-between; gap: 6px; background: none; border: none; border-radius: var(--r-sm); padding: var(--s1) 8px; font-size: 12.5px; color: var(--muted); text-align: left; }
 .tour-menu button:hover, .tour-menu button.on { background: var(--panel-3); color: var(--text); }

@@ -17,17 +17,17 @@
   display: flex; flex-direction: column; align-items: center; line-height: 1.15; background: var(--panel-2);
 }
 .mv-rbtn b { font: 500 13px var(--display); }
-.mv-rbtn span { font: 500 9px var(--mono); letter-spacing: .06em; opacity: .8; }
+.mv-rbtn span { font: 500 9px var(--sans); letter-spacing: .06em; opacity: .8; }
 .mv-rbtn.win { background: var(--good-bg); border-color: var(--good-line); color: #c4f1f3; }
 .mv-rbtn.loss { background: #2a1210; border-color: #5c241c; color: #ffc4b8; }
 .mv-rbtn.unknown { opacity: .5; }
-.mv-rt { font: 500 8.5px var(--mono); font-style: normal; letter-spacing: .05em; padding: 0 3px; border-radius: var(--r-xs); line-height: 13px; }
+.mv-rt { font: 500 8.5px var(--sans); font-style: normal; letter-spacing: .05em; padding: 0 3px; border-radius: var(--r-xs); line-height: 13px; }
 .mv-rbtn .mv-rt { font-size: 7.5px; line-height: 11px; }
 .mv-rt.rt-pistol { background: #3b3f52; color: #d9def5; }
 .mv-rt.rt-eco { background: #4a1f1a; color: #ffb4a6; }
 .mv-rt.rt-force { background: #4a3a12; color: #ffd98a; }
 .mv-rt.rt-full { background: #103e2f; color: #8ff0c4; }
-.mv-buys { font: 500 12px var(--mono); white-space: nowrap; }
+.mv-buys { font: 500 12px var(--sans); white-space: nowrap; }
 .mv-buys .mv-rt { font-size: 10px; padding: 1px var(--s1); }
 .mv-buy-team { color: var(--muted); }
 .mv-rbtn.half { margin-left: 12px; }
@@ -83,7 +83,7 @@
 .mv-slider { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .mv-slider input { flex: 1; accent-color: var(--accent); }
 .mv-play { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--accent-line); background: var(--accent-bg); font-size: 12px; }
-.mv-clock { font: 500 14px var(--mono); min-width: 84px; text-align: right; color: var(--accent); }
+.mv-clock { font: 500 14px var(--sans); min-width: 84px; text-align: right; color: var(--accent); }
 
 .mv-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
 .mv-shape { display: inline-block; width: 10px; height: 10px; margin-right: var(--s1); vertical-align: -1px; border: 1.5px solid var(--bg); }
@@ -127,7 +127,7 @@
 .mv-story li.on { background: var(--accent-bg); }
 .mv-story li.later { opacity: .35; }
 .mv-story li.end { border-top: 1px solid var(--border); margin-top: 4px; }
-.mv-t { font: 500 11.5px var(--mono); color: var(--muted); padding-top: 2px; white-space: nowrap; }
+.mv-t { font: 500 11.5px var(--sans); color: var(--muted); padding-top: 2px; white-space: nowrap; }
 .mv-bullet { width: 10px; height: 10px; margin-top: 4px; border: 1.5px solid var(--bg); }
 .mv-bullet.circle { border-radius: 50%; }
 .mv-bullet.diamond { transform: rotate(45deg) scale(.85); }
@@ -148,7 +148,7 @@
 .mv-from button { padding: var(--s1) 10px; font-size: 12px; }
 .mv-nodata { margin-top: 20px; }
 .mv-nodata h3 { font: 400 20px var(--display); letter-spacing: var(--track); margin: 0 0 8px; }
-.mv-times { font: 500 11.5px var(--mono); color: var(--muted); margin-left: 6px; }
+.mv-times { font: 500 11.5px var(--sans); color: var(--muted); margin-left: 6px; }
 /* Match Utility chips: selected = the same lighter pill as .seg buttons */
 .mu .mu-chip { color: var(--muted); }
 .mu .mu-chip:hover { color: var(--text); }

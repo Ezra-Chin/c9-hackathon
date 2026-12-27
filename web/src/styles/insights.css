@@ -22,7 +22,7 @@
 .spike-grid .side-col { display: grid; gap: 16px; align-content: start; }
 .rate-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
 .rate-row:first-of-type { border-top: none; }
-.site-tag { font: 500 14px var(--mono); color: var(--text); }
+.site-tag { font: 500 14px var(--sans); color: var(--text); }
 .spot-cols { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 4px 6px 6px; font: 400 13px var(--sans); color: var(--muted); }
 .spot-cols span:first-child { grid-column: 2; }
 .vs-tag { justify-self: start; font-size: 12px; font-weight: 500; white-space: nowrap; border-radius: var(--r-pill); padding: 1px 8px; border: 1px solid; }
@@ -41,7 +41,7 @@
 .aggr-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .aggr-legend .tseg { display: inline-block; width: 12px; height: 12px; border-radius: var(--r-xs); }
 .aggr-legend .tick-key { display: inline-block; box-sizing: border-box; width: 2px; height: 16px; border-block: 5px solid #fff; }
-.info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border: 1px solid var(--border-2); border-radius: 50%; font: 500 11px var(--mono); color: var(--muted); vertical-align: middle; cursor: help; }
+.info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border: 1px solid var(--border-2); border-radius: 50%; font: 500 11px var(--sans); color: var(--muted); vertical-align: middle; cursor: help; }
 .info-tip:hover, .info-tip:focus { color: var(--text); border-color: var(--accent); outline: none; }
 .aggr-card { margin-top: 14px; }
 .aggr-card .sub-h { margin-top: 0; }
@@ -71,7 +71,7 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .aggr-n { white-space: nowrap; }
 .aggr-row .style-tag { text-align: right; cursor: help; }
 .tbar { display: flex; height: 20px; border-radius: var(--r-xs); overflow: hidden; background: var(--border-2); }
-.tseg { display: grid; place-items: center; font: 500 11px var(--mono); color: var(--accent-ink); overflow: hidden; white-space: nowrap; }
+.tseg { display: grid; place-items: center; font: 500 11px var(--sans); color: var(--accent-ink); overflow: hidden; white-space: nowrap; }
 .tseg.t0 { background: #e6e6e6; }
 .tseg.t1 { background: #9a9a9a; }
 .tseg.t2 { background: #3a3a3a; color: var(--text); }
@@ -96,7 +96,7 @@ a.few-kill:hover { text-decoration: none; background: var(--panel-2); }
 .tab .soon, .topnav .soon, .map-tab-patch { font-size: 11px; }
 .team-meta, .spot-row .cnt, .spots .sub, .list-card .sub, .stat .s { font-size: 12.5px; }
 .callout { font-size: 10.5px; color: #bdbdbd; }
-.spot-num { width: 22px; height: 22px; font: 500 12px/22px var(--mono); box-shadow: 0 0 0 2px var(--bg); }
+.spot-num { width: 22px; height: 22px; font: 500 12px/22px var(--sans); box-shadow: 0 0 0 2px var(--bg); }
 
 /* narrow screens (see the end of index.css) */
 @media screen and (max-width: 1100px) {

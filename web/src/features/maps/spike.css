@@ -8,7 +8,7 @@
 .spike-rate:first-child { border-top: none; }
 .spike-rate-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .spike-rate-label .dim { font-weight: 400; }
-.spike-rate-label.mono { font: 500 12px var(--mono); color: var(--muted); }
+.spike-rate-label.mono { font: 500 12px var(--sans); color: var(--muted); }
 .spike-rate-pct { text-align: right; }
 .spike-rate-league { white-space: nowrap; }
 .spike-rate-none { grid-column: 2 / -1; }

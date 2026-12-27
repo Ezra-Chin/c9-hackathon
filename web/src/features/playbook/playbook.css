@@ -93,7 +93,7 @@
 .pb-board-head .seg { flex-wrap: nowrap; }
 .pb-board-head .seg button { padding: 6px 12px; white-space: nowrap; }
 /* fixed width at the row's end so changing text never reflows the header */
-.pb-save { position: absolute; right: 0; bottom: 8px; max-width: 40%; white-space: nowrap; font: 500 11.5px var(--mono); color: var(--dim); text-align: right; pointer-events: none; }
+.pb-save { position: absolute; right: 0; bottom: 8px; max-width: 40%; white-space: nowrap; font: 500 11.5px var(--sans); color: var(--dim); text-align: right; pointer-events: none; }
 .pb-save.bad { pointer-events: auto; }
 .pb-save.saved { color: var(--good); transition: opacity .6s ease; }
 .pb-save.hide { opacity: 0; }
@@ -183,7 +183,7 @@
 .pb-map .pb-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pb-layer-spot {
   position: absolute; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50%;
-  display: grid; place-items: center; font: 500 11px var(--mono); color: var(--bg); background: var(--warm);
+  display: grid; place-items: center; font: 500 11px var(--sans); color: var(--bg); background: var(--warm);
   border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--warm);
 }
 .pb-layer-spot.t1 { background: #69d1f5; box-shadow: 0 0 0 1px #69d1f5; }
@@ -204,7 +204,7 @@
 .pb-sel-label { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; font-size: 13.5px; }
 .pb-range { display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
 .pb-range input { accent-color: var(--accent); width: 110px; }
-.pb-size-m { font-family: var(--mono); color: var(--text); min-width: 44px; }
+.pb-size-m { font-family: var(--sans); color: var(--text); min-width: 44px; }
 .pb-size-reset { background: none; border: 1px solid var(--border-2); border-radius: var(--r-pill); color: var(--muted); font-size: 11.5px; padding: 2px var(--s2); cursor: pointer; }
 .pb-size-reset:hover { color: var(--accent); border-color: var(--accent); }
 .pb-text-input { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s1) var(--s2); font: inherit; font-size: 13px; min-width: 200px; outline: none; }
