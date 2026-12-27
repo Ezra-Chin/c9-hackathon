@@ -13,13 +13,13 @@
 .mv-strip { display: flex; gap: 6px 12px; flex-wrap: wrap; flex: 1; }
 .mv-half { display: flex; gap: 4px; }
 .mv-rbtn {
-  width: 34px; padding: 4px 0 3px; border-radius: var(--r-sm); border: 1px solid var(--border);
+  width: 34px; padding: 4px 0 3px; border-radius: var(--r-sm); border: 1px solid transparent;
   display: flex; flex-direction: column; align-items: center; line-height: 1.15; background: var(--panel-2);
 }
 .mv-rbtn b { font: 500 13px var(--display); }
 .mv-rbtn span { font: 500 9px var(--sans); letter-spacing: .06em; opacity: .8; }
-.mv-rbtn.win { background: var(--good-bg); border-color: var(--good-line); color: #c4f1f3; }
-.mv-rbtn.loss { background: #2a1210; border-color: #5c241c; color: #ffc4b8; }
+.mv-rbtn.win { background: var(--good-bg); color: #c4f1f3; }
+.mv-rbtn.loss { background: #2a1210; color: #ffc4b8; }
 .mv-rbtn.unknown { opacity: .5; }
 .mv-rt { font: 500 8.5px var(--sans); font-style: normal; letter-spacing: .05em; padding: 0 3px; border-radius: var(--r-xs); line-height: 13px; }
 .mv-rbtn .mv-rt { font-size: 7.5px; line-height: 11px; }

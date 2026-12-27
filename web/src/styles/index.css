@@ -483,8 +483,8 @@ button:disabled { cursor: not-allowed; }
 .mt-row .wl { display: inline-grid; vertical-align: middle; }
 .mt-maps { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .map-chip { font: 500 11.5px var(--sans); padding: 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--border); white-space: nowrap; cursor: pointer; }
-.map-chip.win { color: var(--good); border-color: var(--good-line); background: var(--good-bg); }
-.map-chip.loss { color: var(--warm); border-color: #5c241c; background: #1f0f0b; }
+.map-chip.win { color: var(--good); border-color: var(--good-bg); background: var(--good-bg); }
+.map-chip.loss { color: var(--warm); border-color: #1f0f0b; background: #1f0f0b; }
 .map-chip:hover { border-color: currentColor; }
 
 /* match page */
