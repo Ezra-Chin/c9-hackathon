@@ -98,7 +98,7 @@ export function Toolbar(props: ToolbarProps) {
             <TeamToggle value={side} onChange={setSide} />
             {side === 'them' && comp.length > 0 && (
               <div className="pb-palette" title={`${teamName}'s most played comp on ${mapName(map)}`}>
-                <span className="filter-label">THEIR {mapName(map).toUpperCase()} COMP</span>
+                <span className="filter-label">Their {mapName(map)} comp</span>
                 {comp.map((a) => (
                   <AgentPick key={`c-${a}`} agent={a} on={agent === a} onPick={setAgent} />
                 ))}
@@ -112,7 +112,7 @@ export function Toolbar(props: ToolbarProps) {
             <TeamToggle value={side} onChange={setSide} />
             {side === 'them' && comp.length > 0 && (
               <div className="pb-palette" title={`${teamName}'s most played comp on ${mapName(map)}`}>
-                <span className="filter-label">THEIR {mapName(map).toUpperCase()} COMP</span>
+                <span className="filter-label">Their {mapName(map)} comp</span>
                 {comp.map((a) => (
                   <AgentPick key={`c-${a}`} agent={a} on={uAgent === a} onPick={setUAgent} />
                 ))}

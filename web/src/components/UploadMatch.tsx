@@ -101,7 +101,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <DropZone
-            label="MATCH FILE"
+            label="Match file"
             file={events}
             disabled={busy}
             onFile={(f) => {
@@ -110,7 +110,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
             }}
           />
           <DropZone
-            label="UTILITY FILE"
+            label="Utility file"
             optional
             file={supplement}
             disabled={busy}
@@ -252,14 +252,14 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
         {r.has_supplement ? ' · with utility file' : ' · no utility file'}
       </p>
 
-      <div className="filter-label">TEAMS</div>
+      <div className="filter-label">Teams</div>
       <div className="upload-teams">
         {r.teams.map((t) =>
           t.usable ? (
             <a key={t.id} className="pick-row" href={href(t.id)} onClick={() => open(t.id)}>
               <span className="team-text">
                 <span className="team-name">
-                  {t.name} {t.new && <span className="new-badge">NEW TEAM</span>}
+                  {t.name} {t.new && <span className="new-badge">New team</span>}
                 </span>
                 <span className="team-meta">team {t.id}</span>
               </span>
@@ -276,7 +276,7 @@ function Report({ report: r, onClose }: { report: UploadReport; onClose: () => v
         )}
       </div>
 
-      <div className="filter-label">MAPS</div>
+      <div className="filter-label">Maps</div>
       <div className="upload-maps">
         {r.maps.map((m, i) => (
           <div key={i} className={m.valid ? 'upload-map ok' : 'upload-map skip'}>

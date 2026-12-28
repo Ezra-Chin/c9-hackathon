@@ -120,7 +120,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
     <div className="mu">
       <section className="card filters mu-filters">
         <div>
-          <div className="filter-label">TEAM</div>
+          <div className="filter-label">Team</div>
           <div className="seg">
             {[...game.teams].sort((a) => (a.id === teamId ? -1 : 1)).map((t) => (
               <button key={t.id} className={t.id === team ? 'on' : ''} onClick={() => (setTeam(t.id), setPlayers(new Set()), setAbility(''))}>
@@ -131,7 +131,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div>
-          <div className="filter-label">SIDE</div>
+          <div className="filter-label">Side</div>
           <div className="seg">
             {(['all', 'defender', 'attacker'] as SideF[]).map((s) => (
               <button key={s} className={side === s ? 'on' : ''} onClick={() => setSide(s)}>
@@ -141,7 +141,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div>
-          <div className="filter-label">TIMING</div>
+          <div className="filter-label">Timing</div>
           <div className="seg">
             {(['all', 'setup', 'later'] as Phase[]).map((p) => (
               <button key={p} className={phase === p ? 'on' : ''} onClick={() => setPhase(p)} title={p === 'setup' ? `buy phase or first ${SETUP_S} s` : undefined}>
@@ -151,7 +151,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div>
-          <div className="filter-label">ROUND TYPE</div>
+          <div className="filter-label">Round type</div>
           {hasEconomy ? (
             <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOfType} bonus />
           ) : (
@@ -159,7 +159,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           )}
         </div>
         <div>
-          <div className="filter-label">ROUNDS</div>
+          <div className="filter-label">Rounds</div>
           <div className="mu-range">
             <div className="seg">
               {halves.map((h) => (
@@ -174,7 +174,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div>
-          <div className="filter-label">VIEW</div>
+          <div className="filter-label">View</div>
           <div className="seg">
             <button className={view === 'dots' ? 'on' : ''} onClick={() => setView('dots')}>
               Dots
@@ -185,7 +185,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div className="span-all">
-          <div className="filter-label">AGENTS</div>
+          <div className="filter-label">Agents</div>
           <div className="mu-chips">
             <button className={`mu-chip ${players.size === 0 ? 'on' : ''}`} aria-pressed={players.size === 0} onClick={() => (setPlayers(new Set()), setAbility(''))}>
               All agents <span className="mu-n">{base.length}</span>
@@ -204,7 +204,7 @@ export function MatchUtility({ game, teamId }: { game: GameFile; teamId: string 
           </div>
         </div>
         <div className="span-all">
-          <div className="filter-label">ABILITY</div>
+          <div className="filter-label">Ability</div>
           <div className="mu-chips">
             <button className={`mu-chip ${ability === '' ? 'on' : ''}`} aria-pressed={ability === ''} onClick={() => setAbility('')}>
               All abilities <span className="mu-n">{byPlayer.length}</span>

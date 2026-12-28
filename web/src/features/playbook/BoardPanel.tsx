@@ -44,7 +44,7 @@ export function BoardPanel({
     <aside className="pb-panel">
       <div className="card pb-panel-card">
         <TitleField value={meta.title} onChange={(v) => set('title', v)} />
-        <div className="filter-label">STATUS</div>
+        <div className="filter-label">Status</div>
         <div className="seg pb-status-seg">
           {(Object.keys(STATUS_LABEL) as BoardStatus[]).map((s) => (
             <button key={s} className={meta.status === s ? `on st-${s}` : ''} onClick={() => set('status', s)}>
@@ -52,7 +52,7 @@ export function BoardPanel({
             </button>
           ))}
         </div>
-        <div className="filter-label">ROUND TYPE</div>
+        <div className="filter-label">Round type</div>
         <div className="seg">
           {(Object.keys(ROUND_LABEL) as BoardRoundType[]).map((r) => (
             <button key={r} className={meta.round_type === r ? 'on' : ''} onClick={() => set('round_type', r)}>
@@ -60,7 +60,7 @@ export function BoardPanel({
             </button>
           ))}
         </div>
-        <div className="filter-label">NOTES</div>
+        <div className="filter-label">Notes</div>
         <textarea
           className="pb-notes"
           aria-label="Notes"
@@ -70,7 +70,7 @@ export function BoardPanel({
           placeholder="Notes"
           onChange={(e) => set('notes', e.target.value)}
         />
-        <div className="filter-label">CHECKLIST · {check.filter((c) => c.done).length}/{check.length}</div>
+        <div className="filter-label">Checklist · {check.filter((c) => c.done).length}/{check.length}</div>
         <div className="pb-checklist">
           {check.map((c, i) => (
             <div key={i} className={c.done ? 'pb-step done' : 'pb-step'}>

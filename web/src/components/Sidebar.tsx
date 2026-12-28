@@ -31,7 +31,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
     <aside className={collapsed ? 'sidebar collapsed' : 'sidebar'} aria-label="My teams">
       <div className="brand">
         <img src="/favicon.svg" alt="" />
-        <span className="brand-name">RECON</span>
+        <span className="brand-name">Recon</span>
         <button
           className="sidebar-toggle"
           data-tour="sidebar-toggle"
@@ -44,7 +44,7 @@ export function Sidebar({ collapsed, onToggle, myTeams, activeId, onOpen, onAdd,
         </button>
       </div>
 
-      <div className="nav-label">MY TEAMS</div>
+      <div className="nav-label">My teams</div>
       {teams.length === 0 && <div className="empty-teams">No teams yet. Add one to start scouting.</div>}
       {teams.map((t) => (
         <div key={t.id} className={t.id === activeId ? 'team-item active' : 'team-item'}>

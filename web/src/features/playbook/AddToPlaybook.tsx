@@ -111,7 +111,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
         </div>
       ) : (
         <>
-          <div className="filter-label">{map ? `YOUR BOARDS ON ${mapName(map).toUpperCase()}` : 'YOUR BOARDS'}</div>
+          <div className="filter-label">{map ? `Your boards on ${mapName(map)}` : 'Your boards'}</div>
           <div className="pb-picker-list">
             {boards === undefined && <span className="dim small">Loading…</span>}
             {boards && here.length === 0 && <span className="dim small">No board{map ? ` on ${mapName(map)}` : ''} for this team yet: make one below.</span>}
@@ -129,7 +129,7 @@ function Picker({ teamId, map, evidence, onClose }: { teamId: string; map?: stri
               </button>
             ))}
           </div>
-          <div className="filter-label">OR A NEW BOARD</div>
+          <div className="filter-label">Or a new board</div>
           <div className="pb-picker-new">
             <input className="search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} aria-label="New board title" />
             <Dropdown aria-label="Map" value={newMap} onChange={setNewMap} options={maps.map((m) => ({ value: m, label: mapName(m) }))} />

@@ -127,11 +127,11 @@ function UtilityPicker({ teamId, teamName, entries: allEntries, initialMap, init
   const selectors = (
     <>
       <div>
-          <div className="filter-label">MAP</div>
+          <div className="filter-label">Map</div>
           <Dropdown aria-label="Map" value={map} onChange={setMap} options={maps.map((m) => ({ value: m, label: mapName(m) }))} />
         </div>
         <div>
-          <div className="filter-label">AGENT</div>
+          <div className="filter-label">Agent</div>
           <Dropdown
             aria-label="Agent"
             value={entry?.agent ?? ''}
@@ -281,7 +281,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       <section className="card filters util-filters">
       {selectors}
       <div>
-        <div className="filter-label">SIDE</div>
+        <div className="filter-label">Side</div>
         <div className="seg">
           {SIDES.map((o) => (
             <button key={o.id} className={side === o.id ? 'on' : ''} onClick={() => setSide(o.id)}>
@@ -292,7 +292,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       </div>
       <div className="span-all util-row">
       <div>
-        <div className="filter-label">MATCHES</div>
+        <div className="filter-label">Matches</div>
         {games.length ? (
           <div className="seg">
             <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>
@@ -312,7 +312,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
         )}
       </div>
       <div>
-        <div className="filter-label">ROUND TYPE</div>
+        <div className="filter-label">Round type</div>
         {data.by_round_type ? (
           <RoundTypeSeg value={roundType} onChange={setRoundType} count={roundsOf} bonus />
         ) : (
@@ -321,7 +321,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       </div>
       </div>
       <div>
-        <div className="filter-label">VIEW</div>
+        <div className="filter-label">View</div>
         <div className="seg">
           <button className={view === 'dots' ? 'on' : ''} disabled={!local} onClick={() => setView('dots')}>
             Dots
@@ -334,7 +334,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
       {scope === 'custom' && (
         <div className="span-all">
           <div className="filter-label">
-            GAMES ON {data.map.name.toUpperCase()} WITH {agentLabel.toUpperCase()}
+            Games on {data.map.name} with {agentLabel}
             <button className="mv-mini" onClick={() => setScope('custom', new Set(games.map((g) => g.key)))}>select all</button>
             <button className="mv-mini" onClick={() => setScope('custom', new Set())}>none</button>
           </div>
@@ -353,7 +353,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
         </div>
       )}
       <div className="span-all">
-        <div className="filter-label">ABILITY</div>
+        <div className="filter-label">Ability</div>
         <div className="seg">
           {chips.map(({ a, n }) => (
             <button key={a} className={current === a ? 'on' : ''} onClick={() => setAbility(a)}>
@@ -477,7 +477,7 @@ function UtilityView({ teamId, file, selectors }: { teamId: string; file: string
                   {topSpotLine(s) && <p>{topSpotLine(s)}</p>}
                   <div className="mini">
                     <div>
-                      <div className="filter-label">ON {topRegion?.region.toUpperCase()}</div>
+                      <div className="filter-label">On {topRegion?.region}</div>
                       <div className="big">{Math.round(topRegion?.pct ?? 0)}%</div>
                     </div>
                   </div>

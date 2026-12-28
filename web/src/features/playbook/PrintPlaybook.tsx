@@ -121,7 +121,7 @@ function Sheet({ board: b, n, teamName }: { board: Board; n: number; teamName: s
           {b.notes.trim() ? <Notes text={b.notes} /> : <p className="dim">No notes.</p>}
           {b.checklist.length > 0 && (
             <>
-              <div className="filter-label">CHECKLIST</div>
+              <div className="filter-label">Checklist</div>
               <ul className="pb-print-check">
                 {b.checklist.map((c, i) => (
                   <li key={i} className={c.done ? 'done' : ''}>
@@ -133,7 +133,7 @@ function Sheet({ board: b, n, teamName }: { board: Board; n: number; teamName: s
           )}
           {b.evidence.length > 0 && (
             <>
-              <div className="filter-label">DATA CARDS</div>
+              <div className="filter-label">Data cards</div>
               {b.evidence.map((e) => (
                 <div key={e.id} className="pb-print-ev">
                   <span className="eyebrow">{EVIDENCE_LABEL[e.type]}</span>
