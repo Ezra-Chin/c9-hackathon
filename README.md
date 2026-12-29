@@ -61,8 +61,28 @@ every number out live from one DuckDB database file ([docs/architecture.md](docs
   ([how to connect](docs/database.md#open-it-in-datagrip)).
 - **Git integration**: the repo was published with *Share Project on GitHub* and is committed from the IDE's Git tools.
 
-### How Junie and AI Assistant were used
-TODO (Ezra)
+### How JetBrains Air and Junie were used
+I used **JetBrains Air** inside PyCharm with **Junie** as the coding agent, switching between GPT and Claude models
+depending on the task. Junie built whole features, not just snippets. The loop was the same every time:
+
+1. Describe the feature in plain English, with the files to look at and the rules to follow (everything stays local,
+   never commit GRID data).
+2. Junie reads the codebase and proposes a plan.
+3. Junie makes the changes across the files and runs the tests.
+4. I review the diff, click through the app myself, and ask for follow-up fixes before committing.
+
+What Junie built:
+- **Scouting report** ([32c2652](https://github.com/Ezra-Chin/c9-hackathon/commit/32c2652)): the one-page printable
+  team report, 8 files, plus a check script (`web/scripts/scouting-report-check.ts`) that tests the report's data.
+- **Player profile** ([3c7e4ca](https://github.com/Ezra-Chin/c9-hackathon/commit/3c7e4ca)): full stack, from the
+  DuckDB queries (`pipeline/queries/player.py`) and API endpoints to the React page and its tests.
+- **API tests** ([6c530d2](https://github.com/Ezra-Chin/c9-hackathon/commit/6c530d2)): tests for every API endpoint on
+  mock data (`pipeline/tests/`). They caught a real bug: `/api/match/index` returned 404 on a fresh clone. Junie
+  fixed it in the same commit.
+- **Smaller UI fixes** throughout, for example removing the small-print explainer notes across the web app.
+
+What I learned: the more specific the prompt (files, limits, rules), the better the result. Passing tests aren't
+enough on their own, so I always checked the app by hand too.
 
 ## Run without Docker
 You need git, `make`, Python 3.10+ and Node 20.19+ (or 22.12+). Linux or Mac (on Windows, use Docker).
